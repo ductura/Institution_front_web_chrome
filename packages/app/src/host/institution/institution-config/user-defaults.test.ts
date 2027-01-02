@@ -11,10 +11,12 @@ const err = (status: number) => Response.json({ error: "x", code: "x", messageKe
 const rowOf = (over: Partial<UserDefaultRow> = {}): UserDefaultRow => ({ key: "reading.font_size", kind: "integer", group: null, builtIn: 1, value: null, locked: false, options: null, min: 1, max: 5, range: { min: null, max: null }, ownValues: { kind: "unavailable" }, ...over });
 
 describe("zadane postavke korisnika: čitanje", () => {
-  it.each(["harvard", "iso690"])("novi katalog ne otvara slanje %s", async (style) => {
-    const row = rowOf({ key: "citation.style", kind: "enum", options: ["apa", "harvard", "iso690"] });
+  it.each(["harvard", "iso690"])("slanje %s traži potvrdu kataloga", async (style) => {
+    const row = rowOf({ key: "citation.style", kind: "enum", options: ["apa"] });
     const fetchImpl = vi.fn();
     expect(checkDefault(row, "apa")).toBe(true);
+    expect(checkDefault({ ...row, options: ["apa", style] }, style)).toBe(true);
+    expect(checkDefault({ ...row, options: ["apa", "mla"] }, "mla")).toBe(false);
     expect(checkDefault(row, style)).toBe(false);
     await expect(saveUserDefault(row, style, false, { baseUrl, fetchImpl })).resolves.toEqual({ kind: "invalid" });
     expect(fetchImpl).not.toHaveBeenCalled();

@@ -18,6 +18,7 @@ import { createApi } from "../../../../../../src/client/api.ts";
 import type { CitationStyle } from "../../../../../editor-core/src/document/citation/index.ts";
 import { citationStyleOf, DEFAULT_STYLE_ID, footnoteStyle, FOOTNOTE_STYLE_ID, isStyleId, SERVER_STYLE_IDS, type StyleId } from "./catalog";
 import type { ApiCall } from "../../shared/api-call.ts";
+import { readOnlyCitationStyle } from "../../shared/read-only-citation-style";
 import { rulesChanged, useRulesVersion } from "../rules/work-rules/rules-changed";
 
 export type InstitutionStyle =
@@ -85,8 +86,8 @@ export type ChooseStyleCall = ApiCall<"work.citation-style.put">;
 /** "closed": the server takes no choice any more (the style is confirmed, or the work is submitted). */
 export type StyleChoiceResult = "stored" | "closed" | "failed";
 
-export async function chooseWorkStyle(call: ChooseStyleCall, documentId: string, style: string): Promise<StyleChoiceResult> {
-  if (!(SERVER_STYLE_IDS as readonly string[]).includes(style)) return "failed";
+export async function chooseWorkStyle(call: ChooseStyleCall, documentId: string, style: string, advertised: readonly string[] = []): Promise<StyleChoiceResult> {
+  if (readOnlyCitationStyle(style, advertised) || !(SERVER_STYLE_IDS as readonly string[]).includes(style)) return "failed";
   let answer: Awaited<ReturnType<ChooseStyleCall>>;
   try {
     answer = await call("work.citation-style.put", {
@@ -100,9 +101,9 @@ export async function chooseWorkStyle(call: ChooseStyleCall, documentId: string,
   return result;
 }
 
-export async function chooseAssignmentStyle(assignmentId: string, style: string): Promise<StyleChoiceResult> {
+export async function chooseAssignmentStyle(assignmentId: string, style: string, advertised: readonly string[] = []): Promise<StyleChoiceResult> {
   const documentId = workDocuments.get(assignmentId);
-  return documentId === undefined ? "failed" : chooseWorkStyle(createApi(), documentId, style);
+  return documentId === undefined ? "failed" : chooseWorkStyle(createApi(), documentId, style, advertised);
 }
 
 export async function liveInstitutionStyle(assignmentId: string): Promise<InstitutionStyle> {
