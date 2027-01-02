@@ -3,7 +3,10 @@ import { act, createElement as h, type ComponentProps } from "react";
 import { createRoot } from "react-dom/client";
 import { afterEach, beforeEach, expect, it } from "vitest";
 
+import { LocaleProvider } from "../../../i18n/LocaleProvider";
+import { LOCALE_KEY } from "../../../i18n/interface-locale";
 import HostNotice from "../enrol/HostNotice";
+import AidNote from "./AidNote";
 import { fakeStatementPort } from "./fake-port";
 import { accessibilityAidNoteEn } from "./messages.en";
 import { accessibilityAidNote } from "./messages.hr";
@@ -46,4 +49,14 @@ it.each([false, true])("keeps the explanation separate from the server's stateme
 it("names screen readers and dictation as aids, in both languages", () => {
   expect(accessibilityAidNote).toMatch(/čitača zaslona, diktiranja.*ne smatra se/);
   expect(accessibilityAidNoteEn).toMatch(/screen reader, dictation.*is not use of generative/);
+});
+
+it.each([["hr", [accessibilityAidNote]], ["en", [accessibilityAidNote, accessibilityAidNoteEn]]])("shows the sentence in the languages of the %s interface", (locale, notes) => {
+  window.localStorage.setItem(LOCALE_KEY, locale as string);
+  try {
+    act(() => root.render(h(LocaleProvider, null, h(AidNote))));
+    expect([...host.querySelectorAll('[role="note"]')].map((note) => note.textContent)).toEqual(notes);
+  } finally {
+    window.localStorage.removeItem(LOCALE_KEY);
+  }
 });
