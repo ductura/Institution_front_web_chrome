@@ -5,6 +5,7 @@ import { createPortal } from "react-dom";
 import { Button } from "@ductura/ui";
 
 import { readTimeMachineVersions } from "../../../../client/time-machine";
+import { useLocalDocumentId, useLocalSignedOutIfAny } from "../../LocalDocument";
 import { BelowBar } from "../../layout-prefs/below-bar";
 import { PrintExportDialog } from "../PrintExportDialog";
 import { printExportMessages as t } from "../messages.hr";
@@ -31,6 +32,7 @@ function OpenWorkPrintExport({ documentId, title, course, uncited, plain, onClos
   onClose: () => void;
   renderPdf?: RenderPdf;
 }) {
+  const owner = useOwnerDocument(documentId);
   const [version, setVersion] = useState<DocxVersion>("loading");
 
   useEffect(() => {
@@ -41,12 +43,20 @@ function OpenWorkPrintExport({ documentId, title, course, uncited, plain, onClos
 
   const pdfExport = renderPdf === undefined ? undefined
     : version && typeof version === "object" ? renderPdf({ documentId, versionId: version.versionId, title, uncited, plain }) : null;
-  const docxVersion = version && typeof version === "object" ? { ...version, uncited, plain } : version;
+  const docxVersion = version && typeof version === "object" ? { ...version, owner, uncited, plain } : version;
   return <PrintExportDialog open onClose={onClose} docxVersion={docxVersion} pdfExport={pdfExport} workTitle={title} course={course} />;
 }
 
 /** The host draws the PDF download for a saved version (WEB-1803). */
 export type RenderPdf = (version: { documentId: string; versionId: string; title: string; uncited?: string; plain?: boolean }) => ReactNode;
+
+// The open student editor binds the id. The server independently checks the owner
+// and keeps the filename neutral for readers, including anonymous review.
+function useOwnerDocument(documentId: string): boolean {
+  const local = useLocalDocumentId();
+  const ended = useLocalSignedOutIfAny();
+  return !!local && local === documentId && !ended;
+}
 
 export function WorkPrintExport({ documentId, title, course, renderPdf, open: controlled, onOpenChange, overlayTarget }: {
   documentId: string;
@@ -59,6 +69,7 @@ export function WorkPrintExport({ documentId, title, course, renderPdf, open: co
   onOpenChange?: (open: boolean) => void;
   overlayTarget?: HTMLElement | null;
 }) {
+  const owner = useOwnerDocument(documentId);
   const [own, setOwn] = useState(false);
   const [notice, setNotice] = useState("");
   const download = useRef<AbortController | null>(null);
@@ -92,7 +103,7 @@ export function WorkPrintExport({ documentId, title, course, renderPdf, open: co
             return;
           }
           const asked = askedUncited(event);
-          const result = await downloadSavedDocx({ ...version, uncited: asked, plain: askedPlain(event) || undefined, lists: askedLists(event) || undefined }, controller.signal);
+          const result = await downloadSavedDocx({ ...version, owner, uncited: asked, plain: askedPlain(event) || undefined, lists: askedLists(event) || undefined }, controller.signal);
           if (controller.signal.aborted) return;
           setNotice(result.ok ? word.fingerprint(result.snapshotSha256.slice(0, 12)) : docxFailure(result.reason, asked));
         } catch {
@@ -108,7 +119,7 @@ export function WorkPrintExport({ documentId, title, course, renderPdf, open: co
       download.current?.abort();
       download.current = null;
     };
-  }, [documentId, title]);
+  }, [documentId, title, owner]);
   const overlays = <>
     <BelowBar><span role="status" className={notice ? undefined : "sr-only"} data-word-export-status="">{notice}</span></BelowBar>
     {open && <OpenWorkPrintExport key={documentId} documentId={documentId} title={title} course={course} uncited={uncited} plain={plain} onClose={() => { setChoice({}); setOpen(false); }} renderPdf={renderPdf} />}

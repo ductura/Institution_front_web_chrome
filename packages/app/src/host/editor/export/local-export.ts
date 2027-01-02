@@ -5,7 +5,7 @@ import type { AttachmentRead } from "../../../../../../src/client/work-attachmen
 import { sha256Hex } from "../attachments/model";
 import type { CaptionPlaces } from "../page-format/caption-places";
 import type { TexCitations } from "../stem/latex";
-import { pdfFileName } from "./contract";
+import { workFileStem, type OwnerFields } from "./contract";
 import { buildDocx, type DocxInput, type ExportNote, type LocalImage } from "./local-docx";
 import { buildTitlePage, ensureTemplatesHeavy, selectTemplate, type TitlePageInput } from "./local-lekta.mjs";
 import { nodesOf, type ExportDocument } from "./local-model";
@@ -21,6 +21,7 @@ export type TitlePageRequest = {
 export type LocalExportInput = {
   readonly doc: ExportDocument;
   readonly title: string;
+  readonly owner?: OwnerFields;
   readonly citations: TexCitations;
   readonly titlePage?: TitlePageRequest;
   readonly captions?: CaptionPlaces;
@@ -78,7 +79,7 @@ export async function exportLocalDocx(request: LocalExportInput): Promise<
   if (!built.ok) return built;
   return {
     ok: true,
-    fileName: pdfFileName(request.title).replace(/\.pdf$/, ".docx"),
+    fileName: `${workFileStem(request.title, request.owner)}.docx`,
     blob: new Blob([new Uint8Array(built.bytes)], { type: DOCX_TYPE }),
     notes: built.notes,
     titlePage: ready.report,
@@ -92,6 +93,6 @@ export async function exportLocalPrint(request: LocalExportInput): Promise<
 > {
   const ready = await prepare(request);
   if (!ready.ok) return ready;
-  const built = await buildPrintHtml(ready.input, request.title);
+  const built = await buildPrintHtml(ready.input, workFileStem(request.title, request.owner));
   return built.ok ? { ...built, titlePage: ready.report } : built;
 }

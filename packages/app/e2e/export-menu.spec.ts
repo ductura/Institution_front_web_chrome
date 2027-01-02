@@ -102,6 +102,7 @@ for (const width of [390, 1440]) {
   test(`PDF preview and both downloads use one saved snapshot at ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 });
     const body = await ordinaryPdf();
+    const stem = "Ana-Anić_2027_esej_Odobrena-tema-Čitanje";
     let calls = 0;
     await page.route("**/api/v1/works/*/versions", (route) => route.fulfill({ json: {
       versions: [{ kind: "checkpoint", revision: 42, savedMinute: "2026-11-25T10:00:00.000Z" }],
@@ -109,7 +110,7 @@ for (const width of [390, 1440]) {
     } }));
     await page.route("**/api/v1/assignments/*/works/*/export/pdf", (route) => {
       calls += 1;
-      return route.fulfill({ json: body });
+      return route.fulfill({ json: body, headers: { "X-Export-Filename": encodeURIComponent(stem + ".pdf") } });
     });
     await openEditor(page);
     await choose(page, "print");
@@ -139,7 +140,7 @@ for (const width of [390, 1440]) {
       const pending = page.waitForEvent("download");
       await dialog.getByRole("button", { name: label }).click();
       const file = await pending;
-      expect(file.suggestedFilename().endsWith(extension)).toBe(true);
+      expect(file.suggestedFilename()).toBe(stem + extension);
       expect(await readFile(await file.path())).toEqual(Buffer.from(bytes, "base64"));
     }
     await dialog.getByRole("button", { name: "Sakrij pregled" }).click();

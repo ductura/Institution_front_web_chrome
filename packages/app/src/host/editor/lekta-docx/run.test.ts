@@ -14,7 +14,7 @@ function steps(over: Partial<Steps> = {}, analyze = vi.fn(async () => report)) {
   const door = { profiles: () => [{ id: "p1" }], analyze, cancel: vi.fn(), cancelled: () => false } as unknown as Door;
   const all: Steps = {
     latest: async () => ({ versionId: "4", savedAt: "2026-12-19T10:00:00Z" }),
-    docx: async () => ({ ok: true, blob: new Blob(["x"]), snapshotSha256: "s" }),
+    docx: async () => ({ ok: true, blob: new Blob(["x"]), snapshotSha256: "s", fileName: "rad.docx" }),
     rules: async () => ready("p1"),
     lekta: async () => door,
     ...over,
@@ -35,7 +35,7 @@ describe("profileFor", () => {
 
 describe("checkWork", () => {
   it("analyzes the saved version's .docx with the assignment's profile", async () => {
-    const docx = vi.fn(async () => ({ ok: true as const, blob: new Blob(["x"]), snapshotSha256: "s" }));
+    const docx = vi.fn(async () => ({ ok: true as const, blob: new Blob(["x"]), snapshotSha256: "s", fileName: "rad.docx" }));
     const { all, analyze } = steps({ docx });
     const out = await run(all);
     expect(docx).toHaveBeenCalledWith("d1", "4", expect.any(AbortSignal));

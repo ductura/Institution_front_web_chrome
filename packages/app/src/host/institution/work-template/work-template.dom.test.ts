@@ -25,10 +25,13 @@ const v1 = { version: 1, effectiveFrom: "2026-10-01T10:00:00.000Z", titlePage: [
 const v2 = { ...v1, version: 2, titlePage: ["title"] };
 
 type Call = { method: string; url: string; body: unknown };
-function stub(handlers: { get: (type: string) => Response; put?: (body: unknown, type: string) => Response | Promise<Response> }) {
+function stub(handlers: { styles?: string[]; get: (type: string) => Response; put?: (body: unknown, type: string) => Response | Promise<Response> }) {
   const calls: Call[] = [];
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = input instanceof Request ? input : new Request(String(input), init);
+    if (new URL(request.url).pathname.endsWith("/settings/catalogue")) {
+      return Response.json({ keys: [{ key: "citation.style", kind: "enum", levels: ["institution"], default: "apa", values: handlers.styles ?? ["fpzg", "apa"] }] });
+    }
     const type = new URL(request.url).pathname.split("/").at(-2)!;
     const body = request.method === "PUT" ? JSON.parse(await request.text()) : undefined;
     calls.push({ method: request.method, url: request.url, body });
@@ -165,6 +168,113 @@ describe("Predložak rada", () => {
   });
 
   // ARH-W2: the outcome and the entry outlive a failed or changed reread.
+  it.each(["harvard", "iso690"])("odabire i čita spremljeni %s iz potvrđenog kataloga", async (citationStyle) => {
+    let saved = false;
+    const current = { ...v2, citationStyle };
+    const calls = stub({
+      styles: ["apa", citationStyle, "mla"],
+      get: () => Response.json(saved ? { current, versions: [v1, current] } : { current: v1, versions: [v1] }),
+      put: () => { saved = true; return Response.json(current); },
+    });
+    await mount();
+    const style = () => inputByLabel("Stil navođenja") as unknown as HTMLSelectElement;
+    expect([...style().options].map((o) => o.value).filter((value) => ["harvard", "iso690", "mla"].includes(value))).toEqual([citationStyle]);
+    await act(async () => { style().value = citationStyle; style().dispatchEvent(new Event("change", { bubbles: true })); });
+    expect(calls.some((c) => c.method === "PUT")).toBe(false);
+    await click("Spremi novu verziju");
+    expect(calls.filter((c) => c.method === "PUT").map((c) => c.body)).toEqual([
+      { expectedVersion: 1, titlePage: v1.titlePage, sections: v1.sections, citationStyle },
+    ]);
+    expect(style().value).toBe(citationStyle);
+    expect(style().selectedOptions[0]?.disabled).toBe(false);
+    expect(text()).toContain("Verzija 2");
+  });
+
+  const chooseStyle = (value: string) => act(async () => {
+    const select = inputByLabel("Stil navođenja");
+    select.value = value;
+    select.dispatchEvent(new Event("change", { bubbles: true }));
+  });
+
+  function conflict(current: typeof v1) {
+    let gets = 0;
+    return stub({
+      styles: ["apa", "harvard", "iso690"],
+      get: () => Response.json(++gets === 1 ? { current: v1, versions: [v1] } : { current, versions: [v1, current] }),
+      put: () => Response.json({ error: "conflict" }, { status: 409 }),
+    });
+  }
+
+  it("409 nakon promjene samo stila preuzima novu naslovnicu i dodani odjeljak", async () => {
+    const sections = [...v1.sections, { title: "Rezultati", hint: "Tablica" }];
+    const calls = conflict({ ...v2, sections });
+    await mount();
+    await chooseStyle("harvard");
+    await click("Spremi novu verziju");
+    expect(inputByLabel("Naziv odjeljka", 1).value).toBe("Rezultati");
+    expect(inputByLabel("Stil navođenja").value).toBe("harvard");
+    await click("Spremi novu verziju");
+    expect(calls.filter((c) => c.method === "PUT")[1]?.body).toEqual({
+      expectedVersion: 2, citationStyle: "harvard", titlePage: v2.titlePage, sections,
+    });
+  });
+
+  it("409 poslije vraćanja početnog stila preuzima tuđi odabir", async () => {
+    const calls = conflict({ ...v2, citationStyle: "iso690" });
+    await mount();
+    await chooseStyle("harvard");
+    await chooseStyle("fpzg");
+    type(inputByLabel("Naziv odjeljka"), "Sažetak");
+    await click("Spremi novu verziju");
+    expect(inputByLabel("Stil navođenja").value).toBe("iso690");
+    await click("Spremi novu verziju");
+    expect(calls.filter((c) => c.method === "PUT")[1]?.body).toEqual({
+      expectedVersion: 2, citationStyle: "iso690", titlePage: v2.titlePage, sections: [{ title: "Sažetak", hint: "Cilj rada" }],
+    });
+  });
+
+  it("409 traži zasebnu odluku za svaku preklopljenu izmjenu i čuva unos", async () => {
+    const sections = [{ title: "Rezultati", hint: "Tablica" }];
+    const calls = conflict({ ...v2, sections, citationStyle: "iso690" });
+    await mount();
+    await chooseStyle("harvard");
+    type(inputByLabel("Naziv odjeljka"), "Sažetak");
+    await act(async () => { host!.querySelector<HTMLInputElement>("input[type=checkbox]")!.click(); });
+    await click("Spremi novu verziju");
+    expect(inputByLabel("Naziv odjeljka").value).toBe("Sažetak");
+    expect(inputByLabel("Stil navođenja").value).toBe("harvard");
+    expect(button("Spremi novu verziju").disabled).toBe(true);
+    await click("Spremi novu verziju");
+    expect(calls.filter((c) => c.method === "PUT")).toHaveLength(1);
+    await click("Preuzmi iz verzije na snazi");
+    await click("Zadrži moj unos");
+    expect(button("Spremi novu verziju").disabled).toBe(true);
+    await click("Preuzmi iz verzije na snazi");
+    expect(inputByLabel("Stil navođenja").value).toBe("iso690");
+    await click("Spremi novu verziju");
+    expect(calls.filter((c) => c.method === "PUT")[1]?.body).toEqual({
+      expectedVersion: 2, citationStyle: "iso690", titlePage: v2.titlePage, sections: [{ title: "Sažetak", hint: "Cilj rada" }],
+    });
+  });
+
+  it("409 zadržava tuđi promijenjeni stil ako je uređivan samo naziv odjeljka", async () => {
+    let gets = 0;
+    const current = { ...v2, citationStyle: "iso690" };
+    const calls = stub({
+      styles: ["apa", "iso690"],
+      get: () => Response.json(++gets === 1 ? { current: v1, versions: [v1] } : { current, versions: [v1, current] }),
+      put: () => Response.json({ error: "conflict" }, { status: 409 }),
+    });
+    await mount();
+    type(inputByLabel("Naziv odjeljka"), "Sažetak");
+    await click("Spremi novu verziju");
+    expect(inputByLabel("Naziv odjeljka").value).toBe("Sažetak");
+    expect(inputByLabel("Stil navođenja").value).toBe("iso690");
+    expect(calls.filter((c) => c.method === "PUT")).toHaveLength(1);
+    await click("Spremi novu verziju");
+    expect(calls.filter((c) => c.method === "PUT")[1]?.body).toMatchObject({ expectedVersion: 2, citationStyle: "iso690", sections: [{ title: "Sažetak" }] });
+  });
+
   it.each(["harvard", "iso690"])("zatečeni %s ostaje vidljiv i sprječava slanje nepodržanog stila", async (citationStyle) => {
     const current = { ...v1, citationStyle };
     const calls = stub({ get: () => Response.json({ current, versions: [current] }) });

@@ -1,4 +1,4 @@
-// ED-FAK-02: the old client must read both new styles before either can be sent.
+// ED-FAK-02: the writable styles, submission history and institution catalogue move together.
 import { describe, expect, it, vi } from "vitest";
 
 import { acceptedByExtract, createApi, type Input } from "./api";
@@ -36,17 +36,33 @@ describe("citation styles on the receive side", () => {
     }
   });
 
-  it.each(["work.citation-style.put", "institution.work-template-second.put"] as const)("keeps %s closed before sending", async id => {
+  it.each(["work.citation-style.put", "institution.work-template-second.put"] as const)("sends only known styles on %s", async id => {
     const { request } = example(id);
     expect(acceptedByExtract(id, request)).toBe(true);
     const fetchImpl = vi.fn(async () => Response.json({}));
     const api = createApi({ baseUrl, fetchImpl });
-    for (const style of ["harvard", "iso690", "not-a-style"]) {
+    for (const style of ["mla", "not-a-style", "__proto__"]) {
       const field = id === "work.citation-style.put" ? "style" : "citationStyle";
       const changed = { ...request, body: { ...request.body, [field]: style } } as Input<typeof id>;
       expect(acceptedByExtract(id, changed)).toBe(false);
       expect(await api(id, changed)).toEqual({ ok: false, status: 0, code: "client_rejected" });
     }
     expect(fetchImpl).not.toHaveBeenCalled();
+    const catalogue = vectors.find(v => v.route === "settings.catalogue.get" && v.name === "catalogue")!.response.body as { keys: { key: string; values: string[] }[] };
+    const ids = catalogue.keys.find(k => k.key === "citation.style")!.values;
+    expect(ids).toEqual(["fpzg", "apa", "chicago", "ieee", "vancouver", "harvard", "iso690", "fusnote"]);
+    for (const style of [...ids, null]) {
+      const field = id === "work.citation-style.put" ? "style" : "citationStyle";
+      const changed = { ...request, body: { ...request.body, [field]: style } } as Input<typeof id>;
+      expect(acceptedByExtract(id, changed)).toBe(true);
+      const response = id === "work.citation-style.put" ? { id: null, family: style, confirmed: false }
+        : { ...example(id).response.body as object, citationStyle: style };
+      const transport = vi.fn<typeof fetch>(async () => Response.json(response));
+      const send = createApi({ baseUrl, fetchImpl: transport });
+      expect(await send(id, changed)).toMatchObject({ ok: true, status: 200, body: response });
+      expect(transport).toHaveBeenCalledOnce();
+      expect(transport.mock.calls[0]![1]?.method).toBe("PUT");
+      expect(JSON.parse(String(transport.mock.calls[0]![1]?.body))).toEqual(changed.body);
+    }
   });
 });

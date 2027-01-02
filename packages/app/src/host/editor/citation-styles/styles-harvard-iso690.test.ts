@@ -40,8 +40,8 @@ describe.each(["harvard", "iso690"] as const)("%s", (id) => {
     expect(formatCitationInText(article, style)).toBe("(Marić i Radić, 2007)");
   });
 
-  it("is not offered before the server takes it", () => {
-    expect(SERVER_STYLE_IDS as readonly string[]).not.toContain(id);
+  it("is in the writable contract", () => {
+    expect(SERVER_STYLE_IDS).toContain(id);
   });
 });
 

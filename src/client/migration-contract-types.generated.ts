@@ -6203,7 +6203,7 @@ export type MigrationOperations = {
   "institution.work-template-second.put": {
     params: { "workType": "short_paper" | "essay" | "seminar_paper" | "bachelor_thesis" | "master_thesis" | "specialist_thesis" | "doctoral_thesis" };
     query: undefined;
-    body: { "expectedVersion": number; "titlePage": ("title" | "author" | "mentor" | "course" | "date")[]; "sections": ({ "title": string; "hint": string })[]; "citationStyle": "fpzg" | "apa" | "chicago" | "ieee" | "vancouver" | "fusnote" | null };
+    body: { "expectedVersion": number; "titlePage": ("title" | "author" | "mentor" | "course" | "date")[]; "sections": ({ "title": string; "hint": string })[]; "citationStyle": "fpzg" | "apa" | "chicago" | "ieee" | "vancouver" | "harvard" | "iso690" | "fusnote" | null };
     success: { status: 200; body: { "version": number; "effectiveFrom": string; "titlePage": ("title" | "author" | "mentor" | "course" | "date")[]; "sections": ({ "title": string; "hint": string })[]; "citationStyle": "fpzg" | "apa" | "chicago" | "ieee" | "vancouver" | "harvard" | "iso690" | "fusnote" | null }; headers: { "cache-control"?: string } };
     errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "forbidden" | "invalid_input" | "conflict" | "unavailable";
   };
@@ -6581,9 +6581,9 @@ export type MigrationOperations = {
   "work.citation-style.put": {
     params: { "documentId": string };
     query: undefined;
-    body: { "style": "fpzg" | "apa" | "chicago" | "ieee" | "vancouver" | "fusnote" | null };
+    body: { "style": "fpzg" | "apa" | "chicago" | "ieee" | "vancouver" | "harvard" | "iso690" | "fusnote" | null };
     success: { status: 200; body: { "id": string | null; "family": "fpzg" | "apa" | "chicago" | "ieee" | "vancouver" | "harvard" | "iso690" | "fusnote" | null; "confirmed": boolean }; headers: {  } };
-    errorCode: "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "invalid_json" | "unauthorized" | "origin_missing" | "origin_mismatch" | "cross_site" | "not_found" | "body_timeout" | "conflict" | "body_too_large" | "unsupported_media_type" | "invalid_input" | "unavailable";
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "not_found" | "conflict" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "unavailable";
   };
   "teacher.assignment-late-rule.put": {
     params: { "assignmentId": string };

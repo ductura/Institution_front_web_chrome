@@ -5,7 +5,7 @@ import { findForbiddenTerms } from "../../../../../../scripts/forbidden-terms/te
 import { BYTES, FILE_ID, PREFIX, fakePreparation } from "./fake-port";
 import { pdfExportText } from "./messages.hr";
 import { fetchPrepared, newRequestKey, parseAnswer, runPreparation, showsPdfA, type Phase, type PrepareCalls } from "./preparation";
-import { pdfFileName } from "./contract";
+import { pdfFileName, workFileStem } from "./contract";
 import { submissionPackageText } from "../../student/submission-package/messages.hr";
 
 const sha = createHash("sha256").update(BYTES).digest("hex");
@@ -89,9 +89,14 @@ describe("preparation (WEB-1803)", () => {
 });
 
 describe("the two routes' wiring", () => {
-  it("names the PDF after the work's title, safely", () => {
+  it("keeps the existing portfolio title", () => {
     expect(pdfFileName(" Moj/rad: 1. ")).toBe("Moj_rad_ 1.pdf");
     expect(pdfFileName("")).toBe("rad.pdf");
+  });
+
+  it("names the owner's file safely and keeps an unconfirmed download neutral", () => {
+    expect(workFileStem(" Moj/rad: 1. ", { author: "Ana", year: 2027, workType: "essay" })).toBe("Ana_2027_esej_Moj-rad-1");
+    expect(workFileStem("Ime autora")).toBe("rad");
   });
 
   it("the screens' texts hold no forbidden term", () => {
