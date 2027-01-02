@@ -22,6 +22,7 @@ vi.mock("@/client/api", async (original) => ({
   ...(await original<object>()),
   createApi: () => async (id: string, input: { params: unknown }) => {
     given.asked.push([id, input.params]);
+    if (id === "work.record-state.get") return { ok: true, status: 200, body: { state: "complete", affected: null } };
     return id === "work.replay-drawing-versions.get" ? given.answer : { ok: false, status: 404, code: "not_found" };
   },
 }));

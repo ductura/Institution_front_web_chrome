@@ -74,6 +74,7 @@ function serveV4(sessions: readonly ReplaySession[], record = v4, marks: Pick<Re
   const replayed: number[] = [];
   const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    if (url.endsWith(`/api/v1/works/${DOC}/record-state`)) return Response.json({ state: "not_submitted", affected: null }, { headers: { "cache-control": "no-store" } });
     if (!url.endsWith("/api/v1/evidence/replay")) return new Response(JSON.stringify({ error: "not_found" }), { status: 404 });
     const { documentId, from } = JSON.parse(String(init?.body)) as { documentId: string; from: number };
     if (documentId !== DOC) return new Response(JSON.stringify({ error: "not_found" }), { status: 404 });
@@ -417,11 +418,11 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
     expect(text).not.toContain("Komentar broj");
   });
 
-  it.each([
-    ["before the second segment", 1, "Primljeni zapis potpun je do 14. listopada 2026. u 11:41."],
+  it.each(["teacher", "student"].flatMap(role => [
+    { role, broken: 1, line: "Primljeni zapis potpun je do 14. listopada 2026. u 11:41." },
     // Nothing received before the break can be named, so only the last receipt is said.
-    ["before the first segment", 0, "Poslužitelj je primio zapis do 15. listopada 2026. u 10:30."],
-  ])("says no later completeness than the last receipt before a break: %s (R-132)", async (_, broken, line) => {
+    { role, broken: 0, line: "Poslužitelj je primio zapis do 15. listopada 2026. u 10:30." },
+  ]))("$role: says no later completeness than the last receipt before a break at segment $broken (R-132)", async ({ role, broken, line }) => {
     serveV4(SESSIONS, v4, {
       arrivals: {
         [v4.hashes[0]!]: { receivedAt: "2026-10-14T09:41:00.000Z", late: false },
@@ -429,8 +430,11 @@ describe("the replay pages over a work of document v4 (REPLAY-V4-WEB)", () => {
       },
       stepsNotReceived: { [v4.hashes[broken]!]: { statedBy: "client" } },
     });
-    const host = await mount(h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }));
-    expect(host.querySelector("[data-record-limits]")!.textContent).toContain(line);
+    const host = await mount(role === "teacher" ? h(ReplayPage, { documentId: DOC, session: null, workHref: "/nastavnik/rad/x" }) : h(StudentReplay, { documentId: DOC, session: null }));
+    const limits = host.querySelector("[data-record-limits]")!.textContent;
+    expect(limits).toContain(line);
+    expect(limits).not.toContain("Primljeni zapis potpun je do 15. listopada 2026. u 10:30.");
+    if (broken === 0) expect(limits).not.toContain("Primljeni zapis potpun je do");
   });
 
   it.each(["teacher", "student"] as const)("%s: avoids paragraph revision labels across a missing-step report", async role => {
