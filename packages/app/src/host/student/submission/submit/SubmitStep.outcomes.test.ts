@@ -258,7 +258,47 @@ describe("PR-9 an unknown outcome", () => {
     expect(readSubmissionState).toHaveBeenCalledTimes(1);
     expect(host.textContent).toContain(t.notRecorded);
     expect(pageSubmit(host)).toBeDefined();
+    const sent = submitWork.mock.calls[0]![0];
+    expect(sent.attemptId).toBeDefined();
+    expect(readSubmissionState.mock.calls[0]![2]).toBe(sent.attemptId);
+    await openDialog(host);
+    await act(async () => { dialogSubmit()?.click(); });
+    expect(submitWork).toHaveBeenCalledTimes(2);
+    expect(submitWork.mock.calls[1]![0]).toEqual(sent);
   });
+});
+
+it("AR2.1-14 stays on step 4 for P1 from the same revision, then follows P2", async () => {
+  const actual = await vi.importActual<typeof import("../../../../../../../src/client/submission")>("../../../../../../../src/client/submission");
+  const recorded = (vectors as readonly { route: string; name: string; response: { body: unknown } }[])
+    .find((vector) => vector.route === "submission.submit-fourth.post" && vector.name === "submitted");
+  const { receipt } = recorded!.response.body as { receipt: SubmissionReceipt };
+  work = { ...initialWork, documentId: receipt.payload.documentId, revision: receipt.payload.revision };
+  const earlier = "aaaaaaaa-0000-4000-8000-000000000001";
+  submitWork.mockResolvedValue({ kind: "nepoznato" });
+  const host = await mount();
+  await submit(host);
+  const sent = submitWork.mock.calls[0]![0] as SubmitInput;
+  expect(sent.attemptId).toBeDefined();
+  expect(sent.attemptId).not.toBe(earlier);
+  let echo = earlier;
+  readSubmissionState.mockImplementation((_local: unknown, assignmentId: string, expected: string) =>
+    actual.readSubmissionState(async () => ({
+      ok: true, status: 200, attemptId: echo, body: { state: "potvrdeno", receipt },
+    }), assignmentId, expected));
+  const check = async () => {
+    await act(async () => { byText(host, t.check)?.click(); });
+    await settle();
+  };
+  await check();
+  expect(readSubmissionState.mock.calls[0]![2]).toBe(sent.attemptId);
+  expect(push).not.toHaveBeenCalled();
+  expect(host.textContent).toContain(t.unknown);
+  expect(pageSubmit(host)).toBeUndefined();
+  echo = sent.attemptId!;
+  await check();
+  expect(push).toHaveBeenCalledWith(expect.stringContaining("/predaja/potvrda"));
+  expect(submitWork).toHaveBeenCalledTimes(1);
 });
 
 // AR2.1-13: the server's receipt is valid for R1 even when this device has moved to an unsent R2.
@@ -281,10 +321,12 @@ it.each([
   let releaseResponse!: (value: void) => void;
   const release = new Promise<void>((resolve) => { releaseResponse = resolve; });
   const outcome = vi.fn();
-  const request = vi.fn(async () => {
+  let attemptId: string | null = null;
+  const request = vi.fn(async (_url: unknown, init?: RequestInit) => {
+    attemptId = new Headers(init?.headers).get(actual.SUBMISSION_ATTEMPT_HEADER);
     if (channel === "GET") throw new TypeError("response lost after recording");
     await release;
-    return Response.json(recorded!.response.body);
+    return Response.json(recorded!.response.body, { headers: { [actual.SUBMISSION_ATTEMPT_HEADER]: attemptId! } });
   });
   submitWork.mockImplementation(async (input: SubmitInput) => {
     const answer = await actual.submitWork(input, { api: { fetchImpl: request } });
@@ -293,10 +335,11 @@ it.each([
   });
   const replyToGet = vi.fn(async () => {
     await release;
-    return { ok: true as const, status: 200, body: { state: "potvrdeno", receipt } };
+    return { ok: true as const, status: 200, attemptId, body: { state: "potvrdeno", receipt } };
   });
-  readSubmissionState.mockImplementation(async (_local: unknown, assignmentId: string) => {
-    const answer = await actual.readSubmissionState(replyToGet, assignmentId);
+  readSubmissionState.mockImplementation(async (_local: unknown, assignmentId: string, expected: string) => {
+    expect(expected).toBe(attemptId);
+    const answer = await actual.readSubmissionState(replyToGet, assignmentId, expected);
     outcome(answer);
     return answer;
   });
@@ -339,7 +382,7 @@ it.each([
       expect(submitWork).toHaveBeenCalledTimes(1);
     });
     await settle();
-    expect(submitWork.mock.calls[0]?.[0]).toEqual({ assignmentId: ASSIGNMENT, documentId, revision });
+    expect(submitWork.mock.calls[0]?.[0]).toEqual({ assignmentId: ASSIGNMENT, documentId, revision, attemptId: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/) });
     expect(request).toHaveBeenCalledTimes(1);
     if (channel === "GET") expect(host.textContent).toContain(t.unknown);
     expect(push).not.toHaveBeenCalled();

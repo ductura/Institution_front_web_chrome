@@ -126,7 +126,7 @@ describe("step 4 declaration gate (PIL-K-IZJAVA-VRATA)", () => {
     expect(submitButton(host)?.hasAttribute("aria-disabled")).toBe(false);
     await trySubmit(host);
     expect(submitWork).toHaveBeenCalledTimes(1);
-    expect(submitWork.mock.calls[0]?.[0]).toEqual({ assignmentId: ASSIGNMENT, documentId: "izmisljeni-dokument-1", revision: 2 });
+    expect(submitWork.mock.calls[0]?.[0]).toEqual({ assignmentId: ASSIGNMENT, documentId: "izmisljeni-dokument-1", revision: 2, attemptId: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/) });
   });
 
   // NF-3 PR-5 (PD-10): the way to the declaration is now its dialog on this step, not a link to step 2.

@@ -344,6 +344,96 @@ describe("submitWork", () => {
   });
 });
 
+describe("AR2.1: another submission of the same revision", () => {
+  const first = "0493dfa8-630e-4501-a22c-ae73c24c3211";
+  const second = "0493dfa8-630e-4501-a22c-ae73c24c3212";
+  const input = { ...SENT, attemptId: second };
+  const header = "Ductura-Submission-Attempt";
+  const confirmed = { state: "potvrdeno", receipt: RECEIPT };
+  const waiting = { state: "ceka", revision: input.revision, requestedAt: REQUESTED_AT };
+  const submitted = SUBMIT.find((v) => v.name === "submitted")!;
+  function send(echo?: string, sent: Sent[] = []) {
+    const headers: Record<string, string> = echo === undefined ? {} : { [header]: echo };
+    return fakeOf({ ...submitted, response: { ...submitted.response, headers } }, sent);
+  }
+
+  it("adds the key only to the headers and requires the same answer", async () => {
+    const requests: Sent[] = [];
+    const answer = await submitWork(input, { api: { baseUrl: BASE, fetchImpl: send(second, requests) } });
+    expect(answer).toEqual({ kind: "predano", receipt: RECEIPT });
+    expect(requests[0]?.headers.get(header)).toBe(second);
+    expect(requests[0]?.headers.get("ductus-protocol")).toBe("1");
+    expect(JSON.parse(requests[0]!.body)).toEqual({ documentId: input.documentId, revision: input.revision });
+  });
+
+  it.each([undefined, first, second.toUpperCase(), second + ", " + second])("rejects a missing, stale or ambiguous echo %s", async (echo) => {
+    expect(await submitWork(input, { api: { baseUrl: BASE, fetchImpl: send(echo) } })).toEqual({ kind: "nepoznato" });
+    for (const body of [confirmed, waiting]) {
+      const read: LocalCall = async () => ({ ok: true, status: 200, body, attemptId: echo ?? null });
+      expect(await readSubmissionState(read, ASSIGNMENT, second)).toEqual({ kind: "nepoznato" });
+      expect(await submitWork(input, { api: { baseUrl: BASE, fetchImpl: reply(503, {}) }, local: read }))
+        .toEqual({ kind: "nepoznato" });
+    }
+  });
+
+  it("accepts only the current read after a lost response and keeps old none and session answers", async () => {
+    const sent: Sent[] = [];
+    const lost: typeof fetch = async (url, init) => { await send(second, sent)(url, init); throw new TypeError("lost"); };
+    expect(await submitWork(input, { api: { baseUrl: BASE, fetchImpl: lost } })).toEqual({ kind: "nepoznato" });
+    expect(sent[0]?.headers.get(header)).toBe(second);
+    const calls: Parameters<LocalCall>[] = [];
+    const read: LocalCall = async (...call) => {
+      calls.push(call);
+      return { ok: true, status: 200, body: confirmed, attemptId: second };
+    };
+    expect(await readSubmissionState(read, ASSIGNMENT, second)).toEqual({ kind: "potvrdeno", receipt: RECEIPT });
+    expect(calls).toEqual([["student.submission.get", { params: { assignmentId: ASSIGNMENT }, attemptId: second }]]);
+    expect(await readSubmissionState(local(200, { state: "none" }), ASSIGNMENT, second)).toEqual({ kind: "none" });
+    expect(await readSubmissionState(local(401, {}), ASSIGNMENT, second)).toEqual({ kind: "session-expired" });
+    expect(await readSubmissionState(local(404, {}), ASSIGNMENT, second)).toEqual({ kind: "greska", code: "not_found" });
+  });
+
+  it("recovers a recorded submission only through a matching read", async () => {
+    const calls: Parameters<LocalCall>[] = [];
+    const read: LocalCall = async (...call) => {
+      calls.push(call);
+      return { ok: true, status: 200, body: waiting, attemptId: second };
+    };
+    for (const status of [409, 503]) {
+      const api = { baseUrl: BASE, fetchImpl: reply(status, { status: "already_requested", revision: input.revision }) };
+      expect(await submitWork(input, { api, local: read })).toEqual({
+        kind: "stanje", revision: input.revision, state: { kind: "ceka", revision: input.revision, requestedAt: REQUESTED_AT },
+      });
+    }
+    expect(calls.map(([, request]) => request.attemptId)).toEqual([second, second]);
+  });
+
+  it("keeps the original id during the 429 wait even if the caller changes its copy", async () => {
+    let now = 1;
+    const sent: Sent[] = [];
+    const mutable = { ...input };
+    const fetchImpl: typeof fetch = async (url, init) => {
+      if (sent.length) return send(second, sent)(url, init);
+      await send(first, sent)(url, init);
+      return Response.json({}, { status: 429 });
+    };
+    const result = await submitWork(mutable, {
+      api: { baseUrl: BASE, fetchImpl }, signal: new AbortController().signal, now: () => now,
+      sleep: async (ms) => { now += ms; mutable.attemptId = first; },
+    });
+    expect(result.kind).toBe("predano");
+    expect(sent.map((r) => r.headers.get(header))).toEqual([second, second]);
+  });
+
+  it.each(["", second.toUpperCase(), first.replace("-4501-", "-1501-"), "invalid"])("never sends malformed key %s", async (attemptId) => {
+    const sent: Sent[] = [];
+    const calls: Parameters<LocalCall>[] = [];
+    expect(await submitWork({ ...input, attemptId }, { api: { baseUrl: BASE, fetchImpl: send(second, sent) } })).toEqual({ kind: "nepoznato" });
+    expect(await readSubmissionState(local(200, confirmed, calls), ASSIGNMENT, attemptId)).toEqual({ kind: "nepoznato" });
+    expect([sent, calls]).toEqual([[], []]);
+  });
+});
+
 describe("retryDelayMs (WEB-429-PREDAJA)", () => {
   const NOW = Date.parse("2026-11-30T12:00:00.000Z");
   it.each([

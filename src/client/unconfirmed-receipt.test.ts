@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 
 import { createApi } from "./api";
 import vectors from "./migration-contract-vectors.generated.json";
@@ -39,6 +39,26 @@ describe("the receipt of a submission with an unconfirmed record (R-203)", () =>
     ["no service", 503, { error: { code: "unavailable" } }],
   ])("claims nothing on %s", async (_name, status, answer) => {
     await expect(readUnconfirmedReceipt(assignmentId, revision, answering(status, answer))).resolves.toBeNull();
+  });
+
+  it("requires the same attempt even for a receipt of the same assignment and revision", async () => {
+    const id = "0493dfa8-630e-4501-a22c-ae73c24c3211";
+    const header = "Ductura-Submission-Attempt";
+    const seen: (string | null)[] = [];
+    try {
+      vi.stubGlobal("location", { origin: "https://ductura.invalid" });
+      for (const echo of [undefined, "0493dfa8-630e-4501-a22c-ae73c24c3212", id]) {
+        vi.stubGlobal("fetch", async (_input: unknown, init?: RequestInit) => {
+          seen.push(new Headers(init?.headers).get(header));
+          return Response.json(body, { headers: echo ? { [header]: echo } : {} });
+        });
+        expect(await readUnconfirmedReceipt(assignmentId, revision, undefined, id)).toEqual(echo === id ? body.receipt.payload : null);
+      }
+      expect(seen).toEqual([id, id, id]);
+      expect(await readUnconfirmedReceipt(assignmentId, revision, answering(200, body), id)).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it("is not the receipt of another assignment or revision", async () => {

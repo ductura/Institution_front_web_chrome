@@ -3,10 +3,11 @@ import { createApi, transportWithin } from "../../../../../../../src/client/api"
 import { openedWorkFrom } from "../../../../../../../src/client/evidence-ingest";
 import { withinHoldLimit } from "../../../../../../../src/client/logout-hold";
 import { browserMarkStore, hasEnded } from "../../../../../../../src/client/session-marks";
-import { readSubmissionState, type LocalCall, type SubmitInput, type SubmissionRead, type SubmitOutcome } from "../../../../../../../src/client/submission";
+import { readSubmissionState, type SubmitInput, type SubmissionRead, type SubmitOutcome } from "../../../../../../../src/client/submission";
 import { readJournalScope } from "../../../../../../../src/components/editor/EditorPage.scope";
 import { AtomicDexieJournal } from "../../../../../../editor-core/src/journal/atomic-dexie-journal";
 import { sheetOf, verifySheetWorkOpening } from "../../../../../../editor-core/src/serverSync/work-opening";
+import { submissionStateCall } from "../submit/attempt";
 import { summarizeSheet, type SheetSummary } from "./model";
 
 export type Target = SubmitInput & {
@@ -14,9 +15,8 @@ export type Target = SubmitInput & {
 };
 export type SheetRead = Target | { kind: "unavailable" | "signedOut" | "submitted" | "empty" };
 export const bounded = transportWithin(30_000);
-export const local: LocalCall = (_id, { params }) =>
-  createApi({ fetchImpl: bounded })("student.submission.get", { params, query: undefined, body: undefined });
-export const stateOf = (assignmentId: string) => readSubmissionState(local, assignmentId);
+export const stateOf = (assignmentId: string, attemptId?: string) =>
+  readSubmissionState(submissionStateCall, assignmentId, attemptId);
 
 const unavailable = { kind: "unavailable" } as const;
 

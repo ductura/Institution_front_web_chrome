@@ -100,9 +100,11 @@ test('predaja uz prekid mreže i dvostruki klik: jedna predaja potvrđene verzij
     await page.reload();
     await expect(editor).toBeEditable({ timeout: 30_000 });
     let delivered = 0;
+    let echoed: string | undefined;
     await page.route(submitUrl, async (route) => {
       // The server gets the request and records it; the answer never reaches the browser.
       const response = await route.fetch();
+      echoed = response.headers()['ductura-submission-attempt'];
       delivered = response.status();
       await new Promise((resolve) => setTimeout(resolve, 1_000));
       await route.abort('connectionreset');
@@ -111,6 +113,8 @@ test('predaja uz prekid mreže i dvostruki klik: jedna predaja potvrđene verzij
     await dialog.getByRole('button', { name: 'Predaj rad', exact: true }).click();
     await keepConfirmed.dblclick();
     await expect.poll(() => delivered).toBe(200);
+    expect(echoed).toMatch(/^[a-f0-9-]{36}$/);
+    expect(echoed).toBe(sent[1]!.headers()['ductura-submission-attempt']);
     await expect(page.getByText(/ishod predaje nije poznat/).first()).toBeVisible();
     expect(sent, 'dvostruki klik šalje jedan zahtjev').toHaveLength(2);
     await page.unroute(submitUrl);
@@ -129,6 +133,26 @@ test('predaja uz prekid mreže i dvostruki klik: jedna predaja potvrđene verzij
     // The server answers a repeat with the receipt it already holds, never a second one.
     expect(again.status()).toBe(200);
     expect((await again.json()).receipt).toEqual(receipt);
+    const key = 'ductura-submission-attempt';
+    const id = sent[1]!.headers()[key]!;
+    const headers = { origin: webOrigin, 'content-type': 'application/json', 'ductus-protocol': '1', [key]: id };
+    const data = sent[1]!.postDataJSON();
+    const repeat = await page.request.post('/api/v1/submission/v4', { headers, data });
+    expect(repeat.status()).toBe(200);
+    expect(repeat.headers()[key]).toBe(id);
+    expect((await repeat.json()).receipt).toEqual(receipt);
+    const changed = await page.request.post('/api/v1/submission/v4', {
+      headers, data: { ...data, message: 'Izmijenjena ogledna poruka.' },
+    });
+    expect(changed.status()).toBe(422);
+    expect(changed.headers()[key]).toBeUndefined();
+    const path = `/api/v1/student/assignments/${assignmentId}/submission`;
+    const match = await page.request.get(path, { headers: { [key]: id } });
+    expect(match.headers()[key]).toBe(id);
+    expect((await match.json()).receipt).toEqual(receipt);
+    const other = await page.request.get(path, { headers: { [key]: crypto.randomUUID() } });
+    expect(other.headers()[key]).toBeUndefined();
+    expect((await other.json()).receipt).toEqual(receipt);
     expect((await stored()).receipt).toEqual(receipt);
 
     await page.goto(`${workPath}/predaja/potvrda`);

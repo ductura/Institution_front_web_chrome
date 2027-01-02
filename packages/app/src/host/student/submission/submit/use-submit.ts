@@ -7,13 +7,13 @@
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 
-import { goToSignIn, transportWithin } from "../../../../../../../src/client/api";
+import { goToSignIn } from "../../../../../../../src/client/api";
 import { withinHoldLimit } from "../../../../../../../src/client/logout-hold";
 import { useOnline } from "../../../../../../../src/client/online-status";
-import { readSubmissionState, submitWork, type LocalCall, type SubmissionRead, type SubmitInput, type SubmitOutcome } from "../../../../../../../src/client/submission";
+import { readSubmissionState, submitWork, type SubmissionRead, type SubmitInput, type SubmitOutcome } from "../../../../../../../src/client/submission";
 import { readWork } from "../../../../../../../src/components/student/Submission";
 import { oneAtATime, type WorkRead } from "../work-read";
-import { SERVER_PREFIX } from "../../../../../../../src/client/api";
+import { answeredInTime, stateForAttempt, submissionAttempt, submissionStateCall as local } from "./attempt";
 import { appHref } from "../../../../../../../src/components/index";
 import { useHost } from "../../../context";
 import { submitText as t } from "./messages.hr";
@@ -45,21 +45,9 @@ import { useRequirements } from "../length/use-requirements";
 export const WHY_ID = "submission-why";
 export const LATE_WHY_ID = "submission-late-why";
 
-/** How long a request of the submission may take: past it the outcome is read again, or stays unknown, and the buttons open. */
-const ANSWER_LIMIT_MS = 30_000;
 /** How long the read before the confirmation may take: past it the dialog says the state could not be read. */
 const READ_LIMIT_MS = 10_000;
-const answeredInTime = transportWithin(ANSWER_LIMIT_MS);
 const readInTime = (assignmentId: string) => withinHoldLimit<Awaited<ReturnType<typeof readWork>> | null>(() => readWork(assignmentId), null, READ_LIMIT_MS);
-
-/** The transport of student.submission.get: the route the host already reads (submitted-work-read.ts). */
-const local: LocalCall = async (_id, { params }) => {
-  const answer = await answeredInTime(new URL(`${SERVER_PREFIX}student/assignments/${encodeURIComponent(params.assignmentId)}/submission`, globalThis.location.origin), {
-    method: "GET", credentials: "include", redirect: "manual", cache: "no-store", headers: { accept: "application/json" },
-  });
-  if (answer.status === 200 && answer.headers.get("content-type")?.startsWith("application/json")) return { ok: true, status: 200, body: await answer.json() };
-  return { ok: false, status: answer.status, code: "unavailable" };
-};
 
 /** What the device holds; `unkept`: the open sheet has words beside it that are kept nowhere. */
 type Held = DeviceText & { readonly unkept?: boolean; readonly draft?: DraftMark | null };
@@ -113,11 +101,13 @@ export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, dec
   }))).current;
   const ticket = useRef(0);
   const shown = useRef(false);
+  const retryAttempt = useRef<SubmitInput | null>(null);
   const attempt = useRef<(SubmitInput & {
     readonly draft: Awaited<ReturnType<typeof readReceiptDraft>>;
   }) | null>(null);
 
   const follow = useCallback(async (answer: Answer, known: Known = { requestedAt: null, alternative: false }) => {
+    retryAttempt.current = answer.kind === "check" && answer.state.kind === "none" ? attempt.current : null;
     let step = nextOf(answer, { ...known, timing });
     if (step.go === "receipt") {
       const sent = attempt.current;
@@ -149,6 +139,7 @@ export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, dec
   const load = useCallback(async () => {
     const mine = ++ticket.current;
     attempt.current = null;
+    retryAttempt.current = null;
     setWork({ kind: "loading" });
     setNext(null);
     const read = await readWork(assignmentId);
@@ -197,6 +188,8 @@ export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, dec
   };
   const submit = async () => {
     if (ready === null || !online || sending || choosing.current) return;
+    const generation = ticket.current;
+    const current = () => shown.current && ticket.current === generation;
     choosing.current = true;
     setSending(true);
     const original = { documentId: ready.documentId, revision: ready.revision };
@@ -207,7 +200,7 @@ export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, dec
     // The student agreed to V<n>: earlier words that reached the server since are in a newer one, which they are asked about.
     const now = held.unkept && held.kind === "clear" ? await readInTime(assignmentId) : null;
     const newest = now?.kind === "ready" && now.revision !== original.revision ? now : null;
-    if (!shown.current) { choosing.current = false; return; }
+    if (!current()) { choosing.current = false; return; }
     // Told that the last words are kept nowhere, the student agreed to V<n>; saved since, they are asked again.
     const savedSince = !chosen && told === "unkept" && !held.unkept;
     if (savedSince) onItsWay.current = "goesFirst";
@@ -232,7 +225,7 @@ export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, dec
         // Refused for good while it was awaited: sending it again cannot succeed, so the student chooses the text instead.
         const draft = notSent ? await readReceiptDraft(confirmed.documentId) : null;
         const now = notSent ? await deviceText(confirmed.documentId) : null;
-        if (!shown.current) return null;
+        if (!current()) return null;
         if (now?.kind === "undelivered") { refusedMeanwhile = { ...now, draft }; return null; }
         return new Promise<NewerChoice | null>((resolve) => {
           setSending(false);
@@ -244,21 +237,22 @@ export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, dec
       },
       sendLatest: (confirmed) => { setSendingLatest(true); return sendLatestFromDevice(assignmentId, confirmed); },
       submitRevision: (target) => {
-        if (!shown.current) return Promise.resolve<SubmitOutcome>({ kind: "nepoznato" });
+        if (!current()) return Promise.resolve<SubmitOutcome>({ kind: "nepoznato" });
         setSending(true);
         const seen = held.draft ?? null;
         // A confirmed choice from step 3 has no exact local write marker. A
         // newly confirmed server revision also covers no outstanding write.
         const coversHeld = target.revision === original.revision && (chosen || prior !== "confirmed") && held.kind !== "unknown";
         const draft = seen === null || coversHeld ? seen : { ...seen, held: false, sequence: null };
-        const input = { assignmentId, ...target };
+        const input = submissionAttempt({ assignmentId, ...target }, retryAttempt.current);
+        retryAttempt.current = null;
         attempt.current = { ...input, draft };
         return send(input);
       },
     }).finally(() => { choosing.current = false; });
+    if (!current()) return;
     choose.current = null;
     if (result.kind === "cancelled") {
-      if (!shown.current) return;
       setNewer(null);
       setSending(false);
       setSendingLatest(false);
@@ -271,11 +265,11 @@ export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, dec
     // The server holds no confirmed declaration for this revision: read the gate again, so sending stays closed.
     if (outcome?.kind === "izjava") readGate();
     // PR-8: an unfinished submission names the request time only when the server holds it (`ceka`).
-    const state = outcome?.kind === "nedovrseno" ? await readSubmissionState(local, assignmentId) : null;
+    const state = outcome?.kind === "nedovrseno" ? await readCurrentAttempt() : null;
     const requestedAt = state?.kind === "ceka" ? state.requestedAt : null;
-    if (!shown.current || outcome === null) return;
+    if (!current() || outcome === null) return;
     await follow(outcome, { requestedAt, alternative: false });
-    if (!shown.current) return;
+    if (!current()) return;
     setSending(false); setSendingLatest(false); setNewer(null); setDialog(false);
   };
   const pick = (choice: NewerChoice | null) => {
@@ -349,12 +343,13 @@ export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, dec
   // PR-9: an unknown outcome is read again on its own; "Provjeri stanje predaje" is one more read of the same count.
   const readCurrentAttempt = async (): Promise<SubmissionRead> => {
     const checked = attempt.current;
-    const state = await readSubmissionState(local, assignmentId);
-    return attempt.current === checked ? state : { kind: "nepoznato" };
+    if (!checked) return { kind: "nepoznato" };
+    const state = await readSubmissionState(local, assignmentId, checked.attemptId);
+    return attempt.current === checked ? stateForAttempt(checked, state) : { kind: "nepoznato" };
   };
   const recheck = useRecheck(next?.recheck === true, readCurrentAttempt, (state) => {
     const checked = attempt.current;
-    void checkAnswer(assignmentId, state).then((answer) => {
+    void checkAnswer(assignmentId, state, undefined, checked?.attemptId).then((answer) => {
       if (shown.current && attempt.current === checked) void follow(answer);
     });
   });
@@ -363,7 +358,7 @@ export function useSubmit({ assignmentId, stage, dueAt, timing: given, kind, dec
     if (checking) return;
     setChecking(true);
     const checked = attempt.current;
-    const answer = await checkAnswer(assignmentId, await readCurrentAttempt());
+    const answer = await checkAnswer(assignmentId, await readCurrentAttempt(), undefined, checked?.attemptId);
     if (!shown.current) return;
     if (attempt.current === checked) await follow(answer);
     if (shown.current) setChecking(false);

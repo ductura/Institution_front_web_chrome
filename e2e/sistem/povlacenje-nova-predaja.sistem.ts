@@ -52,6 +52,9 @@ async function submit(page: Page, declaration: 'new' | 'stale') {
   ]);
   expect(answer.status()).toBe(200);
   await expect(page.getByRole('heading', { name: /^Predano / })).toBeVisible({ timeout: 30_000 });
+  const id = answer.request().headers()['ductura-submission-attempt'];
+  expect(id).toMatch(/^[a-f0-9-]{36}$/);
+  expect(answer.headers()['ductura-submission-attempt']).toBe(id);
   return { receipt: (await answer.json()).receipt, request: answer.request() };
 }
 
@@ -144,6 +147,16 @@ test('povlačenje i nova predaja: prva predaja, njezina potvrda i tekst ostaju n
       return submitted;
     });
 
+    const key = 'ductura-submission-attempt';
+    const firstKey = one.request.headers()[key]!;
+    const secondKey = two.request.headers()[key]!;
+    expect(firstKey).not.toBe(secondKey);
+    for (const id of [firstKey, secondKey]) {
+      const current = await page.request.get(`/api/v1/student/assignments/${assignmentId}/submission`, { headers: { [key]: id } });
+      expect(current.headers()[key]).toBe(id === secondKey ? secondKey : undefined);
+      expect((await current.json()).receipt).toEqual(two.receipt);
+    }
+
     await test.step('Povijest: prva predaja i povlačenje su isti kao prije, a nova je dodana', async () => {
       const events = await history();
       expect(events).toHaveLength(3);
@@ -199,6 +212,70 @@ test('povlačenje i nova predaja: prva predaja, njezina potvrda i tekst ostaju n
         ['submission', one.receipt], ['withdrawal', withdrawal.receipt], ['submission', two.receipt],
       ]);
     });
+  } finally {
+    await teacher.close();
+  }
+});
+
+test('AR2.1-14: nakon povlačenja samo novi pokušaj potvrđuje ponovnu predaju iste revizije', async ({ page, browser }) => {
+  test.setTimeout(180_000);
+  const run = randomUUID().slice(0, 8);
+  const teacher = await browser.newContext({ baseURL: webOrigin });
+  try {
+    const teacherPage = await teacher.newPage();
+    await signInThroughPreloader(teacherPage, 'demo-teacher');
+    const { assignmentId, code } = await createFreshAssignment(teacherPage, {
+      courseName: `Ogledni kolegij AR2 ${run}`, title: `Ponovljena predaja AR2 ${run}`,
+    });
+    await signInDemoStudent(page);
+    await enrolAndStartWork(page, code, assignmentId);
+    await write(page, `Ogledni rad o uzgoju biljaka (${run}).`);
+    const first = await submit(page, 'new');
+    const path = `/api/v1/student/assignments/${assignmentId}/submission`;
+    const key = 'ductura-submission-attempt';
+    const oldId = first.request.headers()[key]!;
+    const newId = randomUUID();
+    expect(newId).not.toBe(oldId);
+
+    // Reuse the exact original payload, including the signed-off revision, with only the attempt header changed.
+    const post = (id: string) => page.request.post('/api/v1/submission/v4', {
+      headers: { origin: webOrigin, 'content-type': 'application/json', 'ductus-protocol': '1', [key]: id },
+      data: first.request.postData()!,
+    });
+    const stale = async () => {
+      const answer = await post(oldId);
+      expect(answer.status()).toBe(422);
+      expect(answer.headers()[key]).toBeUndefined();
+      expect(await answer.json()).toEqual({ status: 'invalid' });
+    };
+    const withdrawal = await page.request.post(`${path}/withdrawal`, { headers: { origin: webOrigin } });
+    expect(withdrawal.status()).toBe(200);
+    await stale();
+    const second = await post(newId);
+    expect(second.status()).toBe(200);
+    expect(second.headers()[key]).toBe(newId);
+    const { receipt } = await second.json();
+    const { documentId, revision, artifactSha256, submissionId } = first.receipt.payload;
+    expect(receipt.payload).toMatchObject({ documentId, revision, artifactSha256, assignmentId });
+    expect(receipt.payload.submissionId).not.toBe(submissionId);
+    await stale();
+    for (const id of [oldId, newId]) {
+      const state = await page.request.get(path, { headers: { [key]: id } });
+      expect(state.status()).toBe(200);
+      expect(state.headers()[key]).toBe(id === newId ? newId : undefined);
+      expect(await state.json()).toEqual({ state: 'potvrdeno', receipt });
+    }
+    const retry = await post(newId);
+    expect(retry.status()).toBe(200);
+    expect(retry.headers()[key]).toBe(newId);
+    expect((await retry.json()).receipt).toEqual(receipt);
+    const history = await page.request.get(`${path}/history`);
+    await expect(history).toBeOK();
+    expect((await history.json()).events).toMatchObject([
+      { kind: 'submission', attempt: 1, receipt: first.receipt },
+      { kind: 'withdrawal', submissionId },
+      { kind: 'submission', attempt: 2, receipt },
+    ]);
   } finally {
     await teacher.close();
   }

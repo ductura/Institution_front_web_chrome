@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 
 import { goToSignIn } from "../../../../../../../src/client/api";
 import { readOnline, useOnline } from "../../../../../../../src/client/online-status";
-import { submitWork } from "../../../../../../../src/client/submission";
+import { submitWork, type SubmitInput } from "../../../../../../../src/client/submission";
 import { appHref } from "../../../../../../../src/components/shell/nav";
 import { routerPath } from "../../../../bases";
 import { useHost } from "../../../context";
@@ -29,7 +29,8 @@ import { dialogLateLine, isLate, lateLine, timingTag, type Timing } from "../sub
 import { useRecheck } from "../submit/use-recheck";
 import { useSavedOnServer } from "../submit/use-saved-on-server";
 import { declarationText, opensSending, serverGate, useDeclarationGate } from "../summary/declaration-gate";
-import { bounded, forTarget, hasHold, local, readTarget, stateOf, unchanged, withSettledSheet, type Hold, type SheetRead } from "./submit-model";
+import { stateForAttempt, submissionAttempt, submissionStateCall as local } from "../submit/attempt";
+import { bounded, forTarget, hasHold, readTarget, stateOf, unchanged, withSettledSheet, type Hold, type SheetRead } from "./submit-model";
 import { sheetSubmit as s } from "./submit.messages.hr";
 
 type Props = {
@@ -54,6 +55,9 @@ export default function SheetSubmit({ assignmentId, title, dueAt, timing, refres
   const [next, setNext] = useState<(Line & { readonly focusHeading?: boolean }) | null>(null);
   const [checking, setChecking] = useState(false);
   const live = useRef(false);
+  const ticket = useRef(0);
+  const attempt = useRef<SubmitInput | null>(null);
+  const retryAttempt = useRef<SubmitInput | null>(null);
   const busy = useRef(false);
   const halt = useRetryHalt();
   const retry = useRetryWait();
@@ -64,6 +68,8 @@ export default function SheetSubmit({ assignmentId, title, dueAt, timing, refres
 
   useEffect(() => {
     let current = true;
+    ticket.current += 1;
+    attempt.current = retryAttempt.current = null;
     live.current = true;
     void readTarget(assignmentId).then((answer) => {
       if (!current) return;
@@ -91,8 +97,10 @@ export default function SheetSubmit({ assignmentId, title, dueAt, timing, refres
   }, [next]);
 
   async function follow(answer: Answer) {
-    const status = answer.kind === "nedovrseno" ? await stateOf(assignmentId) : null;
-    if (!live.current) return;
+    const sent = attempt.current;
+    const status = answer.kind === "nedovrseno" ? await stateOf(assignmentId, sent?.attemptId) : null;
+    if (!live.current || attempt.current !== sent) return;
+    retryAttempt.current = answer.kind === "check" && answer.state.kind === "none" ? sent : null;
     if (answer.kind === "izjava") reload();
     const line = nextOf(answer, { timing, alternative: false, requestedAt: status?.kind === "ceka" ? status.requestedAt : null });
     if (line.go === "receipt") go("potvrda");
@@ -106,14 +114,25 @@ export default function SheetSubmit({ assignmentId, title, dueAt, timing, refres
       setNext(line);
     }
   }
-  const state = async () => target ? forTarget(target, await stateOf(assignmentId)) : { kind: "nepoznato" as const };
-  const recheck = useRecheck(next?.recheck === true, state, (answer) => void checkAnswer(assignmentId, answer).then(follow));
+  const state = async () => {
+    const sent = attempt.current;
+    if (!target || !sent) return { kind: "nepoznato" as const };
+    const result = await stateOf(assignmentId, sent.attemptId);
+    return attempt.current === sent ? forTarget(target, stateForAttempt(sent, result)) : { kind: "nepoznato" as const };
+  };
+  const checked = async (result: Awaited<ReturnType<typeof state>>) => {
+    const sent = attempt.current;
+    if (!sent) return;
+    const answer = await checkAnswer(assignmentId, result, undefined, sent.attemptId);
+    if (attempt.current === sent) await follow(answer);
+  };
+  const recheck = useRecheck(next?.recheck === true, state, (answer) => void checked(answer));
   const saved = useSavedOnServer(next?.offer === "retryWhenSaved" && target ? target.documentId : null, hasHold);
   async function check() {
     if (next?.recheck) return recheck.readNow();
     if (checking) return;
     setChecking(true);
-    await follow(await checkAnswer(assignmentId, await state()));
+    await checked(await state());
     if (live.current) setChecking(false);
   }
 
@@ -126,6 +145,8 @@ export default function SheetSubmit({ assignmentId, title, dueAt, timing, refres
   // declaration is consent to a different submission. A second click cannot reuse it.
   async function proceed(confirm: boolean) {
     if (!target || !enabled || busy.current || confirm !== dialog || (confirm && late && !lateOk)) return;
+    const generation = ticket.current;
+    const active = () => live.current && generation === ticket.current;
     busy.current = true;
     setPhase("review");
     let started = false;
@@ -138,27 +159,30 @@ export default function SheetSubmit({ assignmentId, title, dueAt, timing, refres
           const [current, fresh, declaration, same] = await Promise.all([
             readTarget(assignmentId), refreshTiming(), serverGate(assignmentId), session.sameSession(),
           ]);
-          return live.current && same && session.current() && readOnline(globalThis.window)
+          return active() && same && session.current() && readOnline(globalThis.window)
             && unchanged(target, current) && opensSending(declaration) && declaration.kind === gate.kind
             && fresh.kind === timing.kind && deadlineNow(fresh, dueAt) === due && (!due || Date.parse(due) >= Date.now());
         };
         if (!session || !(await valid())) return "changed" as const;
         const { documentId, revision } = target;
         setPhase("sending");
+        const input = submissionAttempt({ assignmentId, documentId, revision }, retryAttempt.current);
+        attempt.current = input;
+        retryAttempt.current = null;
         started = true;
-        return forTarget(target, await submitWork({ assignmentId, documentId, revision }, {
+        return forTarget(target, await submitWork(input, {
           local, api: { fetchImpl: bounded }, current: session.current, signal: session.signal,
           sameSession: valid, onWait: retry.onWait,
         }));
       });
-      if (!live.current) return;
+      if (!active()) return;
       setDialog(result === "show");
       setLateOk(false);
       if (typeof result === "string") {
         if (result !== "show") setError(result);
       } else await follow(result);
     } catch {
-      if (!live.current) return;
+      if (!active()) return;
       setDialog(false);
       if (started) await follow({ kind: "nepoznato" });
       else setError(confirm ? "unverified" : "unknown");

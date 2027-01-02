@@ -73,7 +73,7 @@ describe("slides submission, step 4", () => {
     await act(async () => { (dialogSubmit() as HTMLButtonElement).click(); });
     await settle();
     expect(submitWork).toHaveBeenCalledTimes(1);
-    expect(submitWork.mock.calls[0]?.[0]).toEqual({ assignmentId: ASSIGNMENT, documentId: "izmisljeni-dokument-1", revision: 2 });
+    expect(submitWork.mock.calls[0]?.[0]).toEqual({ assignmentId: ASSIGNMENT, documentId: "izmisljeni-dokument-1", revision: 2, attemptId: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/) });
   });
 
   it("a work that is still revision zero is not sent, and the page says why", async () => {

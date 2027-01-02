@@ -59,7 +59,7 @@ describe("step 4 takes the version chosen on step 3 (PR-10)", () => {
     await submitOnce();
     expect(document.querySelector("dialog h2")?.textContent).not.toBe(t.newer.title);
     expect(submitWork).toHaveBeenCalledTimes(1);
-    expect(submitWork.mock.calls[0]?.[0]).toEqual({ assignmentId: ASSIGNMENT, documentId: "izmisljeni-dokument-1", revision: 2 });
+    expect(submitWork.mock.calls[0]?.[0]).toEqual({ assignmentId: ASSIGNMENT, documentId: "izmisljeni-dokument-1", revision: 2, attemptId: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/) });
   });
 
   it("honours latest after the queue clears, even on a double confirmation", async () => {
@@ -70,7 +70,7 @@ describe("step 4 takes the version chosen on step 3 (PR-10)", () => {
     await submitOnce(2);
     expect(device.sendLatestFromDevice).toHaveBeenCalledExactlyOnceWith(ASSIGNMENT, original);
     expect(submitWork).toHaveBeenCalledTimes(1);
-    expect(submitWork.mock.calls[0]?.[0]).toEqual({ assignmentId: ASSIGNMENT, ...original, revision: 3 });
+    expect(submitWork.mock.calls[0]?.[0]).toEqual({ assignmentId: ASSIGNMENT, ...original, revision: 3, attemptId: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/) });
     expect(takeChoice(ASSIGNMENT, original)).toBeNull();
   });
 
@@ -88,7 +88,7 @@ describe("step 4 takes the version chosen on step 3 (PR-10)", () => {
     await act(async () => button.click());
     await settle();
     expect(submitWork).toHaveBeenCalledTimes(1);
-    expect(submitWork.mock.calls[0]?.[0]).toEqual({ assignmentId: ASSIGNMENT, ...original });
+    expect(submitWork.mock.calls[0]?.[0]).toEqual({ assignmentId: ASSIGNMENT, ...original, attemptId: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/) });
     expect(device.sendLatestFromDevice).toHaveBeenCalledTimes(1);
   });
 

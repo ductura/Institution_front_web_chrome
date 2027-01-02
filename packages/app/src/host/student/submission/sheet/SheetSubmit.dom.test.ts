@@ -114,7 +114,7 @@ it("requires a second click and submits only the named revision once, even under
   expect(send).not.toHaveBeenCalled();
   await act(async () => { button(true)!.click(); button(true)!.click(); });
   expect(send).toHaveBeenCalledTimes(1);
-  expect(send.mock.calls[0]![0]).toEqual({ assignmentId: id, documentId: "ogled", revision: 3 });
+  expect(send.mock.calls[0]![0]).toEqual({ assignmentId: id, documentId: "ogled", revision: 3, attemptId: expect.stringMatching(/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/) });
   expect(button()).toBeUndefined();
 });
 
