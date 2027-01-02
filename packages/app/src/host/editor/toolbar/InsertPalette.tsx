@@ -45,7 +45,7 @@ const SAMPLE: Record<string, { icon: GlyphName; label?: string; order: number }>
   hole: { icon: "SquarePen", label: names.hole, order: 13 },
   fillHole: { icon: "PencilLine", order: 13.5 },
   pageBreak: { icon: "SeparatorHorizontal", label: "Prijelom stranice", order: 15 },
-  running: { icon: "FileText", label: "Zaglavlje i podnožje", order: 15.5 },
+  running: { icon: "FileText", label: "Postavke odjeljka", order: 15.5 },
   workParts: { icon: "Blocks", label: "Dijelovi rada", order: 16 },
   importFile: { icon: "FileUp", label: "Uvezi Word ili tekst", order: 20 },
   // Our paste import, with its declaration, beside the sample's file import: its own name and icon, not a second "Uvezi".
