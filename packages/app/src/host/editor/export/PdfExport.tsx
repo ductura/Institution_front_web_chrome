@@ -5,9 +5,10 @@
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@ductura/ui";
 
-import { createApi, goToSignIn } from "../../../../../../src/client/api";
+import { browserTransport, createApi, goToSignIn } from "../../../../../../src/client/api";
 import { downloadBlob } from "../../../../../../src/components/editor/EarlierDraft";
-import { docxFileName } from "../../../../../../src/components/editor/print-export/docx-download/DocxDownload";
+import { useLocalDocumentId, useLocalSignedOutIfAny } from "@/components/editor/LocalDocument";
+import { pdfAttachmentStem } from "@/client/work-file-name";
 import { requestPlainPdf, requestUncitedPdf } from "../../../../../../src/client/work-export";
 import { appHref } from "../../../../../../src/components/shell/nav";
 import { useHost } from "../../context";
@@ -17,8 +18,8 @@ import { pdfFileName } from "./contract";
 import { pdfExportText as t } from "./messages.hr";
 import { readPdf, type PdfCall, type PdfResult } from "./pdf";
 
-const defaultCall = (): PdfCall => {
-  const api = createApi();
+const defaultCall = (fetchImpl: typeof browserTransport): PdfCall => {
+  const api = createApi({ fetchImpl });
   return (id, input) => api(id, input);
 };
 
@@ -32,7 +33,8 @@ export type PdfExportVersion = {
   readonly plain?: boolean;
 };
 
-type Shown = { readonly kind: "idle" } | { readonly kind: "loading" } | Exclude<PdfResult, { kind: "signed-out" }>;
+type Ready = Extract<PdfResult, { kind: "ready" }> & { stem: string };
+type Shown = { readonly kind: "idle" } | { readonly kind: "loading" } | Ready | Exclude<PdfResult, { kind: "signed-out" | "ready" }>;
 
 const FAILURE: Partial<Record<Shown["kind"], string>> = {
   "not-found": t.notFound,
@@ -52,12 +54,18 @@ type Props = {
 };
 
 export default function PdfExport(props: Props) {
+  const { role, accounts, page } = useHost();
+  const documentId = useLocalDocumentId();
+  const signedOut = useLocalSignedOutIfAny();
+  if (signedOut) return null;
+  const student = page.roles.length === 1 && page.roles[0] === "student" && (role === "student" || accounts?.includes("student"));
+  const mode = !student ? "neutral" : !documentId ? "portfolio" : documentId === props.version.documentId ? "owner" : "neutral";
   // A preview belongs to this open dialog and work, never to the next version.
-  const key = JSON.stringify([props.assignmentId, props.version.documentId, props.version.versionId, props.version.uncited, props.version.plain]);
-  return <PdfActions key={key} {...props} />;
+  const key = JSON.stringify([props.assignmentId, mode, props.version.title, props.version.documentId, props.version.versionId, props.version.uncited, props.version.plain]);
+  return <PdfActions key={key} mode={mode} {...props} />;
 }
 
-function PdfActions({ assignmentId, version, here, call = defaultCall }: Props) {
+function PdfActions({ assignmentId, version, here, mode, call }: Props & { mode: "owner" | "portfolio" | "neutral" }) {
   const { base } = useHost();
   const [shown, setShown] = useState<Shown>({ kind: "idle" });
   const [preview, setPreview] = useState(false);
@@ -70,14 +78,14 @@ function PdfActions({ assignmentId, version, here, call = defaultCall }: Props) 
     return () => { mounted.current = false; };
   }, []);
 
-  function download(result: Extract<PdfResult, { kind: "ready" }>, kind: "pdf" | "word") {
+  function download(result: Ready, kind: "pdf" | "word") {
     try {
       if (kind === "pdf") {
-        downloadBlob(new Blob([result.bytes], { type: "application/pdf" }), pdfFileName(version.title));
+        downloadBlob(new Blob([result.bytes], { type: "application/pdf" }), result.stem + ".pdf");
         setNotice(t.done);
       } else if (result.docx) {
         const type = "application/vnd.openxmlformats-officedocument.wordprocessingml.document";
-        downloadBlob(new Blob([result.docx], { type }), docxFileName(version.title));
+        downloadBlob(new Blob([result.docx], { type }), result.stem + ".docx");
         setNotice(t.wordDone);
       }
     } catch {
@@ -97,16 +105,29 @@ function PdfActions({ assignmentId, version, here, call = defaultCall }: Props) 
     setShown({ kind: "loading" });
     try {
       const { uncited, plain } = version;
-      const result = await readPdf(call(), assignmentId, version.documentId,
-        plain ? () => requestPlainPdf(assignmentId, version.documentId, uncited)
-          : uncited === undefined ? undefined : () => requestUncitedPdf(assignmentId, version.documentId, uncited));
+      // Capture the same response that supplies the verified bytes, including retries.
+      // No other reading of the work can supply a historical title.
+      let header: string | null = null;
+      const send: typeof browserTransport = async (input, init) => {
+        if (!mounted.current) throw new Error("stale_export");
+        const response = await browserTransport(input, { ...init, cache: "no-store" });
+        header = mode === "owner" && response.status === 200 ? response.headers.get("X-Export-Filename") : null;
+        return response;
+      };
+      const result = await readPdf(call ? call() : defaultCall(send), assignmentId, version.documentId,
+        plain ? () => requestPlainPdf(assignmentId, version.documentId, uncited, send)
+          : uncited === undefined ? undefined : () => requestUncitedPdf(assignmentId, version.documentId, uncited, send));
       if (!mounted.current) return;
       if (result.kind === "signed-out") {
         goToSignIn(appHref(base, here));
         return;
       }
-      setShown(result);
-      if (result.kind === "ready" && action === "pdf") download(result, "pdf");
+      if (result.kind === "ready") {
+        const stem = mode === "portfolio" ? pdfFileName(version.title).slice(0, -4) : pdfAttachmentStem(header);
+        const ready = { ...result, stem };
+        setShown(ready);
+        if (action === "pdf") download(ready, "pdf");
+      } else setShown(result);
     } catch {
       if (mounted.current) setShown({ kind: "unavailable" });
     } finally {
