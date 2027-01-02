@@ -5,8 +5,7 @@
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { createRequire } from "node:module";
-import { resolve } from "node:path";
+import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
 
 import vectors from "../../../../../../../src/client/migration-contract-vectors.generated.json" with { type: "json" };
 import type { SubmissionReceipt, SubmitInput } from "../../../../../../../src/client/submission";
@@ -276,10 +275,6 @@ it.each([
   work = { ...initialWork, documentId, revision };
 
   const actual = await vi.importActual<typeof import("../../../../../../../src/client/submission")>("../../../../../../../src/client/submission");
-  const require = createRequire(resolve(process.cwd(), "../editor-core/package.json"));
-  const { IDBFactory, IDBKeyRange } = require("fake-indexeddb") as {
-    IDBFactory: typeof globalThis.IDBFactory; IDBKeyRange: typeof globalThis.IDBKeyRange;
-  };
   const options = { indexedDB: new IDBFactory(), IDBKeyRange };
   const scope = "a".repeat(64);
   const writer = new AtomicDexieJournal(scope, options);
