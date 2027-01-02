@@ -66,4 +66,13 @@ describe("ED-POB-123: the dialog's fields", () => {
     const headers = setPlace({ ...form.headers, own: true }, "default", 1, { choice: "pageOf" });
     expect(sectionFrom(null, { ...form, headers })).toEqual({ headers: { default: { center: pageOf } } });
   });
+
+  it("writes, clears and refuses the page numbering and orientation", () => {
+    const form = formOf(null);
+    const set = sectionFrom(null, { ...form, numbering: "lowerRoman", start: "3", orientation: "landscape" });
+    expect(set).toEqual({ pageNumbering: { format: "lowerRoman", start: 3 }, orientation: "landscape" });
+    expect(sectionFrom(set!, { ...formOf(set!), numbering: "", start: "", orientation: "" })).toBeNull();
+    expect(sectionFrom(null, { ...form, start: "5" })).toEqual({ pageNumbering: { format: "decimal", start: 5 } });
+    for (const start of ["0", "1,5", "x", "40000"]) expect(sectionFrom(null, { ...form, start })).toBeUndefined();
+  });
 });

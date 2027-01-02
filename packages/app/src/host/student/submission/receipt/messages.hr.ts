@@ -22,6 +22,9 @@ export const receiptText = {
   toastClose: "Zatvori",
   copyFailed: "Otisak nije moguće staviti u međuspremnik.",
   gaps: "Zapis ima praznine. Stanje je izvedeno iz prijave preglednika da dio ranijih koraka nije stigao na poslužitelj.",
+  // R-203: the record could not be confirmed. Neither a cause nor a gap is named, because neither is established.
+  unconfirmed: "Neprekinutost zapisa nastanka nije potvrđena. Predaja i njezino vrijeme vrijede, a predani tekst nije promijenjen.",
+  unconfirmedCheck: "Ova potvrda nema kod ni javnu provjeru.",
   gapsTitle: "Praznine u zapisu",
   gapObserved: "Od verzije {from} do verzije {to}.",
   gapObservedBefore: "Prije verzije {to}.",

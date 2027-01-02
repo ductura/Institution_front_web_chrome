@@ -1,4 +1,4 @@
-// ED-POB-123: the fields of "Zaglavlje i podnožje" and `heading.section`, both ways. Pure, so the dialog only draws them.
+// ED-POB-123: the fields of "Postavke odjeljka" and `heading.section`, both ways. Pure, so the dialog only draws them.
 import { validateSection, type DocumentSection, type RunningLine, type RunningPages, type RunningPart } from "../../../../../editor-core/src/document/document/section-v5";
 import type { ValidationError } from "../../../../../editor-core/src/document/document/validate";
 
@@ -10,7 +10,13 @@ export type Place = { readonly choice: PlaceChoice; readonly text: string; reado
 export type Line = readonly [Place, Place, Place];
 /** One of the head or the foot. `own` off: the section says nothing and the one before goes on. */
 export type Running = { readonly own: boolean; readonly first: boolean; readonly even: boolean; readonly lines: Readonly<Record<Variant, Line>> };
-export type Form = { readonly headers: Running; readonly footers: Running; readonly gutter: string };
+export type NumberingChoice = "" | NonNullable<DocumentSection["pageNumbering"]>["format"];
+export type OrientationChoice = "" | NonNullable<DocumentSection["orientation"]>;
+export type Form = {
+  readonly headers: Running; readonly footers: Running; readonly gutter: string;
+  /** "" goes on from the section before; `start` empty goes on counting. */
+  readonly numbering: NumberingChoice; readonly start: string; readonly orientation: OrientationChoice;
+};
 
 const PAGE_OF: readonly RunningPart[] = [{ type: "text", text: "Stranica " }, { type: "pageNumber" }, { type: "text", text: " od " }, { type: "pageCount" }];
 const EMPTY: Place = { choice: "", text: "" };
@@ -41,6 +47,8 @@ function runningOf(pages: RunningPages | undefined): Running {
 export function formOf(section: DocumentSection | null): Form {
   return {
     headers: runningOf(section?.headers), footers: runningOf(section?.footers),
+    numbering: section?.pageNumbering?.format ?? "", orientation: section?.orientation ?? "",
+    start: section?.pageNumbering?.start === undefined ? "" : String(section.pageNumbering.start),
     gutter: section?.gutter === undefined ? "" : String(Math.round((section.gutter / TWIPS_PER_CM) * 100) / 100).replace(".", ","),
   };
 }
@@ -74,14 +82,18 @@ export function setPlace(running: Running, variant: Variant, index: number, chan
 export const EMPTY_RUNNING: Running = { own: false, first: false, even: false, lines: { default: EMPTY_LINE, first: EMPTY_LINE, even: EMPTY_LINE } };
 
 /**
- * The section the heading keeps after the form: numbering and orientation it already has stay. `null`: no section.
- * `undefined`: a value the contract refuses (the binding edge, or a text over 200 characters).
+ * The section the heading keeps after the form. `null`: no section. A first number without a chosen style counts
+ * in figures. `undefined`: a value the contract refuses (binding edge, first number, or a text over 200 characters).
  */
 export function sectionFrom(was: DocumentSection | null, form: Form): DocumentSection | null | undefined {
   const typed = form.gutter.trim().replace(",", ".");
   const gutter = typed ? Math.round(Number(typed) * TWIPS_PER_CM) : undefined;
+  const start = form.start.trim() ? Number(form.start.trim()) : undefined;
+  const pageNumbering = form.numbering || start !== undefined
+    ? { format: form.numbering || "decimal", ...(start !== undefined && { start }) } : undefined;
   const section = Object.fromEntries(Object.entries({
-    ...was, headers: pagesOf(form.headers), footers: pagesOf(form.footers), gutter,
+    ...was, headers: pagesOf(form.headers), footers: pagesOf(form.footers), gutter, pageNumbering,
+    orientation: form.orientation || undefined,
   }).filter(([, value]) => value !== undefined)) as DocumentSection;
   if (!Object.keys(section).length) return null;
   const errors: ValidationError[] = [];

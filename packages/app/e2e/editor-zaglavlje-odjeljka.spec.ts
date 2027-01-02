@@ -56,19 +56,22 @@ test("a section's head, foot and binding edge are drawn on its pages", async ({ 
   const before = await textLeft();
 
   await clickBarTool(page, "insert", /^Umetni/u);
-  await page.getByRole("menuitem", { name: "Zaglavlje i podnožje" }).or(page.getByRole("button", { name: "Zaglavlje i podnožje" })).click();
-  const dialog = page.getByRole("dialog", { name: "Zaglavlje i podnožje", exact: true });
+  await page.getByRole("menuitem", { name: "Postavke odjeljka" }).or(page.getByRole("button", { name: "Postavke odjeljka" })).click();
+  const dialog = page.getByRole("dialog", { name: "Postavke odjeljka", exact: true });
   await dialog.getByLabel("Svoje zaglavlje").check();
   await dialog.getByRole("group", { name: "Stranice" }).getByLabel("Lijevo").first().selectOption({ label: "Naslov poglavlja" });
   await dialog.getByLabel("Svoje podnožje").check();
   await dialog.getByRole("group", { name: "Stranice" }).nth(1).getByLabel("Sredina").selectOption({ label: "Stranica X od Y" });
   await dialog.getByLabel("Rub za uvez (cm)").fill("1");
+  await dialog.getByLabel("Brojevi stranica").selectOption({ label: "i, ii, iii" });
+  await dialog.getByLabel("Položaj stranice").selectOption({ label: "Položeno" });
+  await expect(dialog.getByText("Položene stranice vide se u preuzetom dokumentu.")).toBeVisible();
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/dijalog.png` });
   await axe(page, info, "running-dialog");
   await dialog.getByRole("button", { name: "Spremi" }).click();
 
   const foot = editor.locator(".ductura-page-gap__f[data-running]").first();
-  await expect(foot).toContainText(/Stranica 1 od \d+/u);
+  await expect(foot).toContainText(/Stranica [ivx]+ od \d+/u);
   await expect(editor.locator(".ductura-page-gap__h[data-running]").first()).toBeVisible();
   await expect.poll(textLeft).toBeGreaterThan(before + 10);
   if (SHOTS) {

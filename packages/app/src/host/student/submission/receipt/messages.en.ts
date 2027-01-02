@@ -22,6 +22,8 @@ export const receiptTextEn = {
   toastClose: "Close",
   copyFailed: "The fingerprint cannot be copied to the clipboard.",
   gaps: "The record has gaps. The state is derived from the browser's report that some earlier steps did not reach the server.",
+  unconfirmed: "The continuity of the writing record is not confirmed. The submission and its time are valid, and the submitted text has not changed.",
+  unconfirmedCheck: "This receipt has no code and no public check.",
   gapsTitle: "Gaps in the record",
   gapObserved: "From the version of {from} to the version of {to}.",
   gapObservedBefore: "Before the version of {to}.",
