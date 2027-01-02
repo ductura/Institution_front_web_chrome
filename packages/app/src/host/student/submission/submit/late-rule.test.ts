@@ -14,8 +14,10 @@ const t = submitText.lateRule;
 const TEXT = "Najviša ocjena je dobar.\nDogovor na konzultacijama.";
 const NEW = "student.assignment-late-rule.get";
 const OLD = "student.assignment-late-submission.get";
+const POINTS = "student.assignment-points-rule.get";
 const ok = (body: unknown) => ({ ok: true, status: 200, body });
 const no = (status: number) => ({ ok: false, status, code: "x" });
+const off = { [POINTS]: ok({ lateDeduction: null, lateDeductionSetAt: null }) };
 const server = (answers: Record<string, unknown>) => vi.fn(async (id: string, _input: unknown) => {
   if (!(id in answers)) throw new Error(`unexpected ${id}`);
   return answers[id];
@@ -24,9 +26,10 @@ const read = (api: ReturnType<typeof server>) => readLateRule("a1", api as never
 
 describe("reading the rule", () => {
   it("takes the choice and the consequence of the assignment", async () => {
-    const api = server({ [NEW]: ok({ lateSubmissionAllowed: true, consequence: TEXT, setAt: "2026-10-01T08:00:00.000Z" }) });
+    const api = server({ ...off, [NEW]: ok({ lateSubmissionAllowed: true, consequence: TEXT, setAt: "2026-10-01T08:00:00.000Z" }) });
     expect(await read(api)).toEqual({ kind: "ready", allowed: true, consequence: TEXT });
-    expect(api).toHaveBeenCalledExactlyOnceWith(NEW, { params: { assignmentId: "a1" }, query: undefined, body: undefined });
+    expect(api.mock.calls.map(([id]) => id)).toEqual([NEW, POINTS]);
+    expect(api).toHaveBeenCalledWith(NEW, { params: { assignmentId: "a1" }, query: undefined, body: undefined });
     expect(await read(server({ [NEW]: ok({ lateSubmissionAllowed: false, consequence: null, setAt: "2026-10-01T08:00:00.000Z" }) }))).toEqual({ kind: "ready", allowed: false, consequence: null });
   });
 
@@ -47,6 +50,23 @@ describe("reading the rule", () => {
   });
 });
 
+describe("the deduction the teacher switched on (OC-45)", () => {
+  const late = ok({ lateSubmissionAllowed: true, consequence: null, setAt: "2026-10-01T08:00:00.000Z" });
+  const plain = { kind: "ready", allowed: true, consequence: null };
+
+  it("is said in words before submitting", async () => {
+    const rule = ok({ lateDeduction: { kind: "per_day", percent: 10 }, lateDeductionSetAt: "2026-10-01T08:00:00.000Z" });
+    const found = await read(server({ [NEW]: late, [POINTS]: rule }));
+    expect(found).toEqual({ ...plain, deduction: "Za svaki započeti dan kašnjenja bodovi se umanjuju za 10 %, najviše 100 %." });
+  });
+
+  it("adds nothing when off or on a server without the route, and a failed read is no rule", async () => {
+    expect(await read(server({ [NEW]: late, ...off }))).toEqual(plain);
+    expect(await read(server({ [NEW]: late, [POINTS]: no(404) }))).toEqual(plain);
+    expect(await read(server({ [NEW]: late, [POINTS]: no(503) }))).toEqual({ kind: "unavailable" });
+  });
+});
+
 describe("showing the rule", () => {
   let root: Root | undefined;
   afterEach(() => { act(() => root?.unmount()); root = undefined; document.body.innerHTML = ""; });
@@ -64,6 +84,12 @@ describe("showing the rule", () => {
     expect(await shown(allowed)).toEqual([["allowed", t.allowed], ["consequence", `${t.consequence} ${TEXT}`]]);
     expect(await shown({ kind: "ready", allowed: true, consequence: null })).toEqual([["allowed", t.allowed]]);
     expect(await shown({ kind: "ready", allowed: false, consequence: null })).toEqual([["denied", t.denied]]);
+  });
+
+  it("shows the deduction with who confirms it, also after the deadline", async () => {
+    const rule: LateRule = { kind: "ready", allowed: true, consequence: null, deduction: "Umanjenje." };
+    expect(await shown(rule)).toEqual([["allowed", t.allowed], ["deduction", "Umanjenje. Umanjenje i ocjenu potvrđuje nastavnik."]]);
+    expect(await shown(rule, true)).toEqual([["deduction", "Umanjenje. Umanjenje i ocjenu potvrđuje nastavnik."]]);
   });
 
   it("never names a consequence where nothing may be late, and after the deadline adds only the consequence", async () => {

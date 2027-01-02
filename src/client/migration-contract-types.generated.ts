@@ -1,3 +1,7 @@
+// OC-9, OC-45: teacher.work-points.get from Institution_server 77ac006d (API 1.672.0).
+// OC-9, OC-45: student.assignment-points-rule.get from Institution_server 77ac006d (API 1.672.0).
+// OC-9, OC-45: teacher.assignment-points-rule.get from Institution_server 77ac006d (API 1.672.0).
+// OC-9, OC-45: teacher.assignment-points-rule.put from Institution_server 77ac006d (API 1.672.0).
 // OC-4: request body of teacher.assignment-rubric.put from Institution_server c3535ad3 (API 1.664.0).
 // OC-4: student.assignment-rubric-scale.get from Institution_server c3535ad3 (API 1.664.0).
 // OC-4: teacher.assignment-rubric-scale.get from Institution_server c3535ad3 (API 1.664.0).
@@ -6805,5 +6809,33 @@ export type MigrationOperations = {
     body: undefined;
     success: { status: 200; body: { "drawingVersions": ({ "afterSegmentHash": string | null; "drawingId": string; "versionId": string; "title": string; "version": number; "summary": string | null; "preview": { "mediaType": "image/svg+xml" | "application/pdf" | "image/png"; "byteSize": number; "sha256": string } })[] }; headers: { "cache-control"?: string } };
     errorCode: "unauthorized" | "not_found" | "unavailable" | "forbidden";
+  };
+  "teacher.assignment-points-rule.put": {
+    params: { "assignmentId": string };
+    query: undefined;
+    body: { "sumPoints": boolean; "lateDeduction": { "kind": "per_day"; "percent": number } | { "kind": "threshold"; "afterHours": number; "percent": number } | null };
+    success: { status: 200; body: { "sumPoints": boolean; "lateDeduction": { "kind": "per_day"; "percent": number } | { "kind": "threshold"; "afterHours": number; "percent": number } | null; "lateDeductionSetAt": string | null }; headers: { "cache-control"?: string } };
+    errorCode: "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "invalid_json" | "unauthorized" | "origin_missing" | "origin_mismatch" | "cross_site" | "forbidden" | "not_found" | "body_timeout" | "body_too_large" | "unsupported_media_type" | "invalid_input" | "unavailable";
+  };
+  "teacher.assignment-points-rule.get": {
+    params: { "assignmentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "sumPoints": boolean; "lateDeduction": { "kind": "per_day"; "percent": number } | { "kind": "threshold"; "afterHours": number; "percent": number } | null; "lateDeductionSetAt": string | null }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "forbidden" | "not_found" | "unavailable";
+  };
+  "student.assignment-points-rule.get": {
+    params: { "assignmentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "lateDeduction": { "kind": "per_day"; "percent": number } | { "kind": "threshold"; "afterHours": number; "percent": number } | null; "lateDeductionSetAt": string | null }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "not_found" | "unavailable";
+  };
+  "teacher.work-points.get": {
+    params: { "documentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "sum": { "rubricVersion": number; "points": number; "max": number; "missing": (string)[]; "unscored": (string)[] } | null; "late": { "withheld": false; "submissions": ({ "submissionId": string; "attempt": number; "requestedAt": string; "dueAt": string; "lateBySeconds": number; "rule": { "deduction": { "kind": "per_day"; "percent": number } | { "kind": "threshold"; "afterHours": number; "percent": number }; "setAt": string } | null; "proposal": { "percent": number; "points": number | null; "pointsAfter": number | null } | null })[] } | { "withheld": true } }; headers: { "cache-control"?: string } };
+    errorCode: "unauthorized" | "forbidden" | "not_found" | "unavailable";
   };
 };

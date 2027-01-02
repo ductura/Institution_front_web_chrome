@@ -16,6 +16,8 @@ import { CriterionPassages, useCriterionPassages } from "./CriterionPassages";
 import { criterionPassagesHr } from "./criterion-passages.messages.hr";
 import { ObjectionAnswers } from "./ObjectionAnswers";
 import { rubricMarksHr as t } from "./messages.hr";
+import { MARKS_SAVED } from "../../../shared/points-rule/port";
+import { useWorkPoints } from "../../../shared/points-rule/WorkPoints";
 import { readRubricMarks, saveMark, type Call, type MarksRead } from "./port";
 import { isChanged, joinRows, noteValue, NOTE_MAX, withMark, type Level, type Mark } from "./rubric-marks-model";
 
@@ -44,6 +46,7 @@ type Form = { level: Level | null; note: string; busy: boolean; message: string 
  */
 export function RubricMarks({ documentId, call, submission, onSessionEnd, replayFacts }: { replayFacts?: Pick<Facts, "state" | "receipt" | "withheld"> | null; documentId: string; call: Call; submission: ShownSubmission; onSessionEnd?: () => void }) {
   const [read, setRead] = useState<MarksRead | null>(null);
+  const points = useWorkPoints(call, documentId);
   const passages = useCriterionPassages(call, documentId);
   const [marks, setMarks] = useState<readonly Mark[]>([]);
   const [forms, setForms] = useState<Record<string, Form>>({});
@@ -114,6 +117,7 @@ export function RubricMarks({ documentId, call, submission, onSessionEnd, replay
     if ("refused" in sent) { patch(m, { busy: false }); return; }
     const { result } = sent;
     if (result.kind === "saved") {
+      window.dispatchEvent(new Event(MARKS_SAVED));
       setMarks((all) => withMark(all, result.mark));
       setForms((all) => ({ ...all, [m.criterionId]: { level: result.mark.level, note: result.mark.note ?? "", busy: false, message: t.saved } }));
     } else {
@@ -130,7 +134,7 @@ export function RubricMarks({ documentId, call, submission, onSessionEnd, replay
   return (
     <section aria-label={t.heading}>
       <h2>{t.heading}</h2>
-      <p>{t.note}</p>
+      <p>{points?.sum ? t.note : `${t.note} ${t.noSum}`}</p>
       <AiContext documentId={documentId} call={call} />
       {read.rubricVersion !== read.currentVersion && <p role="status">{t.versionNote}</p>}
       {passages.read?.kind === "ready" && !sameRubric && <p role="status">{criterionPassagesHr.versionMismatch}</p>}

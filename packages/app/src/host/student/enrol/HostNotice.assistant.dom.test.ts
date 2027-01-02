@@ -157,7 +157,9 @@ describe("HostNotice and the rule for a late submission (5-M21)", () => {
     const asked: string[] = [];
     vi.stubGlobal("fetch", vi.fn(async (input: unknown) => {
       asked.push(String(input));
-      return new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+      // OC-45: this assignment has no deduction for lateness.
+      const points = String(input).endsWith("/points-rule");
+      return new Response(JSON.stringify(points ? { lateDeduction: null, lateDeductionSetAt: null } : body), { status: points ? 200 : status, headers: { "content-type": "application/json" } });
     }));
     const host = document.createElement("div");
     document.body.append(host);

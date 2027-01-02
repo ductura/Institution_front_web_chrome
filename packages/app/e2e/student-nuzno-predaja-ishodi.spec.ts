@@ -240,8 +240,10 @@ test("5-M21: the rule and its consequence stand beside the submission before the
   await student(page, { late });
   await page.goto(`/aplikacija/student/radni-prostor/${T1}/predaja/slanje`);
   const rule = page.locator("main [data-late-rule]");
-  await expect(rule).toHaveCount(2);
-  await expect(rule.last()).toContainText("Najviše dovoljan.");
+  await expect(rule).toHaveCount(3);
+  await expect(rule.nth(1)).toContainText("Najviše dovoljan.");
+  // OC-45: the deduction the teacher switched on is read before submitting.
+  await expect(rule.last()).toContainText("bodovi se umanjuju za 30 %. Umanjenje i ocjenu potvrđuje nastavnik.");
   await expect(submitButton(page)).not.toHaveAttribute("aria-disabled", "true");
   await axe(page, info, "pravilo-kasne-predaje-390");
   await page.unrouteAll({ behavior: "ignoreErrors" });

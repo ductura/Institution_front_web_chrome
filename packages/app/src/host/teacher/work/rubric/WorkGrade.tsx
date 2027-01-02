@@ -7,6 +7,7 @@ import { secondFactorPort } from "../../../auth/second-factor";
 import { useStepUp } from "../../../auth/StepUp";
 import { withStepUp, type StepUpPort, type StepUpProblem } from "../../../auth/with-step-up";
 import { LoadAlert } from "../../../states/States";
+import { WorkPoints } from "../../../shared/points-rule/WorkPoints";
 import { SubmissionNotice } from "../SubmissionNotice";
 import { shownSubmissionHr } from "../shown-submission.messages.hr";
 import { judge, sendForSubmission, type ShownSubmission } from "../shown-submission";
@@ -155,6 +156,7 @@ export function WorkGrade({ documentId, call, submission, onSessionEnd, secondFa
       <h2>{t.heading}</h2>
       <p>{t.note}</p>
       <p role="status">{status(state)}</p>
+      <WorkPoints documentId={documentId} call={call} />
       {restored && <>
         <p role="status">{t.restored}</p>
         <Button type="button" tone="secondary" disabled={busy} onClick={discard}>{t.discard}</Button>

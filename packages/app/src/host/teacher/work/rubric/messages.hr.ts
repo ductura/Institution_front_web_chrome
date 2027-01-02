@@ -1,7 +1,8 @@
 // WEB-V17-RUBRIC-MARK: texts of the teacher's level marks on a work. No number, sum, grade or ranking is named.
 export const rubricMarksHr = {
   heading: "Kriteriji ocjenjivanja",
-  note: "Označite razinu po kriteriju i, ako želite, dodajte bilješku. Bilješka je privatna i student je ne vidi. Aplikacija ništa ne zbraja.",
+  note: "Označite razinu po kriteriju i, ako želite, dodajte bilješku. Bilješka je privatna i student je ne vidi.",
+  noSum: "Aplikacija ništa ne zbraja.",
   loading: "Učitavanje kriterija…",
   unavailable: "Kriteriji trenutačno nisu dostupni.",
   retry: "Pokušaj ponovno",
