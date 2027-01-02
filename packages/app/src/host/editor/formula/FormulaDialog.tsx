@@ -26,6 +26,8 @@ import { FormulaHtml } from "./FormulaHtml.tsx";
 import { drawable, stretchBars } from "./FormulaMath.tsx";
 import { FormulaShapePanel, type NestedPart } from "./FormulaShapePanel.tsx";
 import { checkFormulaLimit, type FormulaKind } from "./limits.ts";
+import { MacrosPanel } from "./MacrosPanel.tsx";
+import { NO_MACROS, type Macros } from "./macros.ts";
 import { formulaDialogEn } from "./messages.en.ts";
 import { formulaDialogHr } from "./messages.hr.ts";
 import { renderTex } from "./render.ts";
@@ -47,6 +49,9 @@ export type FormulaDialogProps = {
   /** Return false when the editor refuses the formula: the dialog stays open and keeps the text. */
   onConfirm: (result: FormulaDialogResult) => boolean | void;
   onClose: () => void;
+  /** The macros of the work, and where to save a changed list; without `onMacros` the work cannot have any. */
+  macros?: Macros;
+  onMacros?: ((macros: Macros) => boolean) | undefined;
 };
 
 /** `active` is the part whose fields are shown; its values also remember places an option has hidden. */
@@ -61,9 +66,10 @@ const startOf = (tex: string): Draft => {
 };
 const isChemistry = ({ active }: Draft) => active?.id === "substance" || active?.id === "reaction";
 /** No field can reach this formula, so its text has to be in sight. */
-const onlyText = ({ tex, active }: Draft) => tex.trim() !== "" && !active && (findShapes(tex).length === 0 || !renderTex(drawable(tex), true).ok);
+const onlyText = ({ tex, active }: Draft, macros: Macros) =>
+  tex.trim() !== "" && !active && (findShapes(tex).length === 0 || !renderTex(drawable(tex), true, undefined, macros).ok);
 
-export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = false, onConfirm, onClose }: FormulaDialogProps) {
+export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = false, onConfirm, onClose, macros = NO_MACROS, onMacros }: FormulaDialogProps) {
   const locale = useUiLocale();
   const t = locale === "en" ? formulaDialogEn : formulaDialogHr;
   const [picture, setPicture] = useState(false);
@@ -90,14 +96,14 @@ export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = fa
   const land = (next: Draft, all = false) => {
     if (next.active) focusPlace(next.active, all);
     else if (next.tex.trim() === "") focus.current = { on: "tab" };
-    else focus.current = onlyText(next) ? { on: "text", from: next.tex.length, to: next.tex.length } : { on: "part" };
+    else focus.current = onlyText(next, macros) ? { on: "text", from: next.tex.length, to: next.tex.length } : { on: "part" };
   };
   const reset = (next: Draft) => {
     setDraft(next); setPlace(kind); setRefused(false); setPicture(false); setPast([]); setTab(tabOfShape(next.active?.id));
     lastStep.current = "";
     setWhere("");
     aim(null);
-    if (source.current) source.current.open = onlyText(next);
+    if (source.current) source.current.open = onlyText(next, macros);
     land(next, canChoosePlace);
   };
   // A kept-mounted dialog starts a new session on every opening or new target: no stale draft or message.
@@ -107,18 +113,18 @@ export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = fa
   const shapes = useMemo(() => findShapes(tex), [tex]);
   const limit = checkFormulaLimit(tex, place);
   const holes = countHoles(tex);
-  const preview = useMemo(() => renderTex(drawable(tex), place === "block"), [tex, place]);
+  const preview = useMemo(() => renderTex(drawable(tex), place === "block", undefined, macros), [tex, place, macros]);
   const typed = tex.trim() !== "";
   // ED-POB-45: the drawing that is shown knows its fields; a formula that does not draw stays as it is.
   const marked = useMemo(() => {
     const mark = markPlaces(tex, shapes);
-    const drawn = preview.ok && mark.places.length ? renderTex(drawable(mark.tex), place === "block") : null;
+    const drawn = preview.ok && mark.places.length ? renderTex(drawable(mark.tex), place === "block", undefined, macros) : null;
     return drawn?.ok ? { html: drawn.html, places: mark.places } : { html: preview.html, places: [] };
-  }, [tex, shapes, preview, place]);
+  }, [tex, shapes, preview, place, macros]);
   const wrongPlace = place === "inline" && isMultiline(tex);
   // TEH-9: in Croatian the message says what is wrong and where.
   const brokenMessage = () => {
-    const problem = locale === "en" ? null : texProblem(drawable(tex), place === "block");
+    const problem = locale === "en" ? null : texProblem(drawable(tex), place === "block", macros);
     return problem ? problemSentence(tex, problem) : t.broken;
   };
   const message = refused ? t.refused
@@ -133,7 +139,7 @@ export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = fa
   const hint = canConfirm && !message ? dimensionHint(tex) : null;
 
   // The text opens by itself when nothing else can change the formula; the student may close it again.
-  const needsText = useMemo(() => onlyText(draft), [draft]) || limit.reason === "too-long";
+  const needsText = useMemo(() => onlyText(draft, macros), [draft, macros]) || limit.reason === "too-long";
   useLayoutEffect(() => { if (needsText && source.current) source.current.open = true; }, [needsText]);
 
   // Fields of a new part exist only after React has drawn them, so the focus is set here.
@@ -235,7 +241,7 @@ export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = fa
   const nested: Record<string, NestedPart> = {};
   for (const [key, [from, to]] of Object.entries(active?.spans ?? {})) {
     const inner = shapes.find((s) => s.at >= from && s.end <= to && !(s.at === active!.at && s.id === active!.id));
-    const drawn = inner && renderTex(drawable(active!.values[key] ?? ""), false);
+    const drawn = inner && renderTex(drawable(active!.values[key] ?? ""), false, undefined, macros);
     if (inner && drawn?.ok) nested[key] = { html: stretchBars(drawn.html), name: t.shapeNames[inner.id].toLocaleLowerCase(), open: () => openShape(inner) };
   }
   /** In a field, Tab goes on to the next blank and Escape back to the formula. */
@@ -386,9 +392,11 @@ export function FormulaDialog({ open, kind, initialTex = "", canChoosePlace = fa
           <textarea ref={text} data-work-text=""
             onPaste={(event) => { if (isPicturePaste(event.clipboardData)) { event.preventDefault(); setPicture(true); } }} value={tex} rows={2} spellCheck={false} placeholder={t.placeholder} onFocus={() => aim(null)}
             onChange={(event) => setText(event.target.value)} onKeyDown={onTextKey} /></label>
-        <div className={styles.parts}><FormulaCopy tex={tex} display={place === "block"} t={t} /></div>
+        <div className={styles.parts}><FormulaCopy tex={tex} display={place === "block"} t={t} macros={macros} /></div>
         <p className={ogl.note}>{t.counter(limit.length, limit.max)}. <span data-formula-word-waiting="">{t.wordWaiting}</span></p>
       </details>
+
+      {onMacros ? <MacrosPanel macros={macros} t={t} onSave={onMacros} /> : null}
 
       {canChoosePlace ? (
         <fieldset className={styles.place}>

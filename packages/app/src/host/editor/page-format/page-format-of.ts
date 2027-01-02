@@ -6,13 +6,13 @@ import { derivePageFormat, type Margins, type PageFormat } from "@/components/ed
 
 import type { FacultyRule, RulesRead } from "../format-check/format-rules-port";
 import { captionPlacesOf } from "./caption-places";
-import { unitById, type RuleProfile } from "../rules/profiles";
+import type { RuleProfile } from "../rules/profiles";
 
 export function pageFormatOf(profile: RuleProfile | null): PageFormat {
   if (!profile) return derivePageFormat();
   return derivePageFormat({
     label: profile.label,
-    unit: unitById(profile.unitId)?.name,
+    unit: profile.unit?.name,
     font: profile.font,
     size: profile.size,
     spacing: profile.spacing,

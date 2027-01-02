@@ -2,7 +2,7 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { pageFormatOf } from "../page-format/page-format-of";
-import { DEFAULT_PROFILE_ID, profileById } from "../rules/profiles";
+import { DEFAULT_PROFILE_ID, profileById } from "../../../../test-fakes/example-profiles";
 import { clearSheetGeometry, markSheet, setSheetGeometry } from "./sheet-geometry";
 
 const format = pageFormatOf(profileById(DEFAULT_PROFILE_ID));

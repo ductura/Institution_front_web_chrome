@@ -13,7 +13,7 @@ vi.mock("@/components/editor/LocalDocument", () => ({
 
 import { pagesMessages as t } from "@/components/editor/pages/messages.hr";
 import * as port from "../format-check/format-rules-port";
-import { profileById } from "../rules/profiles";
+import { profileById } from "../../../../test-fakes/example-profiles";
 import { StudentToolbar } from "../toolbar/StudentToolbar";
 import { useWorkPageFormat } from "./use-work-page-format";
 
@@ -76,7 +76,8 @@ describe("page format in the student toolbar", () => {
 
   it("without a profile shows the general academic work, marked as general values", () => {
     const dialog = openPageFormat();
-    expect(dialog?.textContent).toContain("Fakultet društvenih znanosti Primjer – opći akademski rad");
+    expect(dialog?.textContent).toContain("Opći akademski rad");
+    expect(dialog?.textContent).not.toContain("Fakultet");
     expect(dialog?.textContent).toContain(t.general);
     expect(dialog?.textContent).toContain(t.numberBody);
     expect(dialog?.textContent).not.toContain(t.fromRules);

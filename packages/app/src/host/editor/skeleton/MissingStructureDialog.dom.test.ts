@@ -6,7 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createEditorExtensionsV3 } from "../../../../../editor-core/src/editor/schema";
-import { profileById } from "../rules/profiles";
+import { profileById } from "../../../../test-fakes/example-profiles";
 import { MissingStructureDialog, missingStructureHr as t } from "./MissingStructureDialog";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

@@ -2,11 +2,12 @@
 import { useState } from "react";
 
 import { copyText, mathmlOf } from "./copy.ts";
+import type { Macros } from "./macros.ts";
 import type { FormulaDialogText } from "./messages.hr.ts";
 
-export function FormulaCopy({ tex, display, t, className }: { tex: string; display: boolean; t: FormulaDialogText; className?: string }) {
+export function FormulaCopy({ tex, display, t, className, macros }: { tex: string; display: boolean; t: FormulaDialogText; className?: string; macros?: Macros }) {
   const [said, setSaid] = useState("");
-  const mathml = mathmlOf(tex, display);
+  const mathml = mathmlOf(tex, display, macros);
   const copy = async (text: string) => setSaid((await copyText(text)) ? t.copied : t.copyFailed);
   return (
     <>

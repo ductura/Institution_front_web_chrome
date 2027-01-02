@@ -16,7 +16,7 @@ vi.mock("@/components/editor/LocalDocument", () => ({
 import { pagesMessages as t } from "@/components/editor/pages/messages.hr";
 import { createEditorExtensionsV3 } from "../../../../../editor-core/src/editor/schema";
 import { PregledGroup } from "../right/PregledGroup";
-import { profileById } from "../rules/profiles";
+import { profileById } from "../../../../test-fakes/example-profiles";
 import { StudentToolbar } from "../toolbar/StudentToolbar";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;

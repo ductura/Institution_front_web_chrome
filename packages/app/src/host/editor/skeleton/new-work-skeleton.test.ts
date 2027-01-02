@@ -9,7 +9,8 @@ import { NO_OBSERVATION, sourceOfChange } from "@/editor";
 
 import { V4_CORE_EXTENSIONS } from "../../../../../editor-core/src/editor/extensions-v4";
 import { createEditorExtensionsV3, createEditorExtensionsV4 } from "../../../../../editor-core/src/editor/schema";
-import { PROFILES, profileById, type RuleProfile } from "../rules/profiles";
+import { PROFILES, profileById } from "../../../../test-fakes/example-profiles";
+import { type RuleProfile } from "../rules/profiles";
 import { addMissingStructure, missingSections, applyNewWorkSkeleton, chapterTitles, isEmptyWork, newWorkSkeletonAvailability, skeletonHeadings, skeletonParts } from "./new-work-skeleton";
 
 const made: Editor[] = [];
@@ -41,6 +42,10 @@ describe("skeletonParts", () => {
     for (const profile of PROFILES) {
       const heads = skeletonHeadings(profile);
       expect(heads[0]).toBe("[Naslov rada]");
+      // FAK-21: a profile that asks for contents has its heading after the front matter, straight before the first chapter.
+      const asks = profile.sections.includes("sadržaj");
+      expect(heads.includes("Sadržaj")).toBe(asks);
+      if (asks) expect(heads.indexOf("Sadržaj")).toBe(heads.indexOf("Uvod") - 1);
       expect(heads.slice(1, 3)).toEqual(["Izjava o samostalnoj izradi rada", "Sažetak"]);
       expect(heads).not.toContain("Summary");
       expect(heads.at(-1)).toBe("Literatura");
@@ -152,7 +157,8 @@ describe("declaration and the parts dialog", () => {
     expect(writeWorkParts(tr, { ...value, declaration: { enabled: true, text: "Moja izjava." } })).toBe(true);
     e.view.dispatch(tr);
     expect(readWorkParts(e.state.doc, display)!.declaration.text).toBe("Moja izjava.");
-    expect(e.getJSON().content!.filter((c) => c.type === "pageBreak")).toHaveLength(1);
+    // Title page, and the page of the contents (FAK-21); none inside the declaration.
+    expect(e.getJSON().content!.filter((c) => c.type === "pageBreak")).toHaveLength(2);
   });
 });
 

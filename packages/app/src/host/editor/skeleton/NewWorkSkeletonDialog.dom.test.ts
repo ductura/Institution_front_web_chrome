@@ -6,7 +6,7 @@ import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { createEditorExtensionsV3 } from "../../../../../editor-core/src/editor/schema";
-import { profileById } from "../rules/profiles";
+import { profileById } from "../../../../test-fakes/example-profiles";
 import { NewWorkSkeletonDialog } from "./NewWorkSkeletonDialog";
 
 const api = vi.fn();
