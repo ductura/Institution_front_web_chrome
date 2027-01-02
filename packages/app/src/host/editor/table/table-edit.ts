@@ -129,6 +129,8 @@ export function selectedTableState(editor: Editor | null, target: TableTarget | 
     ...(Array.isArray(fields.merges) ? { merges: fields.merges as never } : {}),
     ...(Array.isArray(target.attrs.cellAligns) ? { cellAligns: target.attrs.cellAligns as NonNullable<TableState["cellAligns"]> } : {}),
     ...(Array.isArray(target.attrs.columnAligns) ? { columnAligns: target.attrs.columnAligns as TableState["columnAligns"] } : {}),
+    ...(Array.isArray(target.attrs.columnFormats) ? { columnFormats: target.attrs.columnFormats as TableState["columnFormats"] } : {}),
+    ...(target.attrs.slantedHeaders === true ? { slantedHeaders: true as const } : {}),
     ...(Array.isArray(target.attrs.rowHeights) ? { rowHeights: target.attrs.rowHeights as number[] } : {}),
     ...(Array.isArray(target.attrs.columnWidths) ? { columnWidths: target.attrs.columnWidths as number[] } : {}),
   };
@@ -173,12 +175,14 @@ function deleteLines(table: TableState, first: number, count: number, total: num
 }
 
 /** The widths and alignments once `order` stands (null: a new column, as wide as the average); a table without its own widths gets none. */
-function columnsIn(table: TableState, order: readonly (number | null)[]): Pick<TableState, "columnWidths" | "columnAligns"> {
-  const { columnWidths, columnAligns } = table;
+function columnsIn(table: TableState, order: readonly (number | null)[]): Pick<TableState, "columnWidths" | "columnAligns" | "columnFormats"> {
+  const { columnWidths, columnAligns, columnFormats } = table;
+  const formats = columnFormats && order.map(n => n === null ? "" : columnFormats[n]!);
   const aligns = columnAligns && order.map(n => n === null ? "left" : columnAligns[n]!);
   return {
     ...(columnWidths && { columnWidths: columnShares(order.map(n => n === null ? COLUMN_WIDTH_UNIT : columnWidths[n]!)) }),
     ...(aligns && { columnAligns: aligns.some(a => a !== "left") ? aligns : undefined }),
+    ...(formats && { columnFormats: formats.some(Boolean) ? formats : undefined }),
   };
 }
 
@@ -250,10 +254,11 @@ export function writeTable(editor: Editor | null, table: TableState, target: Tab
     if (!node || !("columnWidths" in node.attrs)) return true;
     const attrs = { ...node.attrs };
     let changed = false;
-    for (const key of ["columnWidths", "cellAligns", "columnAligns", "rowHeights", "lineStyle"] as const) {
+    for (const key of ["columnWidths", "cellAligns", "columnAligns", "rowHeights", "lineStyle", "columnFormats", "slantedHeaders"] as const) {
       if (!(key in attrs) || JSON.stringify(attrs[key]) === JSON.stringify(table[key] ?? null)) continue;
       if (key === "columnWidths" && table.columnWidths && !areColumnWidths(table.columnWidths, table.rows[0]!.length)) return false;
-      attrs[key] = table[key] ?? null;
+      // A table that lost its heading row has nothing to slant.
+      attrs[key] = key === "slantedHeaders" && !table.header ? null : table[key] ?? null;
       changed = true;
     }
     if (changed) tr.setNodeMarkup(target.pos, undefined, attrs);

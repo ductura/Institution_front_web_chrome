@@ -42,8 +42,8 @@ export function tableStructureRefusal(
   if ((rows.length + other.rows.length) * width > MAX_TABLE_CELLS) return "limit";
   // A single table has only one caption, source and header. Never discard the
   // second table's labels, explicit header colour or a different layout.
-  if (other.title || other.source || other.note || other.headerFill ||
-      ["landscape", "stripes", "widthPercent", "align", "columnWidths", "columnAligns", "verticalAlign", "lineStyle"]
+  if (other.title || other.source || other.note || other.headerFill || other.slantedHeaders ||
+      ["landscape", "stripes", "widthPercent", "align", "columnWidths", "columnAligns", "columnFormats", "verticalAlign", "lineStyle"]
         .some(key => JSON.stringify(attrs[key]) !== JSON.stringify(other[key]))) return "metadata";
   return referenced(doc, other.nodeId.toLowerCase()) ? "reference" : null;
 }
@@ -64,7 +64,7 @@ function section(attrs: Attrs, start: number, end: number) {
     rowHeights: heights?.some(Boolean) ? heights : null,
     // Formulas name cells by their place (kept-fields.ts).
     cellFormulas: null,
-    ...(start ? { nodeId: null, header: false, headerFill: null, title: null, source: null, note: null } : {}),
+    ...(start ? { nodeId: null, header: false, slantedHeaders: null, headerFill: null, title: null, source: null, note: null } : {}),
   };
 }
 

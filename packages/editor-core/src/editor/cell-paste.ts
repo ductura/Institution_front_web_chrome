@@ -83,6 +83,7 @@ export function planCellPaste(attrs: Readonly<Record<string, unknown>>, at: Cell
   if (more) {
     if (Array.isArray(attrs.columnWidths)) next.columnWidths = [...attrs.columnWidths, ...Array<number>(more).fill(COLUMN_WIDTH_UNIT)];
     if (Array.isArray(attrs.columnAligns)) next.columnAligns = [...attrs.columnAligns, ...Array<string>(more).fill("left")];
+    if (Array.isArray(attrs.columnFormats)) next.columnFormats = [...attrs.columnFormats, ...Array<string>(more).fill("")];
     const widths = Array.isArray(next.columnWidths) ? next.columnWidths as number[] : undefined;
     if (typeof attrs.widthPercent === "number" && !readable(attrs.widthPercent, width, widths)) return null;
   }

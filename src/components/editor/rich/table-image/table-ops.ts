@@ -24,6 +24,8 @@ export type TableState = {
   columnWidths?: number[];
   rowHeights?: number[];
   columnAligns?: ("left" | "center" | "right")[];
+  columnFormats?: ("" | "integer" | "decimal1" | "decimal2" | "percent0" | "percent1" | "eur")[];
+  slantedHeaders?: true;
   cellAligns?: (Cell & { horizontal?: string; vertical?: string })[];
 };
 
@@ -74,10 +76,11 @@ const span = (axis: Axis) => (axis === "row" ? "rowSpan" : "columnSpan");
 /** The same address map applies to inserts, deletes, drags and sorting.
  * Deleting a merged anchor moves its alignment with its text. */
 function remap(t: TableState, axis: Axis, order: readonly (number | null)[]): TableState {
-  const { rowHeights, columnAligns, cellAligns, ...rest } = t;
+  const { rowHeights, columnAligns, columnFormats, cellAligns, ...rest } = t;
   const place = new Map(order.map((old, now) => [old, now]));
   const heights = axis !== "row" ? rowHeights : rowHeights && order.map(old => old === null ? 0 : rowHeights[old]!);
   const columns = axis !== "column" ? columnAligns : columnAligns && order.map(old => old === null ? "left" : columnAligns[old]!);
+  const formats = axis !== "column" ? columnFormats : columnFormats && order.map(old => old === null ? "" : columnFormats[old]!);
   const aligns = cellAligns?.flatMap(cell => {
     const old = cell[axis];
     const anchor = !place.has(old) && t.merges?.some(m =>
@@ -89,6 +92,7 @@ function remap(t: TableState, axis: Axis, order: readonly (number | null)[]): Ta
     ...rest,
     ...(heights?.some(Boolean) ? { rowHeights: heights } : {}),
     ...(columns?.some(value => value !== "left") ? { columnAligns: columns } : {}),
+    ...(formats?.some(Boolean) ? { columnFormats: formats } : {}),
     ...(aligns?.length ? { cellAligns: byPosition(aligns) } : {}),
   };
 }

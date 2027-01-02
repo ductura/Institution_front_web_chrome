@@ -14,7 +14,7 @@ export const KEPT_ATTRS: Readonly<Record<string, readonly (readonly string[])[]>
   heading: [["appendix"], ["unnumbered"]],
   codeBlock: [["highlightLines", "origin", "role"]],
   image: [["group"], ["usageRight"], ["license"], ["scale", "annotations"]],
-  table: [["lineStyle", "note"], ["cellFormulas"]],
+  table: [["lineStyle", "note"], ["cellFormulas"], ["columnFormats"], ["slantedHeaders"]],
   crossReference: [["form"]],
   footnote: [["id"]],
 };
