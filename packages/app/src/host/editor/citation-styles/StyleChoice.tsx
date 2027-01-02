@@ -37,13 +37,13 @@ export function StyleChoice({ assignmentId, value, confirmed = false, faculty, c
   };
   return <p>
     <label htmlFor={id}>{t.choose}</label>{" "}
-    <select id={id} value={value} disabled={confirmed || state === "saving"} onChange={(e) => pick(e.target.value)}>
+    <select id={id} aria-describedby={`${id}-n`} value={value} disabled={confirmed || state === "saving"} onChange={(e) => pick(e.target.value)}>
       {value === "" ? <option value="" disabled>—</option> : null}
       {confirmed
         ? <option value={value}>{facultyName ?? nameOf(value)}</option>
         : SERVER_STYLE_IDS.map((s) => <option key={s} value={s}>{nameOf(s)}</option>)}
     </select>
-    <br /><small>{!confirmed ? t.chooseNote : facultyName === null ? t.prescribedNote : `${t.prescribedNote} ${t.shownAs(nameOf(value))}`}</small>
+    <br /><small id={`${id}-n`}>{!confirmed ? t.chooseNote : facultyName === null ? t.prescribedNote : `${t.prescribedNote} ${t.shownAs(nameOf(value))}`}</small>
     {state === "failed" || state === "closed" ? <><br /><small role="alert">{state === "failed" ? t.chooseFailed : t.chooseClosed}</small></> : null}
   </p>;
 }
