@@ -107,3 +107,58 @@ test("ED-POB-21: a double click on underlined text selects the word and opens no
   await expect(sheet).not.toContainText("[?]");
   await expect(windowDialog(page)).toBeHidden();
 });
+
+const findings = (page: Page) => page.getByRole("list", { name: "Nalazi pregleda" }).getByRole("listitem");
+
+// A heading of level 3 directly under a chapter skips a level: the accessibility check names it and "Popravi" mends it.
+const SUB = "Zamišljeni podnaslov";
+
+async function writeSkippedHeading(page: Page) {
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Control+Alt+1");
+  await page.keyboard.insertText("Zamišljeno poglavlje");
+  await page.keyboard.press("Enter");
+  await page.keyboard.press("Control+Alt+3");
+  await page.keyboard.insertText(SUB);
+}
+
+test("ED-POB-21: Popravi changes the text of the work", async ({ page }) => {
+  test.setTimeout(90_000);
+  const sheet = await openWithText(page);
+  await writeSkippedHeading(page);
+  await openChecks(page);
+
+  const row = findings(page).filter({ hasText: "Naslov preskače razinu" }).filter({ hasText: SUB });
+  await expect(sheet.locator("h3").filter({ hasText: SUB })).toHaveCount(1);
+  await row.getByRole("button", { name: "Popravi" }).click();
+  await expect(sheet.locator("h2").filter({ hasText: SUB })).toHaveCount(1);
+  await expect(sheet.locator("h3").filter({ hasText: SUB })).toHaveCount(0);
+  await expect(row).toHaveCount(0);
+});
+
+test("ED-POB-21: a kind of finding switched off stays off when the work is opened again", async ({ page }) => {
+  test.setTimeout(120_000);
+  await openWithText(page);
+  await writeSkippedHeading(page);
+  await openChecks(page);
+  const skipped = findings(page).filter({ hasText: "Naslov preskače razinu" });
+  await expect(skipped).not.toHaveCount(0);
+  const kinds = page.locator("[data-review-kinds]");
+  await kinds.locator("summary").click();
+  await kinds.getByRole("button", { name: "Ne javljaj ovu vrstu: Pristupačnost" }).click();
+  await expect(skipped).toHaveCount(0);
+
+  await page.reload();
+  const again = await openWork(page);
+  await again.click();
+  await page.keyboard.press("Control+End");
+  await writeSkippedHeading(page);
+  await page.keyboard.press("Enter");
+  await page.keyboard.insertText("Zamišljeni udio iznosi [?] posto.");
+  await openChecks(page);
+
+  // Another kind answers, so the checks have run on the new text; the switched off kind is not among them.
+  await expect(findings(page).filter({ hasText: "udio iznosi" })).toHaveCount(1);
+  await expect(skipped).toHaveCount(0);
+  await expect(page.locator("[data-review-kinds-off]")).toContainText("Pristupačnost");
+});
