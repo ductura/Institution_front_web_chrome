@@ -22,6 +22,8 @@ const server=http.createServer((req,res)=>{
 import {createHash} from 'node:crypto';
 const dir=process.env.VALUE_DIR||'design-review/values';
 fs.mkdirSync(dir,{recursive:true});
+const chooser=read('choose.js');
+const prepare=chooser.slice(chooser.indexOf('async function prepareActions40'),chooser.indexOf(' function interactionTargets'));
 const matrix=JSON.parse(fs.readFileSync(process.argv[2],'utf8'));
 const routes=JSON.parse(read('web124/full.json')).routes;
 const stamp=createHash('sha256').update(['next.js','extended.js','next.css','choose.js','web124/version.json'].map(read).join('')).digest('hex');
@@ -33,10 +35,11 @@ const jobs=[];
 for(const [device,[width,height]] of sizes.entries()){
  const buckets=new Map();
  for(let i=0;i<252;i++){
+  if(process.env.IDS&&!process.env.IDS.split(',').includes(String(i)))continue;
   if(fs.existsSync(dir+'/'+width+'-'+i+'.json'))continue;
   const list=[];
   for(const x of matrix){
-   if(!routes.includes(x.path))continue;
+   if(!routes.includes(x.path)||x.path.includes('/skica/'))continue;
    const r=x.data.find(y=>y.w===width&&y.route===x.path);if(!r)continue;
    for(const k of ['base','search','filters']){
     const c=r[k]?.[i],rank='HIGSO'.indexOf(c);
@@ -45,11 +48,12 @@ for(const [device,[width,height]] of sizes.entries()){
   }
   let {path,role,k}=list.sort((a,b)=>a.rank-b.rank)[0]||{path:home,role:'student',k:'base'};
   let state='ready';
+  if([150,151,154,155,158,159,229,230,231,232,233,234,31,175].includes(i)){path=home;role='student';k='base'}
   if([188,189,193,244,245,246].includes(i)){path=home;role='student';k='base';state='empty'}
   if([200,209].includes(i)){path='/student/moj-tjedan';role='student';k='base';state='full'}
   if([203,204,242].includes(i)){path=i===242?'/nastavnik/zadatak/[assignmentId]/predaje':'/nastavnik/moji-kolegiji/[courseId]/zbirni-pregled';role='teacher';k='base';state='full'}
   if([103,116,144,145,146,147,213,214,215,216,235,236,237,238,239,240].includes(i)){path=home;role='student';k='search'}
-  const key=JSON.stringify([path,role,k,state]);
+  const key=JSON.stringify([path,role,k,state,[31,175].includes(i)?i:[150,151].includes(i)?'copy':[154,155,158,159,229,230,231].includes(i)?'nav':[232,233,234].includes(i)?'quick':'']);
   if(!buckets.has(key))buckets.set(key,[]);
   buckets.get(key).push(i);
  }
@@ -65,6 +69,7 @@ async function worker(){
   p.setDefaultTimeout(40000);
   const errors=[];p.on('pageerror',e=>errors.push(e.name));
   try{
+   await p.addInitScript({content:'window.prepareActions40='+prepare});
    const url='http://127.0.0.1:'+server.address().port+'/';
    await p.route(url+'probe',route=>route.fulfill({contentType:'text/html',body:'<style>*{margin:0;border:0}iframe{display:block;width:100vw;height:100vh}</style><iframe></iframe>'}));
    await p.goto(url+'probe');
@@ -90,7 +95,7 @@ async function worker(){
      h.dispatchEvent(new CustomEvent('appearance-trial',{detail:v===null?{}:{[i]:v}}));
      await new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r)));
      const sheet=d.querySelector('style[data-trial-sheet]');
-     return [sheet.previewValues[i],sheet.previewBase[i],q.d===d&&d.defaultView.innerWidth===window.innerWidth];
+     return [sheet.previewValues[i],sheet.previewBase[i],q.d===d&&d.defaultView?.innerWidth===window.innerWidth];
     };
     return {path:h.querySelector('#route').value,role:h.querySelector('#role').value,before,w:d.defaultView.innerWidth,h:d.defaultView.innerHeight,rect:inner.getBoundingClientRect().toJSON(),defs:q.defs};
    },k);
@@ -99,8 +104,22 @@ async function worker(){
    const snap=async()=>hash(await p.screenshot({type:'png',timeout:15000}));
    for(const i of ids){
     const choices=defs[i][2];
-    await p.evaluate(i=>{
+    await p.evaluate(async i=>{
      const h=document.querySelector('iframe').contentWindow,q=h.qa,d=q.d;
+     if([150,151,154,155,158,159,229,230,231,232,233,234].includes(i)){
+      if(!await window.prepareActions40(d,i))throw Error('Missing interaction surface '+i);
+     }
+     if(i===31){
+      d.querySelector('button[aria-label="Prikaz"][aria-expanded=false]')?.click();
+      await new Promise(r=>setTimeout(r,350));
+      [...d.querySelectorAll('[popover]:popover-open button')].find(x=>x.textContent.trim()==='Mreža')?.click();
+      await new Promise(r=>setTimeout(r,350));
+      d.querySelector('[popover]:popover-open header button[aria-label^="Zatvori"]')?.click();
+     }
+     if(i===175){
+      const late=d.querySelector('button[id^="mz-"][aria-expanded=true] [data-task-status][data-late=true]');
+      if(late&&!late.offsetWidth)d.querySelector('li[data-kind]>button[id^="mz-"][aria-expanded=false]')?.click();
+     }
      if([188,189].includes(i))d.querySelector('main form input[name=kod]')?.dispatchEvent(new d.defaultView.FocusEvent('blur'));
      if([144,145,146,147,213,214,215,216].includes(i))d.dispatchEvent(new CustomEvent('design-help-preview',{detail:true}));
      if(i>=235&&i<=237)d.dispatchEvent(new CustomEvent('design-search-preview'));
