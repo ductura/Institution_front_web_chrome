@@ -317,12 +317,16 @@ const groups=['2.1 Izgled','2.2 Kretanje','2.3 Dijalozi','2.4 Kontrole','2.5 Pre
 const steps=[0,4,6,8,10,12,16,20,24],space=[0,2,4,6,8,10,12,14,16];
 // A row, tab, date or disclosure has its own styling even when implemented as a button.
 const actions48=':is(button,[role=button],a[class*="_btn_"],a[class*="_button_"],a[class*="_primary_"],a.btn):not([role=switch],[role=tab],[role=checkbox],[role=option],[role=menuitem],[role=gridcell],[aria-expanded],[aria-label^="Zatvori"],[data-day],[data-date],[data-slot],li[data-kind]>button,nav button,.pfSetting,.sectionLink,button:has(time),button:has([datetime]),button[aria-pressed]:not([class*="_btn_"]))';
+// A search with its own frame paints the outline on the container.
+const searchInput55=':is(input[type=search],input[placeholder*="Pretraži" i])';
+const searchFrame55=':is(search,[class*="_search_"],[class*="_find_"],[class*="_field_"]):has(>'+searchInput55+')';
+const searchSurface55=searchFrame55+','+searchInput55+':not('+searchFrame55+'>input)';
 const extra=[
  [3,'Kutovi gumba',actions48,'border-radius',steps],
  [3,'Kutovi polja','input:not([type=checkbox],[type=radio],[type=range]),textarea,select','border-radius',steps],
  [3,'Visina unosa','input:is([type=text],[type=email],[type=number]),select','min-height',[44,46,48,50,52,54,56,60,64]],
  [3,'Naglasak kontrola','input:is([type=range],[type=checkbox],[type=radio])','accent-color',['var(--accent)','#55acff','#46d4bf','#bea4ff','#f2bb64','#ff998b','#69c48a','#e987cf','#aab8ca']],
- [4,'Kutovi tražilice','input[type=search],input[placeholder*="Pretraži"]','border-radius',steps],
+ [4,'Kutovi tražilice',searchSurface55,'border-radius',steps],
  [4,'Visina tražilice','input[type=search],input[placeholder*="Pretraži"]','min-height',[44,46,48,50,52,54,56,60,64]],
  [4,'Kutovi filtara i izbornika','[popover]:not(dialog),[role=listbox],[role=menu]','border-radius',steps],
  [4,'Razmak opcija','[role=listbox],[role=menu],[role=radiogroup]','gap',space],
@@ -351,8 +355,8 @@ const intensity=['0 %','3 %','5 %','8 %','10 %','12 %','15 %','20 %','25 %'];
 const widths=px([0,0.5,1,1.5,2,2.5,3,3.5,4]);
 for(const [g,n,s] of [[3,'Gumb',actions48],[3,'Polje',input],[4,'Pretraga',search],[4,'Opcija','[role=option],[role=menuitem]'],[5,'Redak',row],[6,'Kartica',tab],[7,'Poruka','[role=alert],[role=status]:not(:empty)']]){
  add(g,n+' · tekst',s,'font-weight',weights);
- add(g,n+' · rub',s,'border-width',widths);
- add(g,n+' · sjena',s,'box-shadow',shadows,labels);
+ add(g,n+' · rub',s===search?searchSurface55:s,'border-width',widths);
+ add(g,n+' · sjena',s===search?searchSurface55:s,'box-shadow',shadows,labels);
  add(g,n+' · odmak',s,'padding-inline',px(space));
  if(![input,search].includes(s))add(g,n+' · visina',s,'min-height',heights);
 }
