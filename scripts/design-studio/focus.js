@@ -6,7 +6,7 @@ export const targets=['[aria-pressed=true],a[href],button[aria-haspopup=dialog]'
  'svg[data-art],.sectionLink>svg,.pfSetting>svg', 'li[data-kind]+li[data-kind],.pfSetting+.pfSetting',row,
  'button','button',row,row,'button','button,input,a[href]','[role=switch],input[type=checkbox]',
  '[role=menu],summary','[role=tabpanel],main h1','dialog[open],.appearancePanel','[role=tab],li[data-kind]',
- dialog,dialog,dialog,':is('+dialog+')>header',':is('+dialog+')>header',dialog,':is('+dialog+')>header button[aria-label^="Zatvori"]'];
+ dialog,dialog,dialog,':is('+dialog+',[popover][aria-label="Postavke popisa"])>header',':is('+dialog+',[popover][aria-label="Postavke popisa"])>header',dialog,':is('+dialog+',[popover][aria-label="Postavke popisa"])>header button[aria-label^="Zatvori"]'];
 
 // Copy the mounted state without running the application or any embedded page twice.
 export async function snapshot(d,slot,sheet){
@@ -202,3 +202,4 @@ export function focusPreview({d,make,btn,pop,action,defs,extra,offset,sheet,keys
  }
  return {open,destroy(){if(current){current.onclose=null;current.close();current.remove()}}};
 }
+

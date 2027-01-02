@@ -365,7 +365,7 @@ for(const [n,s] of [['Traka','[role=toolbar]'],['Izbornik','[role=menu],[role=li
  add(8,n+' · dubina',s,'box-shadow',shadows,labels);
  add(8,n+' · staklo',s,'backdrop-filter',[0,4,8,12,16,19,22,26,30].map(x=>'blur('+x+'px)'),px([0,4,8,12,16,19,22,26,30]));
 }
-for(const [n,s] of [['Redci','li[data-kind]+li[data-kind],.pfSetting+.pfSetting'],['Zaglavlje','dialog>header,.appearancePanel>header'],['Odjeljci','.settingsPart+.settingsPart'],['Izbornici','[role=menuitem]+[role=menuitem]'],['Tablice','tbody td']]){
+for(const [n,s] of [['Redci','li[data-kind]+li[data-kind],.pfSetting+.pfSetting'],['Zaglavlje','dialog>header,.appearancePanel>header,[popover][aria-label="Postavke popisa"]>header'],['Odjeljci','.settingsPart+.settingsPart'],['Izbornici','[role=menuitem]+[role=menuitem]'],['Tablice','tbody td']]){
  const side=n==='Zaglavlje'?'bottom':'top';
  add(9,n+' · debljina',s,'border-'+side+'-width',widths);
  add(9,n+' · linija',s,'border-'+side+'-style',['none','solid','dotted','dashed','double'],['Bez crte','Puna','Točkasta','Isprekidana','Dvostruka']);
@@ -721,3 +721,4 @@ export function configure(d,panel,el){
  info('B · '+$('route').selectedOptions[0].text);
  return ()=>{toneObserver.disconnect();document.removeEventListener('appearance-trial',receiveTrial);disposeChooser();disposePersonal();looks.destroy();comparison.destroy();tools30.destroy();releaseGestures();clearInterval(jump);document.removeEventListener('config-measure',measure);for(const h of [document,d])for(const event of ['change','click'])h.removeEventListener(event,external);sheet.remove();pop.hidePopover();trigger.hidden=true;ui.replaceChildren()};
 }
+

@@ -704,7 +704,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   const scope=accent||i===1||i===3||i===4?'*':i===2?'svg,svg *':selector;
   const candidates=[...app.querySelectorAll(match(scope)+(prop==='@palette'?' :is([data-series],.recharts-bar rect,.recharts-line path)':''))].filter(el=>!modal||modal.contains(el));
   if(!sheet?.previewBase||prop==='@brightness')return [];
-  if(i>=5&&i<=15||transient54(selector)||prop.startsWith('@')&&!accent&&!['@size','@touch','@bottom','@sticky','@palette','@anchor'].includes(prop))return [];
+  if(i>=5&&i<=15||prop.startsWith('@')&&!accent&&!['@size','@touch','@bottom','@sticky','@palette','@anchor'].includes(prop))return [];
   const text=el=>el.matches('input,textarea,select')||[...el.childNodes].some(n=>n.nodeType===3&&n.textContent.trim());
   const nodes=candidates.filter(el=>el.getClientRects().length&&el.checkVisibility?.({opacityProperty:true,visibilityProperty:true})!==false&&(i!==1||text(el)));
   if(!nodes.length)return [];
@@ -729,7 +729,10 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
    if(i===2)return [c.stroke,c.strokeWidth,c.strokeLinecap,c.strokeLinejoin,c.fill,c.filter,c.scale].join('|');
    if(i===3)return [c.marginTop,c.marginBottom,c.rowGap,c.columnGap].join('|');
    if(i===4)return [c.minHeight,c.paddingBlock].join('|');
-   if(i===16||i===18){const b=win.getComputedStyle(el,'::backdrop');return [b.backdropFilter,b.backgroundColor,c.backdropFilter].join('|')}
+   if(i===16||i===18){
+    if(!el.matches(':modal'))return i===16?c.backdropFilter:'';
+    const b=win.getComputedStyle(el,'::backdrop');return i===16?b.backdropFilter:b.backgroundColor;
+   }
    if(i<23)return [c.backgroundColor,c.borderRadius,c.height,c.paddingInline].join('|');
    if(prop==='@palette')return [c.fill,c.stroke].join('|');
    if(prop==='accent-color'&&!el.matches('progress,input:is([type=checkbox],[type=radio],[type=range])'))return '';
@@ -738,6 +741,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
    if(/^border-(top|bottom|left|right)-color$/.test(prop)&&!parseFloat(c.getPropertyValue(prop.replace('color','width'))))return '';
    if(prop.startsWith('@'))return [c.height,c.width,c.minHeight,c.minWidth,c.alignSelf,c.maxHeight,c.position,c.margin,c.inset].join('|');
    if(prop==='border-radius'&&c.backgroundColor==='rgba(0, 0, 0, 0)'&&!['Top','Right','Bottom','Left'].some(edge=>parseFloat(c['border'+edge+'Width']))&&c.boxShadow==='none'&&c.backgroundImage==='none')return '';
+   if(prop==='justify-self'&&!/grid/.test(win.getComputedStyle(el.parentElement).display))return '';
    if(prop==='gap'&&!/flex|grid/.test(c.display))return '';
    if(prop==='border-width'&&c.borderStyle==='none')return '';
    if(prop==='transition-duration')return '';
@@ -804,13 +808,21 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   return [...outerRoute.options].filter(o=>o.value&&o.value!==route.value&&(!hints.length||o.value.startsWith('/'+role+'/'))&&!o.hidden&&!o.disabled&&!tried47.has(o.value))
    .sort((a,b)=>rank(b)-rank(a));
  }
+ // Only open read-only controls on a disposable copy. The user's frame stays mounted.
+ function subview(){
+  if([19,20,22,29,88,89,90].includes(index))return 'Filtri';
+  if([16,17,18,21,30,53,54,55,56,57,76,77,78,170,171,172,182,217].includes(index))return 'Pretraga';
+  return '';
+ }
  function locate(sel){
   if(home47||paused47||seen47){
    say('Element nije vidljiv. '+(home47?'Vrati se na početni ekran.':'Pogledaj primjer ispod.'));
    more47.hidden=!!home47;return;
   }
   if(probe||delay47)return;
-  const next=candidates(sel)[0];
+  const action=subview(),key='panel:'+route.value+':'+action;
+  const local=action&&!tried47.has(key);
+  const next=local?{value:route.value,text:action}:candidates(sel)[0];
   if(!next||tried47.size>=limit47){
    say(next?'Nema rezultata na '+tried47.size+' ekrana.':'Nema rezultata · pogledaj primjer ispod.');
    more47.hidden=!next;return;
@@ -819,9 +831,10 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   delay47=setTimeout(()=>{
    delay47=null;
    if(!focused||!loaded||detail||inspecting||!dialog.open||q('.work').hidden)return;
-   tried47.add(next.value);
+   tried47.add(local?key:next.value);
    const preview=probe=document.createElement('iframe'),url=new URL(live.src);
-   url.searchParams.set('screen',next.value);url.searchParams.set('theme',tones[display]);
+   url.searchParams.set('screen',next.value);url.searchParams.set('trial','1');url.searchParams.set('previewOnly','1');
+   url.searchParams.delete('choose');url.searchParams.set('theme',tones[display]);
    url.searchParams.set('role',document.getElementById('role').value);
    preview.style.cssText=live.style.cssText;preview.style.opacity='0';preview.style.pointerEvents='none';
    preview.title='Traženje elementa';say('Tražim · '+next.text);
@@ -831,16 +844,23 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
     if(probe!==preview)return;
     const host=preview.contentDocument;
     if(host.getElementById('route')?.value!==next.value||host.getElementById('role')?.value!==document.getElementById('role').value)return skip();
-    let tries=0;
+    let tries=0,opened=false;
     function read(){
      if(probe!==preview)return;
      const app=host.querySelector('main>iframe')?.contentDocument;
+     if(action&&!opened&&app?.getElementById('design-next')?.sheet){
+      const trigger=[...app.querySelectorAll('#root button[type=button]:not(:disabled)')].find(b=>
+       b.getAttribute('aria-label')===action&&b.getClientRects().length&&
+       (action==='Pretraga'?b.getAttribute('aria-haspopup')==='dialog':b.getAttribute('aria-expanded')==='false'));
+      if(trigger){opened=true;trigger.click();read47=setTimeout(read,320);return}
+      if(local){if(++tries<14)read47=setTimeout(read,120);else skip();return}
+     }
      const node=app?.getElementById('design-next')?.sheet&&measure48(app,index,trial,sel).find(el=>el.getClientRects().length&&el.checkVisibility?.({visibilityProperty:true})!==false);
-     if(!node){if(++tries<25)read47=setTimeout(read,150);else skip();return}
+     if(!node){if(++tries<(opened?7:25))read47=setTimeout(read,150);else skip();return}
      node.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
      const r=node.getBoundingClientRect(),hit=app.elementFromPoint(r.left+r.width/2,r.top+Math.min(r.height/2,app.defaultView.innerHeight/2));
      if(!hit||!(node.contains(hit)||hit.contains(node)))return skip();
-     cache47.set(device+'|'+document.getElementById('role').value+'|'+index+'|'+sel,next.value);
+     if(!local)cache47.set(device+'|'+document.getElementById('role').value+'|'+index+'|'+sel,next.value);
      probe=null;cancelProbe();detach();clearDetail();preferred=null;identity=null;
      home47=live;home47.style.visibility='hidden';home47.inert=true;
      live=preview;live.inert=false;live.style.pointerEvents='';live.style.opacity='';live.title='Primjer · '+next.text;
@@ -870,7 +890,10 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   const host=live.contentDocument,frame=host?.querySelector('main>iframe'),app=frame?.contentDocument;
   if(!app?.querySelector('#root')||!app.getElementById('design-next')?.sheet){say('Učitavam stilove…');return}
   const rule=extra[index-23],prop=rule?.[3]||'',sel=rule?.[2]||targets[index];
-  if(index>=5&&index<=15||transient54(sel)||prop.startsWith('@')&&!['@size','@touch','@bottom','@sticky','@palette','@anchor','@hex','@brightness'].includes(prop)){say('Interakcija · pogledaj primjer ispod.');return}
+  if(transient54(sel)&&!app.querySelector(match(sel))){
+   say(sel.includes(':focus-visible')?'Pritisni Tab u pregledu za prikaz fokusa.':sel.includes(':hover')?'Prijeđi mišem preko kartice u pregledu.':'Drži pritisnutu kontrolu u pregledu · '+names[index]);return;
+  }
+  if(index>=5&&index<=15||prop.startsWith('@')&&!['@size','@touch','@bottom','@sticky','@palette','@anchor','@hex','@brightness'].includes(prop)){say('Interakcija · pogledaj primjer ispod.');return}
   if(['transition-duration','cursor','scroll-behavior'].includes(prop)){say('Promjena je vidljiva tijekom interakcije.');return}
   if(!sel||prop==='@brightness'){say('Ova promjena vrijedi za cijeli ekran.');return}
   const modal=[...app.querySelectorAll(':modal')].at(-1);
@@ -912,6 +935,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
     const task=[...app.querySelectorAll('button[type=button][id^="mz-"][aria-expanded=false]')].find(el=>el.querySelector('[data-card-detail]')&&el.getClientRects().length);
     if(task){attempted=index;cancelProbe();task.click();scheduleFocus();return}
    }
+   if(subview()){locate(selector);return}
    // Only open known read-only UI in the isolated preview, never arbitrary application actions.
    if(attempted!==index&&!modal&&!app.querySelector('dialog[open],[role=dialog],.appearancePanel')&&
       /search|listbox|role=menu|role=switch|checkbox/.test(sel)){
@@ -955,7 +979,10 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   const ro=new ResizeObserver(scheduleFocus);ro.observe(app.documentElement);
   const events=['scroll','toggle','transitionend','animationend','input','resize'];
   for(const name of events)app.defaultView.addEventListener(name,scheduleFocus,true);
-  watchFocus=()=>{css48?.removeEventListener('load',ready48);mo.disconnect();ro.disconnect();for(const name of events)app.defaultView?.removeEventListener(name,scheduleFocus,true)};
+  const interaction=()=>{if(transient54(extra[index-23]?.[2]||''))scheduleFocus()};
+  const inputs=['pointerover','pointerout','pointerdown','pointerup','pointercancel','focusin','focusout','keydown'];
+  for(const name of inputs)app.addEventListener(name,interaction,true);
+  watchFocus=()=>{for(const name of inputs)app.removeEventListener(name,interaction,true);css48?.removeEventListener('load',ready48);mo.disconnect();ro.disconnect();for(const name of events)app.defaultView?.removeEventListener(name,scheduleFocus,true)};
   scheduleFocus();
  }
  function fitScreen(){
