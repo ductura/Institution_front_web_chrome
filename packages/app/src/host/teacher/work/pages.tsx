@@ -1,5 +1,6 @@
 "use client";
 
+import { placedBlocks } from "../comments/placed-blocks";
 import { LinkArrow, PageFrame, PageState, Skeleton } from "@ductura/ui";
 import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
@@ -382,12 +383,16 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
             interviewHref={workHref + VIEWS.interview.suffix} />}
           <TeacherComments replayHref={view.document && view.connection === "live" && !view.submitted && !view.awaitingPublication
               ? workHref + VIEWS.replay.suffix : undefined} consultationHref={workHref + VIEWS.consultations.suffix} documentId={documentId} outcome={comments.outcome} placed={placed}
-              nodeOrder={view.document ? commentBlocks(view.document) : []} current={current} readOnly={view.document === null}
+              nodeOrder={view.document ? commentBlocks(view.document) : []}
+              places={view.document ? placedBlocks(view.document) : []} current={current} readOnly={view.document === null}
               forms={forms} draft={draft} revision={revision} commentState={commentState} refreshRevision={refreshRevision} insert={insertion}
               textRoot={() => textRef.current} locate={(anchor) => placeAnchor(view.document, anchor)}
               onDraftDone={() => setDraft(now => now === draft ? null : now)}
               onReload={() => void comments.load()} onShow={({ nodeId, start, end }) => {
-                if (textRef.current) selectInBlock(textRef.current, nodeId, start, end);
+                const root = textRef.current;
+                if (!root || selectInBlock(root, nodeId, start, end)) return;
+                // A picture, table, formula or box has no letters to select: show the block itself.
+                [...root.querySelectorAll<HTMLElement>("[data-node-id]")].find((el) => el.dataset.nodeId === nodeId)?.scrollIntoView({ block: "center" });
               }} /></>}
         text={<>
           {unformed && <p className="note" role="status">{submissionsMessages.styleFailed}</p>}

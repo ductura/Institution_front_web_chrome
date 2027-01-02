@@ -169,6 +169,7 @@
 :root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] .mentor-tab__who small { margin: 0; color: var(--ink-3); font-size: var(--fs-ui); }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] .mentor-tab__dots { display: grid; place-items: center; flex: none; inline-size: 30px; min-block-size: 30px; block-size: 30px; padding: 0; border: 0; border-radius: 8px; background: none; color: inherit; }
 :root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] .mentor-tab__dots:hover { color: var(--accent); }
+@media (any-pointer: coarse) { :root[data-editor-look] [data-panel-scroll] .mentor-tab[data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab][data-mentor-tab] .mentor-tab__dots { inline-size: 44px; min-block-size: 44px; block-size: 44px; } }
 /* The card's step arrows are the tab's foot arrows here. */
 .mentor-tab [data-comments-root] > [role="group"][class*="actions"] { display: none; }
 /* The rest of the Comments card that stays under the cards ("Još N komentara…") reads

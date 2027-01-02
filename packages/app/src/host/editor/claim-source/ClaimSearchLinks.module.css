@@ -3,3 +3,5 @@
 .claim p { margin: 0; }
 .links { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .links a { color: inherit; }
+/* ED-POB-08: on touch each search link is a target of its own. */
+@media (any-pointer: coarse) { .links a { display: inline-flex; align-items: center; justify-content: center; min-block-size: 44px; min-inline-size: 44px; } }

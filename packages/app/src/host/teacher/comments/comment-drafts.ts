@@ -1,4 +1,5 @@
 import { useCallback, useSyncExternalStore } from "react";
+import type { PlacedBlock } from "./placed-blocks";
 import type { ReplyOutcome, SuggestionCommentOutcome } from "@/client/comments";
 import type { CommentState } from "@/client/shown-versions";
 import type { TextAnchor } from "@/domain/collaboration";
@@ -11,7 +12,7 @@ type Composer = {
   body: string;
   proposal: string;
   kind: BankKind | "";
-  picked: TextAnchor | null;
+  block: PlacedBlock | null; picked: TextAnchor | null;
   inPlan: boolean;
   busy: boolean;
   source?: string;
@@ -39,7 +40,7 @@ function draftStore<T extends object>(empty: T) {
 }
 
 function composer(kind: Composer["kind"]) {
-  return draftStore<Composer>({ dialogOpen: false, body: "", proposal: "", picked: null, inPlan: false, kind, busy: false, error: null });
+  return draftStore<Composer>({ dialogOpen: false, body: "", proposal: "", picked: null, block: null, inPlan: false, kind, busy: false, error: null });
 }
 
 type Reply = { draft: string; replying: boolean; busy: boolean; error: Exclude<ReplyOutcome, "ok"> | null };

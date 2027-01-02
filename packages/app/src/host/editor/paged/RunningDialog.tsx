@@ -1,17 +1,19 @@
 "use client";
 
-// ED-POB-123: "Zaglavlje i podnožje" for the section that starts at a heading. Writes `heading.section`, one step to undo.
+// ED-POB-123, ED-FAK-09: "Postavke odjeljka" for the section that starts at a heading. Writes `heading.section`, one step to undo.
 import type { Editor } from "@tiptap/core";
 import { useState } from "react";
 
 import { OglButton, OglCheck, OglField, OglFoot, OglModal } from "@/components/editor/ogl-modal/OglModal";
 import type { DocumentSection } from "../../../../../editor-core/src/document/document/section-v5";
 import { pagedHr } from "./messages.hr";
-import { formOf, PLACES, sectionFrom, setPlace, VARIANTS, type Form, type PlaceChoice, type Running, type Variant } from "./running-form";
+import { formOf, PLACES, sectionFrom, setPlace, VARIANTS, type Form, type NumberingChoice, type OrientationChoice, type PlaceChoice, type Running, type Variant } from "./running-form";
 import styles from "./RunningDialog.module.css";
 
 const t = pagedHr.running;
 const CHOICES: readonly PlaceChoice[] = ["", "chapter", "page", "pageOf", "text"];
+const NUMBERINGS: readonly NumberingChoice[] = ["", "decimal", "lowerRoman", "upperRoman"];
+const ORIENTATIONS: readonly OrientationChoice[] = ["", "portrait", "landscape"];
 
 type Heading = { readonly pos: number; readonly title: string; readonly section: DocumentSection | null };
 
@@ -87,6 +89,20 @@ export function RunningDialog({ editor, onClose }: { editor: Editor; onClose: ()
         <p className={styles.note}>{t.note}</p>
         <RunningFields name="headers" running={form.headers} change={(headers) => setForm({ ...form, headers })} />
         <RunningFields name="footers" running={form.footers} change={(footers) => setForm({ ...form, footers })} />
+        <OglField name={t.numbering}>
+          <select value={form.numbering} onChange={(e) => setForm({ ...form, numbering: e.target.value as NumberingChoice })}>
+            {NUMBERINGS.map((value) => <option key={value} value={value}>{t.numberings[value]}</option>)}
+          </select>
+        </OglField>
+        <OglField name={t.start}>
+          <input inputMode="numeric" value={form.start} onChange={(e) => setForm({ ...form, start: e.target.value })} />
+        </OglField>
+        <OglField name={t.orientation}>
+          <select value={form.orientation} onChange={(e) => setForm({ ...form, orientation: e.target.value as OrientationChoice })}>
+            {ORIENTATIONS.map((value) => <option key={value} value={value}>{t.orientations[value]}</option>)}
+          </select>
+        </OglField>
+        {form.orientation === "landscape" && <p className={styles.note}>{t.landscapeNote}</p>}
         <OglField name={t.gutter}>
           <input inputMode="decimal" value={form.gutter} onChange={(e) => setForm({ ...form, gutter: e.target.value })} />
         </OglField>

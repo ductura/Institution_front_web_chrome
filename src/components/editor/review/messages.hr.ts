@@ -104,6 +104,8 @@ export const reviewMessagesHr = {
     scopeOver: "Rad ima {n} riječi više od zadanog opsega.",
     abstractShort: "Sažetak ima {n} riječi; očekuje se 150 do 300.",
     abstractLong: "Sažetak ima {n} riječi; očekuje se 150 do 300.",
+    abstractUnder: "Sažetak ima {n} riječi; očekuje se najmanje 150.",
+    abstractOver: "Sažetak ima {n} riječi; pravilo fakulteta dopušta najviše {max}.",
     noCaptionTable: "Tablica nema naslov; upišite ga da se može numerirati i spomenuti u tekstu.",
     noCaptionImage: "Slika nema naslov; upišite ga da se može numerirati i spomenuti u tekstu.",
     imageSource: "Slika nema naveden izvor. Ako je slika vaša, navedite to. Za tuđu sliku navedite izvor i provjerite imate li pravo na uporabu.",

@@ -35,24 +35,26 @@ export function useCheckResult(
   wordRange: CheckOptions["wordRange"],
   slot: string,
   paused = false,
+  abstractMax: CheckOptions["abstractMax"] = null,
 ): Answer | undefined {
   const inThread = typeof Worker === "undefined";
-  const here = useMemo(() => (inThread && model ? { model, findings: runChecks(model, enabled, { wordRange }) } : undefined), [inThread, model, enabled, wordRange]);
+  const here = useMemo(() => (inThread && model ? { model, findings: runChecks(model, enabled, { wordRange, abstractMax }) } : undefined), [inThread, model, enabled, wordRange, abstractMax]);
   // The last answer stays shown while the next is made, so the line does not blink.
   const [found, setFound] = useState<Answer | undefined>(undefined);
   useEffect(() => {
     if (inThread || !model || paused) return;
     const request = new AbortController();
-    void runner().run(model, enabled, { wordRange }, slot, request.signal).then((findings) => {
+    void runner().run(model, enabled, { wordRange, abstractMax }, slot, request.signal).then((findings) => {
       if (!request.signal.aborted) setFound({ model, findings });
     });
     return () => request.abort();
-  }, [inThread, model, enabled, wordRange, slot, paused]);
+  }, [inThread, model, enabled, wordRange, abstractMax, slot, paused]);
   return inThread ? here : found;
 }
 
 /** The findings of the editor document `doc`, as `useChecksOf`. */
-export function useChecks(doc: PmNode | null, enabled: readonly string[] | null, wordRange: CheckOptions["wordRange"], slot = "upute"): Finding[] | null | undefined {
+export function useChecks(doc: PmNode | null, enabled: readonly string[] | null, wordRange: CheckOptions["wordRange"], slot = "upute", abstractMax: CheckOptions["abstractMax"] = null): Finding[] | null | undefined {
   const model = useMemo(() => (doc ? readReviewDoc(doc) : null), [doc]);
-  return useChecksOf(model, enabled, wordRange, slot);
+  const result = useCheckResult(model, enabled, wordRange, slot, false, abstractMax);
+  return model ? result?.findings : null;
 }

@@ -303,6 +303,8 @@ export type CheckOptions = {
   readonly wordRange?: { readonly min: number | null; readonly max: number | null } | null;
   /** The year "in the future" is measured from (Lekta's reference list check); the clock's year when left out. */
   readonly currentYear?: number;
+  /** ED-POB-23: the most words the faculty profile allows in the abstract, per language. */
+  abstractMax?: { readonly hr: number | null; readonly en: number | null } | null;
 };
 
 const ABSTRACT_RANGE = { min: 150, max: 300 } as const;
@@ -325,9 +327,14 @@ function structureChecks(doc: ReviewDoc, options: CheckOptions): { kind: CheckId
   }
   const abstract = doc.chapters.find((c) => /^(sažetak|abstract)$/iu.test(c.title.trim()));
   if (abstract) {
+    // ED-POB-23: the faculty profile's own limit, in the language of the heading, replaces the default one.
+    const own = options.abstractMax?.[/^abstract$/iu.test(abstract.title.trim()) ? "en" : "hr"] ?? null;
+    const max = own ?? ABSTRACT_RANGE.max;
+    // A profile that allows no more than the default minimum sets no minimum of ours on top of it.
+    const min = max > ABSTRACT_RANGE.min ? ABSTRACT_RANGE.min : 0;
     const words = doc.blocks.slice(abstract.block + 1, abstract.end).reduce((sum, b) => sum + wordCount(b.text), 0);
-    if (words > 0 && words < ABSTRACT_RANGE.min) out.push({ kind: "str", block: abstract.block, hit: { excerpt: shorten(abstract.title), note: `abstractShort:${words}` } });
-    if (words > ABSTRACT_RANGE.max) out.push({ kind: "str", block: abstract.block, hit: { excerpt: shorten(abstract.title), note: `abstractLong:${words}` } });
+    if (words > 0 && words < min) out.push({ kind: "str", block: abstract.block, hit: { excerpt: shorten(abstract.title), note: `${own === null ? "abstractShort" : "abstractUnder"}:${words}` } });
+    if (words > max) out.push({ kind: "str", block: abstract.block, hit: { excerpt: shorten(abstract.title), note: own === null ? `abstractLong:${words}` : `abstractOver:${words}/${max}` } });
   }
   const keywordLines: { hr?: number; en?: { count: number; index: number } } = {};
   doc.blocks.forEach((block, index) => {

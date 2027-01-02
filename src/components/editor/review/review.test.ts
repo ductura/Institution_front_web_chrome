@@ -116,6 +116,21 @@ describe("the checks", () => {
     expect(notes).toEqual(expect.arrayContaining(["ref:missing:7.2", "ref:first", "str:single", "str:empty"]));
   });
 
+  it("ED-POB-23: a faculty profile with its own abstract limit applies it, in the language of the heading", () => {
+    const run = (title: string, words: number, abstractMax: { hr: number | null; en: number | null } | null) =>
+      runChecks(reviewDocOf([h(title), p("riječ ".repeat(words).trim(), "a")]), ["str"], { abstractMax })
+        .filter((f) => f.note?.startsWith("abstract")).map((f) => [f.note, detailOf(f)]);
+    const limits = { hr: 250, en: 350 };
+    expect(run("Sažetak", 260, limits)).toEqual([["abstractOver:260/250", "Sažetak ima 260 riječi; pravilo fakulteta dopušta najviše 250."]]);
+    expect(run("Abstract", 260, limits)).toEqual([]);
+    expect(run("Sažetak", 320, { hr: 400, en: null })).toEqual([]);
+    expect(run("Sažetak", 100, limits)).toEqual([["abstractUnder:100", "Sažetak ima 100 riječi; očekuje se najmanje 150."]]);
+    // A limit at or below the default minimum leaves no floor of ours; a language without a limit keeps the default range.
+    expect(run("Sažetak", 120, { hr: 150, en: null })).toEqual([]);
+    expect(run("Abstract", 301, { hr: 150, en: null }).map(([note]) => note)).toEqual(["abstractLong:301"]);
+    expect(run("Sažetak", 301, null).map(([note]) => note)).toEqual(["abstractLong:301"]);
+  });
+
   it("ED-CIJELI B41: names a missing introduction and conclusion and a chapter with text and no citation", () => {
     const notes = (inputs: BlockInput[]) => runChecks(reviewDocOf(inputs), ["str"]).map((f) => f.note);
     expect(notes([h("Analiza"), p("Tekst bez navoda u poglavlju.", "a")])).toEqual(expect.arrayContaining(["noIntro", "noConclusion", "noCite"]));
