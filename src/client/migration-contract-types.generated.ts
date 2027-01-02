@@ -6768,4 +6768,18 @@ export type MigrationOperations = {
     success: { status: 200; body: { "state": "not_submitted" | "checking" | "complete" | "incomplete" | "unreadable"; "affected": { "from": string; "to": string } | null }; headers: { "cache-control"?: string } };
     errorCode: "unauthorized" | "not_found" | "unavailable" | "forbidden";
   };
+  "work.editing-place.get": {
+    params: { "documentId": string };
+    query: undefined;
+    body: undefined;
+    success: { status: 200; body: { "place": { "block": string; "offset": number } | null; "savedAt": string | null }; headers: {  } };
+    errorCode: "unauthorized" | "not_found" | "unavailable";
+  };
+  "work.editing-place.put": {
+    params: { "documentId": string };
+    query: undefined;
+    body: { "place": { "block": string; "offset": number } | null };
+    success: { status: 200; body: { "place": { "block": string; "offset": number } | null; "savedAt": string | null }; headers: {  } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "not_found" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "unavailable";
+  };
 };
