@@ -27,6 +27,10 @@ export const importHostHr = {
       ? `Uvozom se još ne sprema: ${[...names, "fusnote", "struktura tablica"].join(", ")}. To u radu dodajte ručno.`
       : "Fusnote i struktura tablica iz detaljnog pregleda još se ne mogu spremiti.",
     notSavedUnknown: "Podcrtavanje, formule, numeriranje i razine popisa, slike, fusnote i struktura tablica uvozom se još ne spremaju.",
+    /** ED-POB-62: the server prepares the whole file. */
+    whole: "U rad ulaze i tablice, slike, formule, fusnote i popisi. Slike PNG i JPEG pri potvrdi se spremaju u privitke rada.",
+    wholeUnknown: "Ako se dio sadržaja ne može spremiti, javit ćemo to prije uvoza.",
+    textOnly: "Tablice, slike, formule i fusnote sada se ne mogu uvesti. Pregledajte što se ne sprema pa ponovno potvrdite ako želite samo tekst.",
     notSavedNames: { underline: "podcrtavanje", formula: "formule", lists: "numeriranje, oznake i razine popisa", image: "slike" },
     levels: "Razine popisa",
     styles: "Posebne oznake popisa",
@@ -62,7 +66,7 @@ export const importHostHr = {
       strikethrough: "precrtano", highlight: "isticanje", color: "boja teksta", fontSize: "veličina slova", caps: "velika slova",
       superscript: "eksponent", subscript: "indeks", headingLevel: "razina naslova", headingNumber: "broj naslova",
       listMarker: "oznaka stavke", alignment: "poravnanje", indent: "uvlaka", tab: "tabulator", lineBreak: "prijelom retka",
-      pageBreak: "prijelom stranice", link: "odredište poveznice",
+      pageBreak: "prijelom stranice", link: "odredište poveznice", horizontalRule: "vodoravna crta", tabStops: "položaji tabulatora",
     },
     otherFormat: "drugo oblikovanje",
   },
@@ -75,6 +79,7 @@ export const importHostHr = {
   commentsNotKept: "Komentare iz Worda ovaj preglednik nije mogao spremiti. Ostaju u tvojoj datoteci.",
   commentsKept: "Komentari iz Worda su u ploči Komentari.",
   done: (words: number) => `Uvezeno ${words.toLocaleString("hr-HR")} riječi, označeno kao uvezeno.`,
+  imagesLost: (count: number) => `Slika koje nisu prenesene: ${count.toLocaleString("hr-HR")}.`,
   noFile: "Odaberite datoteku .docx ili .pdf.",
   offline: "Uvoz traži vezu s mrežom. Tekst možete zalijepiti.",
   refused: {

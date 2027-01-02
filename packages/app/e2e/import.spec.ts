@@ -11,13 +11,14 @@ import { axe, hiddenFocus, setTheme } from "./a11y/check";
 import { cssTies } from "./css/pravila";
 import { expect, test, type Page } from "./fixtures/test";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
+import { WHOLE_IDS, WHOLE_IMPORT_ID, wholeBody, wholeReviewBody } from "../src/host/editor/import/whole-import.fixture";
 import { generatedServer } from "./viz/server";
 import { enterTool } from "./fixtures/bar-tool";
 
 const IMPORT = "44444444-4444-4444-8444-444444444444";
 const NODE = "55555555-5555-4555-8555-555555555555";
 type Reply = { status: number; json: unknown };
-type Answers = { preview: Reply; confirm: Reply; point?: Reply; review?: Reply; reviewV4?: Reply; cited?: Reply; held?: Record<string, unknown>[] };
+type Answers = { preview: Reply; confirm: Reply; point?: Reply; review?: Reply; reviewV4?: Reply; cited?: Reply; wholeReview?: Reply; whole?: Reply; held?: Record<string, unknown>[] };
 
 const PREVIEW: Reply = { status: 201, json: {
   importId: IMPORT, manifestSha256: "b".repeat(64), source: "import", evidenceKind: "imported", fileFormat: "docx",
@@ -75,6 +76,8 @@ async function openEditor(page: Page, answers: Answers) {
     if (req.method() === "POST" && path.endsWith("/confirm") && path.includes("/imports/")) { asked.push("confirm"); return route.fulfill({ status: answers.confirm.status, json: answers.confirm.json }); }
     const review = req.method() !== "POST" ? undefined : path.endsWith("/imports/preview") ? "v4" : path.endsWith("/imports/review") ? "v5" : path.endsWith("/imports/review-cited") ? "cited" : undefined;
     if (review) { asked.push(`review ${review}`); return route.fulfill((review === "v4" ? answers.reviewV4 : review === "v5" ? answers.review : answers.cited) ?? NO_ROUTE); }
+    if (req.method() === "POST" && path.endsWith("/imports/review-file")) { asked.push("review file"); return route.fulfill(answers.wholeReview ?? NO_ROUTE); }
+    if (req.method() === "POST" && path.endsWith("/imports/file")) { asked.push("file"); return route.fulfill(answers.whole ?? NO_ROUTE); }
     if (answers.held && path.includes("/source-records")) {
       const row = (record: Record<string, unknown>) => ({ id: record.id, record, missing: [], requirement: null, createdAt: NOW, updatedAt: NOW });
       if (req.method() === "GET") return route.fulfill({ status: 200, json: { sources: answers.held.map(row) } });
@@ -139,7 +142,7 @@ for (const { width, theme } of [{ width: 1280, theme: "dark" as const }, { width
       await expect(page.locator(".ProseMirror").first()).toContainText("Ogledni uvezeni odlomak o čitanju naglas.");
       await expect(page.getByText("Uvezeno 6 riječi, označeno kao uvezeno.")).toBeAttached();
       // R-139: the state of the work before the import is named first.
-      expect(asked).toEqual(["preview", "review cited", "review v5", "review v4", "point Prije uvoza", "confirm"]);
+      expect(asked).toEqual(["preview", "review file", "review cited", "review v5", "review v4", "point Prije uvoza", "confirm"]);
     });
 
     test("a wrong format and a file over 2 MB are refused before any request", async ({ page }, info) => {
@@ -236,7 +239,7 @@ test.describe("UVOZ-WEB pregled Worda s podcrtanim tekstom, formulama i popisom"
       await expect(dialog.getByRole("region", { name: "Tekst koji ulazi u rad" }).getByRole("paragraph")).toHaveText(SAMPLE);
       await expect(dialog.getByRole("status")).toHaveText("Pregled čeka Vašu potvrdu. Ništa nije dodano u rad.");
       expect(await page.evaluate(cssTies)).toEqual([]);
-      expect(asked).toEqual(["preview", "review cited", "review v5"]);
+      expect(asked).toEqual(["preview", "review file", "review cited", "review v5"]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await axe(page, info, `import-review-${width}-dark`);
       if (process.env.IMPORT_SHOTS) await page.screenshot({ path: `${process.env.IMPORT_SHOTS}/uvoz-pregled-${width}.png` });
@@ -275,7 +278,7 @@ test.describe("UVOZ-WEB pregled Worda s podcrtanim tekstom, formulama i popisom"
     await press(page, "Odustani");
     await expect(dialog).toHaveCount(0);
     expect(await editor.innerText()).toBe(before);
-    expect(asked).toEqual(["preview", "review cited", "review v5"]);
+    expect(asked).toEqual(["preview", "review file", "review cited", "review v5"]);
 
     // The second preview has its own identity. Do not confirm the cancelled one or the read-only review.
     const next = { importId: id(9), manifestSha256: "d".repeat(64) };
@@ -289,7 +292,7 @@ test.describe("UVOZ-WEB pregled Worda s podcrtanim tekstom, formulama i popisom"
     const imported = editor.locator("p").filter({ hasText: hidden });
     await expect(imported).toBeVisible();
     await expect(imported).toHaveText(text, { useInnerText: true });
-    expect(asked).toEqual(["preview", "review cited", "review v5", "preview", "review cited", "review v5", "point Prije uvoza", "confirm"]);
+    expect(asked).toEqual(["preview", "review file", "review cited", "review v5", "preview", "review file", "review cited", "review v5", "point Prije uvoza", "confirm"]);
   });
 
   // UVOZ-IZOSTAVLJENO-WEB
@@ -336,7 +339,7 @@ test.describe("UVOZ-WEB pregled Worda s podcrtanim tekstom, formulama i popisom"
     await dialog.getByText("Više", { exact: true }).click();
     await expect(dialog.getByRole("listitem")).toHaveText(["Odlomci 1"]);
     await expect(dialog.getByText("Uvozom se još ne sprema")).toHaveCount(0);
-    expect(asked).toEqual(["preview", "review cited", "review v5", "review v4"]);
+    expect(asked).toEqual(["preview", "review file", "review cited", "review v5", "review v4"]);
 
     asked.length = 0;
     answers.review = { status: 503, json: { error: "unavailable" } };
@@ -347,7 +350,7 @@ test.describe("UVOZ-WEB pregled Worda s podcrtanim tekstom, formulama i popisom"
     await expect(dialog.getByText("Podcrtavanje, formule, numeriranje i razine popisa, slike, fusnote i struktura tablica uvozom se još ne spremaju.")).toBeVisible();
     await expect.poll(() => asked).toContain("review v5");
     await page.waitForLoadState("networkidle");
-    expect(asked).toEqual(["preview", "review cited", "review v5"]);
+    expect(asked).toEqual(["preview", "review file", "review cited", "review v5"]);
   });
 });
 
@@ -378,7 +381,7 @@ test.describe("ED-POB-34 navodi i izvori iz Worda", () => {
       await expect(dialog.getByText("Dodaje se kao novi izvor.")).toHaveCount(1);
       await expect(dialog.getByText("Običan tekst ostaju navodi u fusnotama")).toBeVisible();
       await expect(dialog.getByRole("status")).toHaveText("Pregled čeka Vašu potvrdu. Ništa nije dodano u rad.");
-      expect(asked).toEqual(["preview", "review cited"]);
+      expect(asked).toEqual(["preview", "review file", "review cited"]);
       expect(await page.evaluate(cssTies)).toEqual([]);
       expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
       await axe(page, info, `import-sources-${width}-${theme}`);
@@ -389,11 +392,52 @@ test.describe("ED-POB-34 navodi i izvori iz Worda", () => {
 
       await press(page, "Potvrdi uvoz");
       await expect(dialog).toHaveCount(0);
-      expect(asked.slice(2)).toEqual(["point Prije uvoza", "source Ogledna knjiga o šumama", "confirm"]);
+      expect(asked.slice(3)).toEqual(["point Prije uvoza", "source Ogledna knjiga o šumama", "confirm"]);
       expect(held[0]).toEqual(article);
       await expect(page.getByText("Preneseno navoda s izvorima: 2.")).toBeAttached();
       await expect(editor).toContainText("Šume su stare");
       await expect(editor.locator("[data-source-id]")).toHaveCount(2);
+      await page.keyboard.press("Control+z");
+      await expect.poll(() => editor.innerText()).toBe(before);
+    });
+  }
+});
+
+test.describe("ED-POB-62 cijeli Word u radu", () => {
+  for (const { width, theme } of [1440, 820, 390].flatMap((width) => [{ width, theme: "light" as const }, { width, theme: "dark" as const }])) {
+    test(`a table, a picture, a formula and a footnote enter the work with the confirmation, ${width} px, ${theme}`, async ({ page }, info) => {
+      await page.setViewportSize({ width, height: 900 });
+      const preview: Reply = { status: 201, json: { ...PREVIEW.json as object, content: { schemaVersion: 2, sources: [], nodes: [
+        { type: "paragraph", id: NODE, children: [{ type: "text", text: "Ogledni odlomak novi redak", marks: [] }] },
+        { type: "paragraph", id: WHOLE_IDS.last, children: [{ type: "text", text: "Ogledni kraj.", marks: [] }] },
+      ] } } };
+      const { dialog, asked } = await openEditor(page, { preview, wholeReview: { status: 200, json: wholeReviewBody() }, whole: { status: 201, json: wholeBody() },
+        confirm: { status: 200, json: { importId: WHOLE_IMPORT_ID, eventId: "izmisljeni-dogadaj-1" } }, held: [] });
+      const editor = page.locator('.ProseMirror[contenteditable="true"]').first();
+      const before = await editor.innerText();
+      await setTheme(page, theme);
+      await fromMenu(page, "Uvezi Word ili tekst");
+      await dialog.getByLabel("Datoteka (.docx ili .pdf, do 2 MB)").setInputFiles(file("izmisljeni-rad.docx"));
+      await press(page, "Pregledaj uvoz");
+      await dialog.getByText("Više", { exact: true }).click();
+      const said = dialog.getByText("U rad ulaze i tablice, slike, formule, fusnote i popisi.");
+      await expect(said).toBeVisible();
+      expect(asked).toEqual(["preview", "review file"]);
+      expect(await editor.innerText()).toBe(before);
+      expect(await page.evaluate(cssTies)).toEqual([]);
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      await axe(page, info, `import-whole-${width}-${theme}`);
+      if (process.env.IMPORT_SHOTS) {
+        await said.evaluate((element) => element.scrollIntoView({ block: "center" }));
+        await page.screenshot({ path: `${process.env.IMPORT_SHOTS}/cijeli-${width}-${theme}.png` });
+      }
+
+      await press(page, "Potvrdi uvoz");
+      await expect(dialog).toHaveCount(0);
+      expect(asked.slice(2)).toEqual(["point Prije uvoza", "file", "confirm"]);
+      await expect(editor.locator("table")).toContainText("Razred");
+      for (const kind of ["[data-footnote]", "[data-formula]", "figure[data-image]"]) await expect(editor.locator(kind), kind).toHaveCount(1);
+      await expect(editor.locator("[data-imported]").filter({ hasText: "Ogledni kraj." })).toHaveCount(1);
       await page.keyboard.press("Control+z");
       await expect.poll(() => editor.innerText()).toBe(before);
     });

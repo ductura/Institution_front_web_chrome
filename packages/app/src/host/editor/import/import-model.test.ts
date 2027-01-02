@@ -87,6 +87,8 @@ describe("DOCX review summary", () => {
       ["precrtano", 2], ["boja teksta", 1], ["eksponent", 1], ["indeks", 1], ["poravnanje", 1], ["uvlaka", 1], ["drugo oblikovanje", 1],
     ]);
     expect(carriedFormatting(v5([{ type: "paragraph", id: "p1", children: [text("Tekst", "bold", "underline")] }]).content)).toEqual([]);
+    expect(carriedFormatting(v5([{ type: "paragraph", id: "p1", children: [text("a\tb\tc"), { type: "hardBreak" }, text("d")] }, { type: "horizontalRule", id: "r1" }]).content))
+      .toEqual(expect.arrayContaining([{ kind: "tab", count: 2 }, { kind: "lineBreak", count: 1 }, { kind: "horizontalRule", count: 1 }]));
   });
   it("names only what this file loses, and pictures also when the review left them out", () => {
     expect(notSaved(v5([{ type: "paragraph", id: "p1", children: [text("Običan tekst.")] }, { type: "bulletItem", id: "b1", children: [text("Stavka")] }]))).toEqual([]);

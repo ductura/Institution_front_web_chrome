@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 
 import { createApi, responseMatches } from "./api";
-import { collectDocxImages, confirmImport, countWords, DOCX_CITED_ROUTE, DOCX_REVIEW_ROUTE, fileBase64, importFormatOf, previewImport, reviewDocxImport, type ImportPreview, type ImportText } from "./import";
+import { collectDocxImages, confirmImport, countWords, DOCX_CITED_ROUTE, DOCX_FILE_REVIEW_ROUTE, DOCX_FILE_ROUTE, DOCX_REVIEW_ROUTE, fileBase64, importFormatOf, prepareDocxImport, previewImport, reviewDocxImport, type ImportPreview, type ImportText } from "./import";
 import vectors from "./migration-contract-vectors.generated.json";
 
 // ED-20 (NF2-P19): the import client over the generated contract, with a fake api. Invented ids and text.
@@ -43,35 +43,42 @@ describe("reviewDocxImport", () => {
   }
   const refusal = (status: number, code: string) => ({ ok: false, status, code });
   const NO_ROUTE = refusal(404, "not_found");
+  const OLDER = { [DOCX_FILE_REVIEW_ROUTE]: NO_ROUTE };
   /** A server with the v5 review but without citations. */
   const withoutCited = (body: unknown) => createApi({ baseUrl: "https://ductura.example.invalid", fetchImpl: async (url) =>
-    (url instanceof Request ? url.url : String(url)).endsWith("/review-cited") ? Response.json({ error: "not_found" }, { status: 404 }) : Response.json(body) });
+    (url instanceof Request ? url.url : String(url)).match(/\/review-(?:file|cited)$/u) ? Response.json({ error: "not_found" }, { status: 404 }) : Response.json(body) });
 
   it("keeps revision counts without adopting the detailed manifest on any review route", async () => {
     const traces = [{ traceKind: "insertion", count: 3 }];
-    for (const answering of [OLD, DOCX_REVIEW_ROUTE, DOCX_CITED_ROUTE]) {
+    for (const answering of [OLD, DOCX_REVIEW_ROUTE, DOCX_CITED_ROUTE, DOCX_FILE_REVIEW_ROUTE]) {
       const review = { ...V4, body: { ...V4.body, traces } };
-      const { api } = routes({ [DOCX_CITED_ROUTE]: NO_ROUTE, [DOCX_REVIEW_ROUTE]: NO_ROUTE, [OLD]: NO_ROUTE, [answering]: review });
-      expect(await reviewDocxImport(D, file("rad.docx"), api)).toEqual({ content: V4.body.content, omitted: [], traces });
+      const { api } = routes({ ...OLDER, [DOCX_CITED_ROUTE]: NO_ROUTE, [DOCX_REVIEW_ROUTE]: NO_ROUTE, [OLD]: NO_ROUTE, [answering]: review });
+      expect(await reviewDocxImport(D, file("rad.docx"), api)).toEqual({ content: V4.body.content, omitted: [], traces, ...(answering === DOCX_FILE_REVIEW_ROUTE && { whole: true }) });
     }
+  });
+  it("asks the review of the whole file first, and only its answer says the file can enter whole", async () => {
+    const { api, asked } = routes({ [DOCX_FILE_REVIEW_ROUTE]: V4, [DOCX_CITED_ROUTE]: V4 });
+    expect(await reviewDocxImport(D, file("rad.docx"), api)).toEqual({ content: V4.body.content, omitted: [], whole: true });
+    expect(asked).toEqual([DOCX_FILE_REVIEW_ROUTE]);
   });
   it("asks the route with citations once and keeps only the content and the omissions", async () => {
     const content = { schemaVersion: 5, sources: [], nodes: [{ type: "formula", id: "f1", tex: "a+b" }] };
-    const { api, asked, inputs } = routes({ [DOCX_CITED_ROUTE]: { ok: true, status: 200, body: { importId: I, manifestSha256: SHA, content, omitted: [] } }, [OLD]: V4 });
+    const { api, asked, inputs } = routes({ ...OLDER, [DOCX_CITED_ROUTE]: { ok: true, status: 200, body: { importId: I, manifestSha256: SHA, content, omitted: [] } }, [OLD]: V4 });
     expect(await reviewDocxImport(D, file("rad.docx", 3), api)).toEqual({ content, omitted: [] });
-    expect(asked).toEqual([DOCX_CITED_ROUTE]);
-    expect(inputs).toEqual([{ params: { documentId: D }, query: undefined, body: { fileBase64: "AAAA", fileName: "rad.docx" } }]);
+    expect(asked).toEqual([DOCX_FILE_REVIEW_ROUTE, DOCX_CITED_ROUTE]);
+    const sent = { params: { documentId: D }, query: undefined, body: { fileBase64: "AAAA", fileName: "rad.docx" } };
+    expect(inputs).toEqual([sent, sent]);
   });
   it("asks the v5 route with the same file when the server has none with citations", async () => {
-    const { api, asked, inputs } = routes({ [DOCX_CITED_ROUTE]: NO_ROUTE, [DOCX_REVIEW_ROUTE]: V4, [OLD]: V4 });
+    const { api, asked, inputs } = routes({ ...OLDER, [DOCX_CITED_ROUTE]: NO_ROUTE, [DOCX_REVIEW_ROUTE]: V4, [OLD]: V4 });
     expect(await reviewDocxImport(D, file("rad.docx", 3), api)).toEqual({ content: V4.body.content, omitted: [] });
-    expect(asked).toEqual([DOCX_CITED_ROUTE, DOCX_REVIEW_ROUTE]);
+    expect(asked).toEqual([DOCX_FILE_REVIEW_ROUTE, DOCX_CITED_ROUTE, DOCX_REVIEW_ROUTE]);
     expect(inputs[1]).toEqual(inputs[0]);
   });
   it("asks the v4 route with the same file when the server has no v5 route", async () => {
-    const { api, asked, inputs } = routes({ [DOCX_CITED_ROUTE]: NO_ROUTE, [DOCX_REVIEW_ROUTE]: NO_ROUTE, [OLD]: V4 });
+    const { api, asked, inputs } = routes({ ...OLDER, [DOCX_CITED_ROUTE]: NO_ROUTE, [DOCX_REVIEW_ROUTE]: NO_ROUTE, [OLD]: V4 });
     expect(await reviewDocxImport(D, file("rad.docx", 3), api)).toEqual({ content: V4.body.content, omitted: [] });
-    expect(asked).toEqual([DOCX_CITED_ROUTE, DOCX_REVIEW_ROUTE, OLD]);
+    expect(asked).toEqual([DOCX_FILE_REVIEW_ROUTE, DOCX_CITED_ROUTE, DOCX_REVIEW_ROUTE, OLD]);
     expect(inputs[2]).toEqual(inputs[0]);
   });
   it.each([
@@ -79,8 +86,7 @@ describe("reviewDocxImport", () => {
     ["413", refusal(413, "body_too_large")], ["422", refusal(422, "invalid_document")], ["503", refusal(503, "unavailable")],
     ["an answer outside the contract", refusal(200, "unexpected")], ["a lost connection", new TypeError("Failed to fetch")],
   ])("does not ask an older route after %s", async (_name, answer) => {
-    for (const before of [{}, { [DOCX_CITED_ROUTE]: NO_ROUTE }]) {
-      const last = DOCX_CITED_ROUTE in before ? DOCX_REVIEW_ROUTE : DOCX_CITED_ROUTE;
+    for (const [last, before] of [[DOCX_FILE_REVIEW_ROUTE, {}], [DOCX_CITED_ROUTE, OLDER], [DOCX_REVIEW_ROUTE, { ...OLDER, [DOCX_CITED_ROUTE]: NO_ROUTE }]] as const) {
       const { api, asked } = routes({ [DOCX_REVIEW_ROUTE]: V4, [OLD]: V4, [last]: answer, ...before });
       expect(await reviewDocxImport(D, file("rad.docx"), api)).toBeUndefined();
       expect(asked).toEqual([...Object.keys(before), last]);
@@ -106,13 +112,14 @@ describe("reviewDocxImport", () => {
     const { response } = vectors.find(({ name }) => name === "review-cited-zotero-and-mendeley")!;
     const sent: unknown[] = [];
     const api = createApi({ baseUrl: "https://ductura.example.invalid", fetchImpl: async (url) => {
-      sent.push(new URL(url instanceof Request ? url.url : url).pathname);
-      return Response.json(response.body);
+      const path = new URL(url instanceof Request ? url.url : url).pathname;
+      sent.push(path);
+      return path.endsWith("/review-file") ? Response.json({ error: "not_found" }, { status: 404 }) : Response.json(response.body);
     } });
     const { content, omitted, formattingOmitted } = response.body as unknown as { content: { sources: unknown[] }; omitted: unknown[]; formattingOmitted: unknown[] };
     expect(await reviewDocxImport(D, file("rad.docx"), api)).toEqual({ content, omitted, formattingOmitted });
     expect(content.sources).toHaveLength(2);
-    expect(sent).toEqual([`/api/v1/works/${D}/imports/review-cited`]);
+    expect(sent).toEqual(["review-file", "review-cited"].map((route) => `/api/v1/works/${D}/imports/${route}`));
   });
   it("takes the answer with and without the formatting left out, any well-formed kind, and nothing else", async () => {
     const node = { type: "paragraph", id: "66666666-6666-4666-8666-666666666661", children: [{ type: "text", text: "Ogledno", marks: ["imported"] }] };
@@ -141,7 +148,34 @@ describe("reviewDocxImport", () => {
     expect(paths).toHaveLength(1);
     paths.length = 0;
     expect(await reviewDocxImport(D, file("rad.docx"), through(404, { error: "not_found" }))).toBeUndefined();
-    expect(paths).toEqual(["review-cited", "review", "preview"]);
+    expect(paths).toEqual(["review-file", "review-cited", "review", "preview"]);
+  });
+});
+
+// ED-POB-62: the whole file is prepared only for a confirmed preview, and only its own manifest confirms it.
+describe("prepareDocxImport", () => {
+  const PREPARED = { importId: I, manifestSha256: SHA, content: { schemaVersion: 5, sources: [], nodes: [] }, omitted: [] };
+  it("sends the file, the choice of citations and a key, and keeps what confirms and fills the import", async () => {
+    const { api, calls } = fake({ ok: true, status: 201, body: { ...PREPARED, rawByteLength: 3 } });
+    expect(await prepareDocxImport(D, file("rad.docx", 3), false, api)).toEqual({ kind: "prepared", whole: { ...PREPARED, comments: [] } });
+    expect(calls).toEqual([{ id: DOCX_FILE_ROUTE, input: { params: { documentId: D }, query: undefined,
+      body: { fileBase64: "AAAA", fileName: "rad.docx", citations: false, requestKey: expect.stringMatching(/^[0-9a-f-]{36}$/) } } }]);
+  });
+  it("repeats a lost answer under the same key, and takes another for the other choice of citations", async () => {
+    const { api, calls } = fake({ ok: false, status: 503, code: "unavailable" });
+    for (const citations of [true, true, false]) expect(await prepareDocxImport(D, file("rad.docx", 5), citations, api)).toEqual({ kind: "unavailable" });
+    const [first, second, other] = calls.map(({ input }) => (input.body as { requestKey: string }).requestKey);
+    expect(second).toBe(first);
+    expect(other).not.toBe(first);
+  });
+  it.each([[404, "not_found", { kind: "missing" }], [401, "unauthorized", { kind: "signedOut" }], [403, "import_not_allowed", { kind: "notAllowed" }],
+    [413, "body_too_large", { kind: "refused", reason: "tooLarge" }], [422, "invalid_document", { kind: "refused", reason: "unreadable" }]])("says what %s %s means", async (status, code, expected) => {
+    expect(await prepareDocxImport(D, file("rad.docx"), true, fake({ ok: false, status, code }).api)).toEqual(expected);
+  });
+  it("takes the server's own examples through the closed answer check", () => {
+    const own = vectors.filter(({ route, response }) => route === DOCX_FILE_ROUTE && response.status === 201);
+    expect(own.length).toBeGreaterThan(0);
+    for (const { name, response } of own) expect(responseMatches(DOCX_FILE_ROUTE, response.status, response.body, JSON.stringify(response.body).length), name).toBe(true);
   });
 });
 

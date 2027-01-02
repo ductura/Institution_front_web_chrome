@@ -26,11 +26,14 @@ for (const theme of ["light", "dark"] as const) {
       const rail = width < 1440 ? page.getByRole("dialog", { name: "Struktura rada" }) : page.locator('aside[aria-label="Struktura rada"]');
       // Narrower than the desktop, the panel is a drawer: from the dock on the phone, from the top bar on the tablet.
       if (width < 1440) await (width < 600 ? page.locator("[data-student-dock]").getByRole("button", { name: "Sadržaj", exact: true }) : page.getByRole("button", { name: "Sadržaj i alati" })).click();
-      const add = rail.getByRole("button", { name: "+ Pitanje poglavlja" });
-      await add.focus();
-      await page.keyboard.press("Enter");
+      // Nothing stands under the row until there is a question; the first one is written from the chapter's menu.
+      await expect(rail.locator("[data-chapter-question]")).toHaveCount(0);
+      await rail.getByRole("button", { name: "Radnje za poglavlje: Ogledno poglavlje" }).click();
+      await page.getByRole("menuitem", { name: "Pitanje poglavlja" }).click();
       await page.getByRole("dialog", { name: "Pitanje poglavlja" }).getByRole("textbox").fill("Kako se gradski vrtovi razlikuju po tome tko o njima odlučuje?");
       await page.getByRole("dialog", { name: "Pitanje poglavlja" }).getByRole("button", { name: "Spremi" }).click();
+      // On the phone the row's menu leads the drawer to the chapter sheet; the question is back on the list.
+      if (width < 600) await rail.getByRole("button", { name: "Sadržaj rada" }).click();
       const saved = rail.getByRole("button", { name: /^Pitanje poglavlja: Kako se/ });
       await expect(saved).toBeVisible();
       await expect(editor).not.toContainText("tko o njima odlučuje");

@@ -28,6 +28,7 @@ export function filterInsertEntries<T extends InsertEntry>(entries: readonly T[]
  * has no key for (Uredi tablicu is its tools.js `tables`, the rest are ours) keep their own name and go after their kin.
  */
 const SAMPLE: Record<string, { icon: GlyphName; label?: string; order: number }> = {
+  reviewHeader: { icon: "BookOpen", order: 29 },
   chapter: { icon: "Plus", label: "Novo poglavlje", order: 1 },
   cite: { icon: "AtSign", label: "Navod", order: 2 },
   newSource: { icon: "BookOpen", label: "Novi izvor", order: 3 },

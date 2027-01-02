@@ -42,6 +42,7 @@ export function summarizeDocxReview({ content, omitted }: DocxReview) {
   const present = { heading: 0, footnote: 0, table: 0, paragraph: 0, bulletItem: 0, orderedItem: 0, quote: 0, underline: 0, formula: 0, image: 0, citation: 0 };
   const lists: ReviewList[] = [];
   for (const node of content.nodes as readonly ReviewNode[]) {
+    if (node.type === "horizontalRule") continue;
     present[node.type] += 1;
     if (!("children" in node)) continue;
     present.footnote += node.children.filter((child) => child.type === "footnote").length;
@@ -120,7 +121,13 @@ export function carriedFormatting({ nodes }: DocxReview["content"]): { kind: str
   const counts = new Map<string, number>();
   const lose = (kind: string) => counts.set(kind, (counts.get(kind) ?? 0) + 1);
   for (const node of nodes as readonly ReviewNode[]) {
+    if (node.type === "horizontalRule") lose("horizontalRule");
     if (!("children" in node)) continue;
+    // The text of the import the student confirms has a space for both.
+    for (const child of node.children) {
+      if (child.type === "hardBreak") lose("lineBreak");
+      else if (child.type === "text") for (let at = child.text.split("\t").length; at > 1; at -= 1) lose("tab");
+    }
     let before = new Set<string>();
     for (const child of node.children) {
       if (child.type !== "text" || child.text.trim() === "") continue;

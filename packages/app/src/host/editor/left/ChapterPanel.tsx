@@ -33,6 +33,7 @@ import { CHAPTER_STATES, defaultState, parseStates, parseTextMap, parseThread, E
 import { leftHr as t } from "./messages.hr";
 import { ONLY_CHAPTER_KEY, onlyChapterKey, onlyChapterPlugin, showOnlyChapter } from "./only-chapter";
 import { useChapterDues } from "./use-chapter-dues";
+import { ChapterQuestionDialog } from "./ChapterQuestion";
 import { announceDeviceChange, useDeviceChange, useDeviceValue, useEditorRead, useWorkSnapshot } from "./use-left";
 import { onMenuKeyDown } from "./chapter-menu-keys";
 import { Foot, Quiet } from "../shell/sample-parts";
@@ -71,6 +72,8 @@ export function ChapterPanel({ workId }: { workId: string }) {
   const levelNoteId = useId();
   const [menu, setMenu] = useState(false);
   const [confirm, setConfirm] = useState(false);
+  // EF-100: the chapter whose question is being written; the one under the cursor may change while the dialog is open.
+  const [questionFor, setQuestionFor] = useState<string | null>(null);
   // The deadline field opens from the "rok" chip (prototype: the chip is the control), not always.
   const [dueOpen, setDueOpen] = useState(false);
   const sheetBox = useRef<HTMLDivElement>(null);
@@ -280,6 +283,7 @@ export function ChapterPanel({ workId }: { workId: string }) {
             aria-describedby={entry.level === 3 ? levelNoteId : undefined} onKeyDown={onMenuKeyDown}>
             {entry.level === 2 && <button type="button" role="menuitem" className={chm.mi} disabled={!live} onClick={addSub}><span>{t.chapter.addSub}</span></button>}
             <button type="button" role="menuitem" className={chm.mi} disabled={!live} onClick={rename}><span>{t.chapter.rename}</span></button>
+            <button type="button" role="menuitem" aria-haspopup="dialog" className={chm.mi} disabled={!live} onClick={() => { setQuestionFor(entry.key); setMenu(false); }}><span>{t.chapterQuestion.label}</span></button>
             {entry.level >= 3
               ? <button type="button" role="menuitem" className={chm.mi} disabled={!live} onClick={() => setLevel(-1)}><span>{t.chapter.raise}</span></button>
               : <button type="button" role="menuitem" className={chm.mi} disabled={!live} onClick={() => setLevel(1)}><span>{t.chapter.lower}</span></button>}
@@ -310,6 +314,7 @@ export function ChapterPanel({ workId }: { workId: string }) {
           <Foot cancel={t.chapter.removeNo} onCancel={() => setConfirm(false)} label={t.chapter.removeYes} icon="Check" onPrimary={remove} />
         </Dialog>
       ) : null}
+      {questionFor ? <ChapterQuestionDialog workId={workId} chapterId={questionFor} onClose={() => setQuestionFor(null)} /> : null}
       {help}
       <p role="status" className={styles.live}>{message}</p>
     </div>

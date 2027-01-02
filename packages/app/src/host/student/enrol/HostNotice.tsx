@@ -12,7 +12,7 @@ import { acknowledgeNotice, initialNotice, noticeStep, type NoticeEvent, type No
 import { useRegion } from "../../settings/region/use-region";
 import { wordRangeHr } from "../../../../../../src/lib/i18n/length-line.ts";
 import { studentHostHr as t } from "../i18n/messages.hr.ts";
-import { accessibilityAidNote } from "../statement/messages.hr";
+import AidNote from "../statement/AidNote";
 
 import { noticeText } from "./messages.hr";
 import { NoticeChanges } from "./NoticeChanges";
@@ -84,7 +84,7 @@ function ToolsCard({ view }: { view: NoticeView & NoticeContext }) {
         {Object.hasOwn(noticeText.level, view.aiPolicy) ? (
           <p className={own.level} data-ai-level={view.aiPolicy}>{noticeText.level[view.aiPolicy as keyof typeof noticeText.level]}</p>
         ) : null}
-        <p role="note">{accessibilityAidNote}</p>
+        <AidNote />
         {allowed.length ? (
           <>
             <h3>{tools.allowed}</h3>
