@@ -71,7 +71,7 @@ describe("AiContext", () => {
       : ok(id === "institution.ai-levels.get"
         ? { levels }
         : { courses: [{ aiPolicy: "partially_allowed", aiLevelKey, assignments: [{ id: "a1" }] }] })) as unknown as Call;
-    expect(await mount(withLevel)).toContain(`${t.levelLabel}: ${shown}`);
+    expect(await mount(withLevel)).toContain(`${t.courseLevelLabel}: ${shown}`);
   });
 
   it.each([
@@ -85,7 +85,7 @@ describe("AiContext", () => {
         ? { levels: [{ key: "bez-ai", nameHr: "Bez AI-ja" }, { key: "partially_allowed", nameHr: "Djelomično" }] }
         : { courses: [{ aiPolicy: "partially_allowed", assignments: [{ id: "a1", ...own }] }] })) as unknown as Call;
     const text = await mount(stricter);
-    expect(text).toContain(`${t.policyLabel}: ${policy}`);
+    expect(text).toContain(`${t.assignmentPolicyLabel}: ${policy}`);
     if (level === null) expect(text).not.toContain(t.levelLabel);
     else expect(text).toContain(`${t.levelLabel}: ${level}`);
   });

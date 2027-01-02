@@ -9,7 +9,7 @@ import type { Call } from "./port";
 
 type Policy = keyof typeof t.policy;
 /** `level` is undefined when the assignment has a rule no level names, so only the rule is shown. */
-type Course = { policy: Policy; role: keyof typeof t.role | null; level: string | null | undefined };
+type Course = { own: boolean; policy: Policy; role: keyof typeof t.role | null; level: string | null | undefined };
 
 /** The assignment's own rule (OC-53). Not in the contract extract yet; src/client lets both through as optional. */
 type AssignmentRule = { readonly aiPolicy?: Policy; readonly aiLevelKey?: string | null };
@@ -42,7 +42,7 @@ async function readCourse(call: Call, documentId: string): Promise<Course | null
     // A course without a chosen level is at the template level named like its rule.
     const key = own?.aiLevelKey === undefined ? course.aiLevelKey ?? course.aiPolicy : own.aiLevelKey;
     const level = key === null ? undefined : await readLevel(call, key);
-    return { policy: own?.aiPolicy ?? course.aiPolicy, role: (course as { teamRole?: Course["role"] }).teamRole ?? null, level };
+    return { own: own?.aiPolicy !== undefined, policy: own?.aiPolicy ?? course.aiPolicy, role: (course as { teamRole?: Course["role"] }).teamRole ?? null, level };
   } catch {
     return null;
   }
@@ -82,8 +82,8 @@ export function AiContext({ documentId, call }: { documentId: string; call: Call
     {role ? <p>{`${t.roleLabel}: ${t.role[role]}`}</p> : null}
     <section aria-label={t.heading}>
       <h3>{t.heading}</h3>
-      <p>{`${t.policyLabel}: ${shown.course === null ? t.policyUnknown : t.policy[shown.course.policy]}`}</p>
-      {shown.course !== null && shown.course.level === undefined ? null : <p>{`${t.levelLabel}: ${shown.course?.level ?? t.levelUnknown}`}</p>}
+      <p>{`${shown.course?.own ? t.assignmentPolicyLabel : t.policyLabel}: ${shown.course === null ? t.policyUnknown : t.policy[shown.course.policy]}`}</p>
+      {shown.course !== null && shown.course.level === undefined ? null : <p>{`${shown.course?.own ? t.levelLabel : t.courseLevelLabel}: ${shown.course?.level ?? t.levelUnknown}`}</p>}
       <p>{`${t.statementLabel}: ${statement(shown.read) ?? t.unknown}`}</p>
     </section>
     </>
