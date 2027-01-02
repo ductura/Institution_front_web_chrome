@@ -14,7 +14,7 @@ import {
   MAX_TABLE_CELL_CODE_POINTS,
   MIN_COLUMN_WIDTH,
   TABLE_LOOK_FIELDS, TABLE_CELL_ALIGN_FIELDS, TABLE_FORMULA_FIELDS,
-  TABLE_LINE_STYLES, TABLE_NOTE_FIELDS, MAX_TABLE_NOTE_CODE_POINTS,
+  TABLE_LINE_STYLES, TABLE_NOTE_FIELDS, TABLE_FORMAT_FIELDS, MAX_TABLE_NOTE_CODE_POINTS,
   type NodeId,
   type TableCellFill,
   type TableLook,
@@ -41,7 +41,7 @@ export const TABLE_FIELDS = new Set([
   "source",
 ]);
 /** What a table has only in v5. */
-export const TABLE_ADDED_FIELDS_V5 = ["columnWidths", ...TABLE_LOOK_FIELDS, ...TABLE_CELL_ALIGN_FIELDS] as const;
+export const TABLE_ADDED_FIELDS_V5 = ["columnWidths", ...TABLE_LOOK_FIELDS, ...TABLE_CELL_ALIGN_FIELDS, ...TABLE_FORMAT_FIELDS] as const;
 // The formulas are kept by the editor but nothing writes one yet (editor/kept-fields.ts).
 export const TABLE_FIELDS_V5 = new Set([...TABLE_FIELDS, ...TABLE_ADDED_FIELDS_V5, ...TABLE_FORMULA_FIELDS, ...TABLE_NOTE_FIELDS]);
 const COLOR = /^#[0-9a-f]{6}$/;

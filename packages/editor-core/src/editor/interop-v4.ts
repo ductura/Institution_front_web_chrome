@@ -213,6 +213,8 @@ function fittingTable(attrs: Record<string, unknown>, rows: readonly (readonly s
     ...(misfit("columnWidths", columns) ? { columnWidths: null } : {}),
     ...(misfit("rowHeights", rows.length, 0) ? { rowHeights: null } : {}),
     ...(misfit("columnAligns", columns, "left") ? { columnAligns: null } : {}),
+    ...(misfit("columnFormats", columns, "") ? { columnFormats: null } : {}),
+    ...(attrs.slantedHeaders === true && attrs.header !== true ? { slantedHeaders: null } : {}),
   };
   if (typeof next.widthPercent !== "number") return next;
   // More columns need a wider table; one as wide as the text has no width of its own and no other place.

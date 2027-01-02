@@ -1076,6 +1076,11 @@ export const TABLE_VERTICAL_ALIGNS = ["center", "bottom"] as const;
 export const TABLE_CELL_ALIGN_FIELDS = ["cellAligns", "verticalAlign"] as const;
 /** Cells whose text is the value of a formula (§2.25). */
 export const TABLE_FORMULA_FIELDS = ["cellFormulas"] as const;
+/** How the numbers of a column are shown (§2.38); "" is as typed. The stored text never changes. */
+export const COLUMN_NUMBER_FORMATS = ["", "integer", "decimal1", "decimal2", "percent0", "percent1", "eur"] as const;
+export type ColumnNumberFormat = (typeof COLUMN_NUMBER_FORMATS)[number];
+/** The number formats of the columns and the slanted headings of a table. The editor keeps them and does not set them yet. */
+export const TABLE_FORMAT_FIELDS = ["columnFormats", "slantedHeaders"] as const;
 /** `formula` begins with `=`; the text of the cell is what the client computed from it. */
 export type TableCellFormula = { row: number; column: number; formula: string };
 /** Which borders are drawn (§2.23); every line of every row and column is the absence. */
@@ -1096,6 +1101,8 @@ export type TableLook = {
   verticalAlign?: (typeof TABLE_VERTICAL_ALIGNS)[number];
   cellAligns?: TableCellAlign[];
   cellFormulas?: TableCellFormula[];
+  columnFormats?: ColumnNumberFormat[];
+  slantedHeaders?: true;
   widthPercent?: number;
   align?: (typeof TABLE_ALIGNS)[number];
   rowHeights?: number[];

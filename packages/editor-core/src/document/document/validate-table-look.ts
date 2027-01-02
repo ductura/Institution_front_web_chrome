@@ -5,7 +5,7 @@
  * value that says nothing more than its absence is refused, never dropped.
  */
 import {
-  COLUMN_ALIGNS, CELL_VERTICAL_ALIGNS, TABLE_VERTICAL_ALIGNS, type TableCellAlign, type TableCellFormula,
+  COLUMN_ALIGNS, COLUMN_NUMBER_FORMATS, CELL_VERTICAL_ALIGNS, TABLE_VERTICAL_ALIGNS, type TableCellAlign, type TableCellFormula,
   COLUMN_WIDTH_UNIT,
   MAX_ROW_HEIGHT_PT,
   MIN_TABLE_COLUMN_PERCENT,
@@ -54,6 +54,14 @@ export function validateTableLook(
   );
   read("columnAligns", "TABLE_COLUMN_ALIGNS_INVALID", (own) =>
     listOf(own, columns, "left", (align) => oneOf(COLUMN_ALIGNS, align)),
+  );
+  // All columns "as typed" is the absence of the field.
+  read("columnFormats", "TABLE_COLUMN_FORMATS_INVALID", (own) =>
+    listOf(own, columns, "", (format) => oneOf(COLUMN_NUMBER_FORMATS, format)),
+  );
+  // Only a heading row can be slanted.
+  read("slantedHeaders", "TABLE_SLANTED_HEADERS_INVALID", (own) =>
+    own === true && raw.header === true ? own : undefined,
   );
   read("verticalAlign", "TABLE_VERTICAL_ALIGN_INVALID", (own) => oneOf(TABLE_VERTICAL_ALIGNS, own));
   if (Object.hasOwn(raw, "cellAligns")) {
