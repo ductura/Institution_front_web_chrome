@@ -10,6 +10,7 @@ import { LONG_CHAPTER_KEEPS, LONG_CHAPTER_KEPT_ATTRIBUTE, LONG_CHAPTER_PLACEHOLD
 import { isIntro } from "@/components/editor/pages/page-label";
 import { blockBox, GAP_CLASS, insideWord, lineBoxes, lineTopIn, type BlockBox } from "./block-measure";
 import type { Block, Break, Line } from "./paged";
+import type { RunningPage, RunningText } from "./running-pages";
 import styles from "./Paged.module.css";
 
 export const PAGED_KEY = new PluginKey<Drawn>("ductura-paged");
@@ -17,6 +18,8 @@ export { GAP_CLASS };
 
 export type Drawn = { readonly breaks: readonly Break[]; readonly pages: number; readonly align: "center" | "right";
   readonly endFill?: number; readonly labels?: readonly (string | number | null)[]; readonly toc?: string | number | null;
+  /** ED-POB-123: head and foot of each page, when a section of the work sets them. */
+  readonly running?: readonly RunningPage[];
 };
 
 export function labelOf(drawn: Drawn, page: number) {
@@ -34,7 +37,8 @@ const NONE: Drawn = { breaks: [], pages: 0, align: "center" };
  * One gap (prototype pages.js `gapEl`): the foot of the page that ends (`.pgb-f`, with its number), the band of the
  * ground between two sheets (`.pgb-g`), and the head of the next page (`.pgb-h`). `end` is the last foot only.
  */
-export function gapElement(page: string | number | null, align: Drawn["align"], doc: Document = document, end = false, fill = 0, inline = false): HTMLElement {
+export function gapElement(page: string | number | null, align: Drawn["align"], doc: Document = document, end = false, fill = 0, inline = false,
+  footer: RunningText | null = null, header: RunningText | null = null): HTMLElement {
   // Inside a paragraph the gap is an inline box a full line wide, so the paragraph goes on after it on the next page.
   const gap = doc.createElement(inline ? "span" : "div");
   gap.className = GAP_CLASS + " " + styles.gap;
@@ -49,13 +53,27 @@ export function gapElement(page: string | number | null, align: Drawn["align"], 
   if (end) gap.dataset.end = "";
   const foot = doc.createElement("span");
   foot.className = `${GAP_CLASS}__f`;
-  const number = doc.createElement("b");
-  number.textContent = page === null ? "" : String(page);
-  foot.append(number);
+  const places = (line: RunningText) => line.map((text) => {
+    const place = doc.createElement("b");
+    place.textContent = text;
+    return place;
+  });
+  if (footer) {
+    foot.dataset.running = "";
+    foot.append(...places(footer));
+  } else {
+    const number = doc.createElement("b");
+    number.textContent = page === null ? "" : String(page);
+    foot.append(number);
+  }
   const band = doc.createElement("span");
   band.className = `${GAP_CLASS}__g`;
   const head = doc.createElement("span");
   head.className = `${GAP_CLASS}__h`;
+  if (header) {
+    head.dataset.running = "";
+    head.append(...places(header));
+  }
   gap.append(foot, band, head);
   return gap;
 }
@@ -71,11 +89,13 @@ function lastFooter(view: EditorView) {
       foot = previous = undefined;
       return;
     }
+    const footer = pages.running?.[pages.pages - 1]?.footer ?? null;
     if (previous?.pages === pages.pages && labelOf(previous, pages.pages) === labelOf(pages, pages.pages) &&
+        JSON.stringify(previous.running?.[pages.pages - 1]?.footer ?? null) === JSON.stringify(footer) &&
         previous.align === pages.align && previous.endFill === pages.endFill) return;
     previous = pages;
     foot?.remove();
-    foot = gapElement(labelOf(pages, pages.pages), pages.align, view.dom.ownerDocument, true, pages.endFill);
+    foot = gapElement(labelOf(pages, pages.pages), pages.align, view.dom.ownerDocument, true, pages.endFill, false, footer);
     foot.onmousedown = (event) => event.preventDefault();
     foot.onclick = () => {
       if (!view.editable || view.isDestroyed) return;
@@ -128,9 +148,11 @@ export function pagedPlugin(): Plugin<Drawn> {
         const size = state.doc.content.size;
         const widget = (pos: number, page: number, fill = 0, inline = false) => {
           const label = labelOf(drawn, page);
-          const key = ["page", page, label, drawn.align, fill, inline ? "i" : "b"].join("-");
+          const foot = drawn.running?.[page - 1]?.footer ?? null;
+          const head = drawn.running?.[page]?.header ?? null;
+          const key = ["page", page, label, drawn.align, fill, inline ? "i" : "b", JSON.stringify([foot, head])].join("-");
           return Decoration.widget(Math.max(0, Math.min(pos, size)),
-            () => gapElement(label, drawn.align, document, false, fill, inline), { side: -1, key, ignoreSelection: true, [LONG_CHAPTER_KEEPS]: inline });
+            () => gapElement(label, drawn.align, document, false, fill, inline, foot, head), { side: -1, key, ignoreSelection: true, [LONG_CHAPTER_KEEPS]: inline });
         };
         const widgets = drawn.breaks.map((b) => widget(b.pos, b.page - 1, b.fill, b.inline));
         const set = DecorationSet.create(state.doc, widgets);
@@ -253,7 +275,7 @@ export function measureBlocks(view: EditorView): Block[] {
     const splits = node.type.name === "paragraph" && !flow.keepTogether;
     let lines: readonly Line[] | undefined;
     out.push({ pos: offset, height: box.height, heading, manual: node.type.name === "pageBreak",
-      ...(flow.keepWithNext && { keepNext: true }), ...(flow.pageBreakBefore && { breakBefore: true }), ...(flow.widowControl === false && { loose: true }),
+      ...(flow.keepWithNext && { keepNext: true }), ...((flow.pageBreakBefore || (heading && node.attrs.section)) && { breakBefore: true }), ...(flow.widowControl === false && { loose: true }),
       intro: heading && Number(node.attrs.level ?? 1) <= 2 && isIntro(node.textContent),
       ...(splits && { lines: () => (lines ??= dom.classList.contains(LONG_CHAPTER_PLACEHOLDER_CLASS) ? farLines(view, dom, box, node, offset) : linesOf(view, dom, box, node, offset)) }) });
   });

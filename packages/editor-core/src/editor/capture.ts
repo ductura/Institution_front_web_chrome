@@ -393,6 +393,17 @@ async function checkedSteps(change: CapturedChange, version: CaptureVersion, byB
       doc = next;
       continue;
     }
+    if (version === 5 && json.stepType === "docAttr" && json.attr === "bibliographyGroups") {
+      // One value, so no hash of the old one; setting what is already set is not written.
+      const value = json.value ?? null;
+      if ((doc.attrs.bibliographyGroups ?? null) !== value) {
+        steps.push({ stepType: "bibliographyGroupsSet", ...(value === null ? {} : { bibliographyGroups: value as string }) });
+      }
+      const next = step.apply(doc).doc;
+      if (!next) throw new CaptureError("unsupported_step");
+      doc = next;
+      continue;
+    }
     if (version !== 1 && json.stepType === "docAttr" && json.attr === "sources" && Array.isArray(json.value)) {
       steps.push(...await sourceSteps(doc.attrs.sources as DocumentSource[], json.value as DocumentSource[]));
       const next = step.apply(doc).doc;

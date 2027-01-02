@@ -28,6 +28,7 @@ import { clockOf, dayOf } from "../../student/submission/steps/time";
 import { deadlineNow } from "../../student/submission/submit/time-left";
 import TimeLeft from "../../student/submission/submit/TimeLeft";
 import { submitText as t } from "../../student/submission/submit/messages.hr";
+import { checkAnswer } from "../../student/submission/submit/check-answer";
 import { atOf, fill, nextOf, thousands, type Answer, type Known, type Next, type SubmitStage } from "../../student/submission/submit/model";
 import OutcomePanel, { OUTCOME_ID } from "../../student/submission/submit/OutcomePanel";
 import LateRule from "../../student/submission/submit/LateRule";
@@ -192,13 +193,13 @@ function Step({ assignmentId, title, stage, dueAt, timing: given, declarationGat
     resolve(choice);
   };
   const recheck = useRecheck(next?.recheck === true, () => readSubmissionState(local, assignmentId),
-    (state) => whileShown(shown, (answer: Answer) => follow(answer))({ kind: "check", state }));
+    (state) => { void checkAnswer(assignmentId, state).then(whileShown(shown, (answer: Answer) => follow(answer))); });
   const checkState = async () => {
     if (next?.recheck === true) { recheck.readNow(); return; }
     if (checking) return;
     setChecking(true);
-    const state = await readSubmissionState(local, assignmentId);
-    whileShown(shown, (answer: Answer) => { setChecking(false); follow(answer); })({ kind: "check", state });
+    const answer = await checkAnswer(assignmentId, await readSubmissionState(local, assignmentId));
+    whileShown(shown, (to: Answer) => { setChecking(false); follow(to); })(answer);
   };
   const saved = useSavedOnServer(next?.offer === "retryWhenSaved" && ready !== null ? ready.documentId : null, deviceHasNewer);
 

@@ -1,7 +1,7 @@
 // WEB-V21-STEM-IPYNB-UVOZ (7a): notebook → blocks of the document. Display only: markdown becomes plain
 // paragraphs and headings (never HTML), code stays text in a code block, only `stream` and `text/plain`
 // outputs are kept (as a block captioned "Izlaz"); everything else is dropped and counted.
-import { isOfferedCodeLanguage, type CodeLanguage } from "../../code-block/highlight.ts";
+import { isCodeLanguage, type CodeLanguage } from "../../code-block/highlight.ts";
 import type { Notebook } from "./parse.ts";
 
 export const OUTPUT_CAPTION = "Izlaz";
@@ -38,7 +38,7 @@ const KERNEL_LANGUAGE: Readonly<Record<string, CodeLanguage>> = { "c++": "cpp" }
 
 export function notebookToBlocks(notebook: Notebook): IpynbConversion {
   const named = notebook.language === null ? null : (KERNEL_LANGUAGE[notebook.language] ?? notebook.language);
-  const language: CodeLanguage | null = isOfferedCodeLanguage(named) ? named : null;
+  const language: CodeLanguage | null = isCodeLanguage(named) ? named : null;
   const blocks: IpynbBlock[] = [];
   let discarded = 0;
   for (const cell of notebook.cells) {

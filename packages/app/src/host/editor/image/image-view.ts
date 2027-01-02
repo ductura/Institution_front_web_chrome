@@ -16,6 +16,7 @@ import { captionHr } from "../caption/messages.hr.ts";
 import { widthFromDrag, type DragAlign } from "./resize-width.ts";
 import { clampWidth, MIN_WIDTH_PERCENT, MAX_WIDTH_PERCENT } from "../../../../../../src/components/editor/rich/table-image/image-ops.ts";
 import type { ChartSource, ImageCrop } from "../../../../../editor-core/src/document/document/schema";
+import { NODE_ID_ATTRIBUTE, NODE_ID_HTML_ATTRIBUTE } from "../../../../../editor-core/src/editor/schema.ts";
 import { cssZoomOf } from "@ductura/ui";
 import { CAPTION_EDIT } from "../../../../../editor-core/src/editor/table-view.ts";
 
@@ -373,6 +374,9 @@ function drawImage(initial: PmNode, load: () => LoadAttachment | undefined, view
     else say(t[read.kind], true);
   };
   const paint = () => {
+    // The id the schema would write: a comment on the picture is led back to by it.
+    const nodeId: unknown = node.attrs[NODE_ID_ATTRIBUTE];
+    if (typeof nodeId === "string" && nodeId !== "") dom.setAttribute(NODE_ID_HTML_ATTRIBUTE, nodeId);
     const title = text(node.attrs.title);
     const credit = text(node.attrs.source);
     const alt = text(node.attrs.alt);

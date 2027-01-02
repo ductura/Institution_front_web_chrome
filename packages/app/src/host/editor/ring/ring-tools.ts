@@ -23,9 +23,9 @@ import { ringHr as t } from "./messages.hr";
 
 /** What the server confirmed for this work. */
 /** `profileTools`: what the faculty and the kind of work put first (ED-POB-103); unknown keeps the general order. */
-export type RingWork = { readonly version: number | undefined; readonly underline: boolean; readonly profileTools?: readonly ToolKey[] | null };
+export type RingWork = { readonly version: number | undefined; readonly underline: boolean; readonly profileTools?: readonly ToolKey[] | null; readonly workType?: string | undefined };
 /** `cell`: the tools are for this cell of the table that the range is (ED-KRUG-02), and for nothing outside of it. */
-export type RingTools = { readonly range: Span; readonly items: readonly RingItem[]; readonly block?: boolean; readonly cell?: { readonly row: number; readonly column: number }; readonly profileTools?: readonly ToolKey[] };
+export type RingTools = { readonly range: Span; readonly items: readonly RingItem[]; readonly block?: boolean; readonly cell?: { readonly row: number; readonly column: number }; readonly profileTools?: readonly ToolKey[]; readonly workType?: string };
 
 /** With fewer tools than this there is no ring. */
 export const MIN_TOOLS = 3;
@@ -159,7 +159,7 @@ export function ringTools(editor: Editor, work: RingWork): RingTools | null {
   if (!range) return null;
   if (range.from === range.to) {
     const items = lineTools(editor);
-    return items.length >= MIN_TOOLS ? { range, items, ...(work.profileTools && { profileTools: work.profileTools }) } : null;
+    return items.length >= MIN_TOOLS ? { range, items, ...(work.profileTools && { profileTools: work.profileTools }), ...(work.workType && { workType: work.workType }) } : null;
   }
   const { doc, schema } = state;
   const blocks = textBlocks(doc, range);

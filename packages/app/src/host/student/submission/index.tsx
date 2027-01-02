@@ -15,6 +15,7 @@ import { appHref } from "../../../../../../src/components/index.ts";
 import { assignmentIdOf, editorWorkRead } from "../../../../../../src/components/editor/EditorPage.read.ts";
 import { withMentoredAssignments } from "../../../../../../src/components/student/mentored-assignments.ts";
 import { readSubmittedWork } from "../../../../../../src/components/editor/mentor/work-state/submitted-work-read.ts";
+import { readUnconfirmedReceipt, type UnconfirmedReceipt } from "../../../../../../src/client/unconfirmed-receipt.ts";
 import { studentReceiptRead, type ReceiptRead } from "../../../../../../src/components/predaja/ReceiptPanel.tsx";
 import { stageOf, type Stage } from "../../../../../../src/components/predaja/stage.ts";
 import { browserTransport, createApi, goToSignIn } from "../../../../../../src/client/api.ts";
@@ -275,7 +276,7 @@ export function ReceiptStepPage({ assignmentId }: { assignmentId: string }) {
   const workHref = useWorkHref(assignmentId);
   const [withdrawn, setWithdrawn] = useState(false);
   const [closedRules, setClosedRules] = useState<string | null>(null);
-  const shown = useChecked<{ id: string; receipt: ReceiptRead; course: string; title: string; deadline: string | null }>(assignmentId, "potvrda", async (checked, id) => {
+  const shown = useChecked<{ id: string; receipt: ReceiptRead; unconfirmed: UnconfirmedReceipt | null; course: string; title: string; deadline: string | null }>(assignmentId, "potvrda", async (checked, id) => {
     const submission = await readSubmittedWork(id, { baseUrl: window.location.origin, fetchImpl: browserTransport })
       .catch(() => ({ kind: "nepoznato" as const }));
     if (submission.kind === "session-expired") {
@@ -283,6 +284,7 @@ export function ReceiptStepPage({ assignmentId }: { assignmentId: string }) {
       return null;
     }
     return {
+      unconfirmed: submission.kind === "ceka" ? await readUnconfirmedReceipt(id, submission.revision) : null,
       id, receipt: studentReceiptRead(submission, checked.kind === "ready" ? checked.workState : null),
       course: checked.kind === "ready" ? checked.course : "", title: checked.kind === "ready" ? checked.title : "",
       deadline: checked.kind === "ready" ? laterOf(checked.dueAt, checked.extendedDueAt) : null,
@@ -292,7 +294,7 @@ export function ReceiptStepPage({ assignmentId }: { assignmentId: string }) {
   if (receiptText === undefined) return null;
   return (
     <Shown shown={shown} loading={{ title: receiptText.panelTitle, message: receiptText.loading, label: receiptText.label, workHref, current: 5 }}>
-      {({ id, receipt, course, title, deadline }) => (
+      {({ id, receipt, unconfirmed, course, title, deadline }) => (
         <FlowFrame workHref={workHref} course={course} title={title} label={receiptText.label}>
           {/* NF-3 PR-11: a signed receipt also reads what was submitted and the summary of the work. PR-12 (answer 1):
               in the pilot the student saves only the PDF with the QR code, so neither the package for the
@@ -301,7 +303,7 @@ export function ReceiptStepPage({ assignmentId }: { assignmentId: string }) {
             ? <SubmittedReceipt key={receipt.receipt.payload.submissionId} title={title} course={course} read={receipt} retryHref={hrefOf(stepPath(id, "potvrda"))} onRetry={shown.reload} workHref={workHref}
                 homeHref={hrefOf("/")} checkHref={hrefOf(VERIFY_PATH)} onSignIn={() => goToSignIn(appHref(base, stepPath(id, "potvrda")))} />
             : <ReceiptScreen read={receipt} retryHref={hrefOf(stepPath(id, "potvrda"))} onRetry={shown.reload} workHref={workHref}
-                homeHref={hrefOf("/")} checkHref={hrefOf(VERIFY_PATH)} dueAt={deadline} withdrawn={withdrawn} />}
+                homeHref={hrefOf("/")} checkHref={hrefOf(VERIFY_PATH)} dueAt={deadline} withdrawn={withdrawn} unconfirmed={unconfirmed} />}
           {receipt.kind === "potvrdeno" && !withdrawn && receipt.receipt.payload.submissionId !== closedRules && <SubmissionRules role="student" assignmentId={id}
             receipt={receipt.receipt} onSignedOut={() => goToSignIn(appHref(base, stepPath(id, "potvrda")))} />}
           {/* NF-3 PR-13, PR-15: the withdrawal with its reason and next step, and "Moje predaje". */}

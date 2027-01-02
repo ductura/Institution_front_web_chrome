@@ -225,3 +225,21 @@ describe("technical report template (EF-223)", () => {
     expect(blocks).toHaveLength(9);
   });
 });
+
+// ED-NOV-06, ED-NOV-07
+describe("the templates that do not follow the profile", () => {
+  it("gives a work of articles a chapter for each with its four empty fields", () => {
+    expect(skeletonHeadings(full, "articles")).toEqual(["[Naslov rada]", "Uvod", "Članak 1", "Članak 2", "Zajednička rasprava", "Zaključak", "Literatura"]);
+    const texts = skeletonParts(null, "articles").flatMap((part) => (part.type === "paragraph" ? [part.text] : []));
+    for (const field of ["Status objave:", "Moj udio:", "Dopuštenje izdavača:", "CRediT izjava:"]) expect(texts.filter((x) => x.startsWith(field))).toHaveLength(2);
+  });
+
+  it("puts a case report with its timeline, consent statement and headed abstract into an empty work", () => {
+    const editor = v4();
+    expect(applyNewWorkSkeleton(editor, null, "case")).toBe(skeletonParts(null, "case").length);
+    const tables = (editor.getJSON().content ?? []).filter((node) => node.type === "table");
+    expect(tables.map((node) => node.attrs?.rows?.[0])).toEqual([["Datum", "Događaj"]]);
+    const text = editor.state.doc.textContent;
+    for (const part of ["Izjava o pristanku", "Uvod: [", "Prikaz: [", "Zaključak: ["]) expect(text).toContain(part);
+  });
+});

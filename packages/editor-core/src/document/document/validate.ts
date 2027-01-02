@@ -208,6 +208,8 @@ export const VALIDATION_ERROR_CODES = [
   "IMAGE_ANNOTATION_INVALID",
   // A chapter without a number (v5 §2.36), appended likewise.
   "HEADING_UNNUMBERED_INVALID",
+  // The groups of the literature list (ED-POB-108), appended likewise.
+  "BIBLIOGRAPHY_GROUPS_INVALID",
 ] as const;
 
 export type ValidationErrorCode = (typeof VALIDATION_ERROR_CODES)[number];

@@ -10,6 +10,9 @@ import vectors from "@/client/migration-contract-vectors.generated.json" with { 
 import { REPLAY_PAGE_FORMAT, type ReplaySession } from "@/client/replay";
 import { buildRecordV4, typeAtV4, V4_START_JCS, type V4Edit } from "@/client/replay-record/replay-record-v4.fixture";
 import { V3_SOURCE } from "@/client/replay-record/replay-record-v3.fixture";
+import { renderToStaticMarkup } from "react-dom/server";
+
+import { CellDetails, cellBreaks, cellChange } from "./CellChange";
 import { chartEvent } from "./chart-event";
 import { replayBlocks } from "@/components/replay/replay-view";
 import { canonicalToTiptapV5, tiptapToCanonicalV4 } from "@/editor/interop-v4";
@@ -1215,6 +1218,22 @@ describe("the recorded table link of an image", () => {
   }
   const insert: ReplayPlayerChange = { index: 1, source: "editor", kind: "insert", blockIds: [id], segment: 0 };
   const replace: ReplayPlayerChange = { ...insert, kind: "replace" };
+
+  it("draws the linked chart from the table before and after the step that changes a cell, and only then", () => {
+    const step: ReplayPlayerChange = { index: 1, source: "editor", kind: "replace", blockIds: [tableId], segment: 0 };
+    const rows = (value: string) => ({ ...table, rows: [["Masa", "Sila"], ["Prva", "19,6"], ["Druga", value]] });
+    const at = (...charts: object[]) => cellChange(step, nodes(rows("29,2"), ...charts), nodes(rows("39,2"), ...charts), cellBreaks([step], []));
+    const changed = at(linked);
+    expect(changed).toMatchObject({ row: 3, column: 2, before: "29,2", after: "39,2", charts: { kinds: ["line"], header: true } });
+    const page = document.createElement("div");
+    page.innerHTML = renderToStaticMarkup(h(CellDetails, { change: changed! }));
+    const [before, after] = [...page.querySelectorAll("[data-cell-chart='line'] dd")].map(part => part.textContent);
+    expect(before).toContain("raspon od 19,6 do 29,2");
+    expect(after).toContain("raspon od 19,6 do 39,2");
+    expect(page.textContent).toContain("Slika grafikona u radu mijenja se tek kad je student ponovno izradi.");
+    expect(at(image)?.charts).toBeUndefined();
+    expect(at({ ...linked, chartSource: { ...chartSource, tableId: id } })?.charts).toBeUndefined();
+  });
 
   it("distinguishes a reference from a match, and a missing table from a table with changed data", () => {
     const ordinary = { type: "paragraph", id: tableId, children: [] };

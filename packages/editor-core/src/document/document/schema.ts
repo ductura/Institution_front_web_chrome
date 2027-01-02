@@ -591,8 +591,6 @@ export const CODE_LANGUAGES = [
   "swift", "typescript", "verilog", "vhdl",
 ] as const;
 export type CodeLanguage = (typeof CODE_LANGUAGES)[number];
-/** Jezici koje sučelje nudi i koje web sam upisuje. Ostali se čitaju i boje; nude se kad ih poslužitelj primi (ED-POB-147). */
-export const OFFERED_CODE_LANGUAGES = ["c", "cpp", "html", "java", "javascript", "matlab", "python", "r", "sql", "verilog", "vhdl"] as const satisfies readonly CodeLanguage[];
 
 export const BOX_KINDS = [
   "definition",
@@ -1036,9 +1034,13 @@ export const REFUSED_MACRO_COMMANDS = [
 /** A shorthand command of the formulas of the whole work: `name` with its backslash. */
 export type FormulaMacro = { args: number; body: string; name: string };
 
+/** The literature list split by the type of the source (ED-POB-108); the student's choice, off without the field. */
+export type BibliographyGroups = "sourceType";
+
 export type CanonicalDocumentV5 = Omit<CanonicalDocumentV4, "schemaVersion" | "sources"> & {
   /** Absent on a work without macros; never empty. */
   formulaMacros?: FormulaMacro[];
+  bibliographyGroups?: BibliographyGroups;
   sources: DocumentSourceV5[];
   schemaVersion: typeof DOCUMENT_SCHEMA_VERSION_V5;
   /** The student's own named styles (§2.24); those of the faculty come from its profile. */

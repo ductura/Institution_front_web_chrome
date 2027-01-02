@@ -28,11 +28,14 @@ export async function saveOriginal(read: BytesRead, asked: Version, save: Save =
   }
 }
 
+/** What the picture of a version is checked against. */
+type Pictured = Pick<Version, "versionId"> & { readonly preview: Pick<Version["preview"], "mediaType" | "byteSize" | "sha256"> };
+
 /** Only a PNG is drawn in the page. An SVG is somebody else's document and a PDF needs a reader; both stay in the original. */
-export const drawable = (version: Version): boolean => version.preview.mediaType === "image/png";
+export const drawable = (version: Pick<Pictured, "preview">): boolean => version.preview.mediaType === "image/png";
 
 /** The PNG of the preview, only when its bytes match the version that was asked for and its size may be decoded; otherwise null. */
-export async function previewImage(read: BytesRead, asked: Version): Promise<Blob | null> {
+export async function previewImage(read: BytesRead, asked: Pictured): Promise<Blob | null> {
   if (read.kind !== "ok" || !drawable(asked) || read.version.versionId !== asked.versionId) return null;
   const bytes = bytesOf(read.base64);
   if (bytes === null || bytes.length !== asked.preview.byteSize) return null;

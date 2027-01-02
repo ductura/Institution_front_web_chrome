@@ -85,8 +85,6 @@ export const toolbarBehaviourHr = {
   menuCommentSelected: names.comment,
   menuCiteAfter: "Navod iza označenog",
   menuShape: "Oblik",
-  menuBold: "Podebljano",
-  menuItalic: "Kurziv",
   menuMove: "Premjesti",
   menuToQuote: names.toQuote,
   menuToFootnote: names.toFootnote,
