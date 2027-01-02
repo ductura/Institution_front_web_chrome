@@ -1132,14 +1132,24 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   const heading=document.createElement('h2'),log=document.createElement('pre');
   log.style.whiteSpace='pre-wrap';report.append(heading);document.body.append(report);
   const close=button(report,'Zatvori',()=>report.close());report.append(log);report.showModal();
-  const paths48=[...outerRoute.options].map(o=>o.value);
-  const total=paths48.length*3,results=[],fails=[];
+  const allowed48=[...outerRoute.options].map(o=>o.value);
+  const paths48=allowed48.slice();
+  const retry48=new URL(performance.getEntriesByType('navigation')[0].name).searchParams.has('retryFocus');
+  if(retry48){
+   const filter=document.createElement('textarea');filter.placeholder='Putanje za ponovnu provjeru';filter.rows=6;filter.style.cssText='display:block;width:100%';report.append(filter);
+   const start=button(report,'Provjeri označene ekrane',()=>{
+    const requested=new Set(filter.value.split(/\s+/).filter(x=>x.startsWith('/')));
+    const found=allowed48.filter(x=>requested.has(x));if(!found.length){heading.textContent='Nema podudarnih ekrana';return}
+    paths48.splice(0,paths48.length,...found);total=found.length*3;filter.remove();start.remove();begin48();
+   });
+  }
+  let total=paths48.length*3,results=[],fails=[];
   function render(){
    heading.textContent='Provjera fokusa · '+results.length+' / '+total;
    log.textContent='Ekrani s potvrđenom promjenom · '+results.filter(x=>x.hits).length+'\nBez potvrde · '+fails.length+'\n'+[0,1,2,3].map(i=>['Boja','Font','Ikone','Razmak'][i]+' · '+results.filter(x=>x.counts?.[i]).length).join('   ')+'\n'+fails.join('\n')+'\n'+results.slice(-3).map(x=>x.path+' · '+x.n+' · '+x.counts).join('\n');
   }
   render();
-  const pending=paths48.slice(),wait=ms=>new Promise(r=>setTimeout(r,ms));
+  const pending=[],wait=ms=>new Promise(r=>setTimeout(r,ms));
   async function run(){
    let f;
    while(pending.length&&report.open){
@@ -1167,7 +1177,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
       const root=app?.getElementById('root'),content=root?.innerText.trim();
       if(content&&app.getElementById('design-next')?.sheet&&!root.querySelector('[aria-busy=true]')&&content===last)stable++;
       else stable=0;
-      if(k>=6&&stable>=3&&root.querySelector('h1,h2,main,button,a'))break;
+      if(k>=(retry48?12:6)&&stable>=3&&root.querySelector('h1,h2,main,button,a'))break;
       last=content;
      }
      if(host.getElementById('route').value!==path)throw Error('preusmjerenje');
@@ -1175,15 +1185,17 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
      for(const n of [1,2,3]){
       const [w,h]=sizes[n];
       inner.style.width=w+'px';inner.style.height=h+'px';
-      await wait(210);
+      await wait(retry48?720:260);
       if(!app.defaultView||Math.abs(app.defaultView.innerWidth-w)>2)throw Error('promjena prikaza');
       const ids=[0,1,2,3,4,23,24,27,defs.findIndex(x=>x[1]==='Gumb · sjena')].filter(i=>i>=0);
-      const counts=ids.map(i=>measure48(app,i,i===1?'2':i===2?'8':defs[i][2].at(-1)[0],extra[i-23]?.[2]||targets[i]).filter(el=>{
+      const scan48=()=>ids.map(i=>measure48(app,i,i===1?'2':i===2?'8':defs[i][2].at(-1)[0],extra[i-23]?.[2]||targets[i]).filter(el=>{
        const r=el.getBoundingClientRect(),x=Math.max(0,r.left),y=Math.max(0,r.top),right=Math.min(w,r.right),bottom=Math.min(h,r.bottom);
        if(right-x<1||bottom-y<1)return false;
        const hit=app.elementFromPoint((x+right)/2,(y+bottom)/2);
        return hit&&(el.contains(hit)||hit.contains(el));
       }).length);
+      let counts=scan48();
+      if(!counts.some(Boolean)){await wait(1400);counts=scan48()}
       const hits=counts.some(Boolean);
       results.push({path,n,counts,hits});done.add(n);
       if(!hits)fails.push(path+' '+n+' bez promjene');
@@ -1196,7 +1208,8 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
    }
    f?.remove();
   }
-  Promise.all([1,2,3].map(run)).then(()=>{if(report.open)heading.textContent+=' · Gotovo'});
+  function begin48(){pending.push(...paths48);render();Promise.all([1,2,3].map(run)).then(()=>{if(report.open)heading.textContent+=' · Gotovo'})}
+  if(!retry48)begin48();
  }
  const pair=document.getElementById('pair41');
  const size=()=>+document.getElementById('device').value;
