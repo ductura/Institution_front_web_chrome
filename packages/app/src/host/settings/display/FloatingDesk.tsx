@@ -1,4 +1,5 @@
 "use client";
+import { CloseButton } from "@ductura/ui";
 import {zagrebWall} from "@/lib/i18n/zagreb";
 import {usePrivateStorage} from "./private-storage";
 import {useLayoutEffect,useEffect,useRef,useState,type PointerEvent} from "react";
@@ -171,7 +172,7 @@ function Desk({owner,windows}:{owner:string;windows:boolean}){
           {!b.small&&<button type="button" title="Prilagodi" aria-label={"Prilagodi – "+names[id]} aria-expanded={editing===id} onClick={e=>{anchor.current=e.currentTarget;edit(editing===id?undefined:id);}}>
             <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" aria-hidden="true"><path d="M3 7h3m6 0h9M3 17h9m6 0h3"/><circle cx="9" cy="7" r="3"/><circle cx="15" cy="17" r="3"/></svg></button>}
           <button type="button" aria-label={(b.small?"Proširi":"Sažmi")+" – "+names[id]} onClick={()=>save({...board,[id]:{...b,small:!b.small}})}>{b.small?"+":"−"}</button>
-          <button type="button" aria-label={"Zatvori – "+names[id]} onClick={()=>toggle(id)}>×</button>
+          <CloseButton type="button" aria-label={"Zatvori – "+names[id]} onClick={()=>toggle(id)} />
         </div>
         <div className="floatContent" hidden={b.small}>
           {editing===id&&!b.small&&anchor.current&&<WidgetOptions title={names[id]} button={anchor.current} box={b} patch={patch} close={()=>edit(undefined)}/>}

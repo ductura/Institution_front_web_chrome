@@ -2,7 +2,6 @@
 
 import { useEffect } from "react";
 
-import { Button } from "../Button";
 import { Dialog } from "../Dialog";
 import styles from "./ShortcutList.module.css";
 import { opensShortcutList, spokenKeys, visibleGroups, type ShortcutListGroup } from "./shortcut-list-model";
@@ -51,8 +50,7 @@ export type ShortcutListDialogProps = ShortcutListProps & { open: boolean; onClo
 /** The list on the shared Dialog: Esc or "Zatvori" close it and the focus returns to what opened it. */
 export function ShortcutListDialog({ open, onClose, groups, headingLevel, emptyText }: ShortcutListDialogProps) {
   return (
-    <Dialog open={open} title="Prečaci" onClose={onClose}
-      actions={<Button tone="quiet" onClick={onClose}>Zatvori</Button>}>
+    <Dialog open={open} title="Prečaci" onClose={onClose}>
       <div className={styles.scroll} tabIndex={0} role="region" aria-label="Popis prečaca">
         <ShortcutList groups={groups} headingLevel={headingLevel} emptyText={emptyText} />
       </div>

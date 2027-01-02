@@ -1,5 +1,6 @@
 "use client";
 
+import { CloseButton } from "../CloseButton";
 import { useEffect, useId, useRef, useState, type CSSProperties, type ReactNode, type UIEvent } from "react";
 
 import { searchMatcher } from "../../search";
@@ -753,9 +754,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
               <RailIcon name="settings" className={styles.icon} />
             </a>
           ) : null}
-          <button type="button" className={styles.iconButton} aria-label={labels.close} onClick={() => close(true)}>
-            <RailIcon name="close" className={styles.icon} />
-          </button>
+          <CloseButton type="button" className={styles.iconButton} aria-label={labels.close} onClick={() => close(true)} />
         </div>
         {status === "ready" && entries.length > 0 ? (
           <SegmentedControl slide className={styles.views} label={labels.filter} value={view}
@@ -992,9 +991,7 @@ export function NotificationBell({ entries, unread, status, labels, onOpenEntry,
             <div ref={settingsBox} id={settingsId} className={styles.settingsBox} role="dialog" aria-modal="true" aria-labelledby={settingsTitle}>
               <div className={styles.settingsHead}>
                 <h3 id={settingsTitle} className={styles.settingsTitle}>{labels.settings}</h3>
-                <button type="button" className={styles.iconButton} aria-label={labels.close} title={labels.close} autoFocus onClick={closeSettings}>
-                  <RailIcon name="close" className={styles.icon} />
-                </button>
+                <CloseButton type="button" className={styles.iconButton} aria-label={labels.close} title={labels.close} autoFocus onClick={closeSettings} />
               </div>
               <div className={styles.settingsBody}>
                 {settings}

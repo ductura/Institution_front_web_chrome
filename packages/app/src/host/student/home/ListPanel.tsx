@@ -1,3 +1,4 @@
+import { CloseButton } from "@ductura/ui";
 import { useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import css from "./ListPanel.module.css";
 
@@ -105,7 +106,7 @@ export function ListPanel({ menu, omitFilters, select, close, undo, count, total
     <button type="button" className={css.handle} aria-label="Promijeni visinu panela"
       title={["Sažeto", "Standardno", "Prošireno"][step]} {...drag}
       onClick={e => { if (!moved.current || e.detail === 0) resize((step + 1) % 3); moved.current = false; }} />
-    <header><strong>Postavke popisa</strong><button type="button" aria-label="Zatvori" onClick={close}>×</button></header>
+    <header><strong>Postavke popisa</strong><CloseButton type="button" aria-label="Zatvori" onClick={close} /></header>
     <nav aria-label="Opcije popisa">
       {visible.map(label => <button key={label} type="button" aria-pressed={menu === label}
         aria-label={"Otvori " + label} onClick={() => select(label)}>{label}</button>)}

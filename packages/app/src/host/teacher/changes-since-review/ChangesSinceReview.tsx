@@ -1,12 +1,12 @@
 "use client";
 
+import { CloseButton } from "@ductura/ui";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Button, TaskCard, TaskCardList } from "@ductura/ui";
 
 import { changeItems, markMessage, markWorkReviewed, otherMoves, reviewLine, seenRevision, type ChangesPort, type ChangesRead, type ReviewPosition } from "./model";
 import { changesMessages as text } from "./messages.hr";
 import { ReviewBlockContent } from "./ReviewBlockContent";
-import { Icon } from "../n06/StudioIcons";
 import styles from "./changes.module.css";
 
 const position = ({ position, heading }: ReviewPosition) => `${heading || text.noHeading}, ${text.position} ${position + 1}`;
@@ -83,10 +83,10 @@ export default function ChangesSinceReview({ documentId, port, triggerContent }:
     <section className={styles.review} data-ogl="" aria-label={text.title} aria-busy={read === null || undefined}>
       <div className={styles.head}>
         <h3>{text.title}</h3>
-        {triggerContent && <button type="button" ref={close} aria-label="Zatvori pregled promjena" onClick={() => {
+        {triggerContent && <CloseButton type="button" ref={close} aria-label="Zatvori pregled promjena" onClick={() => {
           restoreFocus.current = true;
           setShown(false);
-        }}><Icon name="close" /></button>}
+        }} />}
       </div>
       {read === null && <p role="status">{text.loading}</p>}
       {read?.kind === "signedOut" ? <p role="alert">{text.signedOut}</p>

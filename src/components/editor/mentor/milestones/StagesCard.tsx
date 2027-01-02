@@ -175,7 +175,7 @@ function EditStages({ stages, access, onClose, onSaved, onDeleted }: {
 
   return <>
     <Dialog open title={t.editTitle} error={error} dismissible={!saving && confirm === null} onClose={onClose}
-    actions={<Button tone="quiet" disabled={saving} onClick={onClose}>{t.close}</Button>}>
+    closeLabel={t.close}>
     <DataTable caption={t.editCaption} rows={stages} rowKey={(stage) => stage.id} empty={t.empty}
       columns={[
         { id: "n", header: t.colNumber, numeric: true, cell: (stage) => stages.indexOf(stage) + 1 },

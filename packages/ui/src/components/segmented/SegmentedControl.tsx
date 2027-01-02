@@ -26,7 +26,7 @@ export type SegmentedControlProps = {
   readonly className?: string;
   /**
    * The pressed pill slides to the new choice instead of jumping (Daniel 3 Dec 2026, K1).
-   * Off by default, so the editor, drawn as its prototype, keeps the plain switch.
+   * Shared default. Explicit false keeps a static control.
    */
   readonly slide?: boolean;
 };
@@ -38,7 +38,7 @@ export type SegmentedControlProps = {
  * carries `aria-pressed`; none is a tab, because the choice does not swap panels.
  * With `slide`, one pad under the buttons moves to the pressed one.
  */
-export function SegmentedControl({ label, options, value, onChange, className, slide = false }: SegmentedControlProps) {
+export function SegmentedControl({ label, options, value, onChange, className, slide = true }: SegmentedControlProps) {
   const group = useRef<HTMLDivElement>(null);
 
   // A label can move the selected button without changing the container width.

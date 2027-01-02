@@ -86,7 +86,7 @@ describe("AiDeclarationSection", () => {
     expect(dialog.textContent).toContain("Točno kako je zabilježen; isti razgovor vidi i student.");
     expect(dialog.textContent).toContain("Počni konkretnom tvrdnjom.");
     expect(dialog.textContent).not.toContain("Poslije potvrde.");
-    const close = [...dialog.querySelectorAll("button")].find((b) => b.textContent === "Zatvori")!;
+    const close = [...dialog.querySelectorAll("button")].find((b) => b.getAttribute("aria-label") === "Zatvori")!;
     await act(async () => { close.click(); });
     expect(el.querySelector("dialog")).toBeNull();
   });

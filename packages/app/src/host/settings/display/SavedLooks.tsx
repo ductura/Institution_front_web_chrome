@@ -1,4 +1,5 @@
 "use client";
+import { CloseButton } from "@ductura/ui";
 import {LibraryIcon,LookSwatch} from "./LibraryIcon";
 import {LookGallery} from "./LookGallery";
 import {ShareLook} from "./ShareLook";
@@ -77,7 +78,7 @@ export function SavedLooks({ storage, preview, exportLook, importLook, names, ac
       {shown && <div className="savedInner" data-mode={mode}>
         <header><h3 id={id}>{mode === "gallery" ? "Galerija izgleda" : mode === "list" ? "Moji izgledi" : mode === "rename" ? "Preimenuj izgled" :
           mode === "copy" ? "Novi izgled" : mode==="multiple"?"Odaberi izglede":picked.length===1?"Obrisati izgled?":"Obrisati odabrane izglede?"}</h3>
-          <button type="button" onClick={close} aria-label="Zatvori izglede">×</button></header>
+          <CloseButton type="button" onClick={close} aria-label="Zatvori izglede" /></header>
         {stale?<><p role="status">Popis izgleda se promijenio. Ponovno odaberi izglede.</p>
           <button type="button" className="saveLook" onClick={()=>set("list")}>Natrag na popis</button></>:
         mode==="gallery"?<LookGallery storage={storage} light={light} full={names.length>=10} exportLook={exportLook}

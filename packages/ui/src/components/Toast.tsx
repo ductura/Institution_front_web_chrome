@@ -1,5 +1,6 @@
 "use client";
 
+import { CloseButton } from "./CloseButton";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import styles from "./Toast.module.css";
@@ -25,7 +26,7 @@ export function ToastRegion({ toasts, onDismiss, label, closeLabel, inline = fal
   const item = (toast: ToastItem) => (
     <div key={toast.id} className={styles.toast} data-tone={toast.tone}>
       <p className={styles.text}>{toast.text}</p>
-      <button type="button" className={styles.close} onClick={() => onDismiss(toast.id)}>{closeLabel}</button>
+      <CloseButton type="button" className={styles.close} onClick={() => onDismiss(toast.id)} aria-label={closeLabel} />
     </div>
   );
   return (

@@ -1,5 +1,6 @@
 "use client";
 
+import { CloseButton } from "../CloseButton";
 import { useEffect, useRef, type ChangeEvent, type KeyboardEvent } from "react";
 
 import styles from "./FindBar.module.css";
@@ -72,7 +73,7 @@ export function FindBar({ query, onQueryChange, current, total, onNext, onPrevio
       <button type="button" className={styles.button} onClick={onNext} disabled={total <= 0} aria-label={labels.next} title={labels.next}>↓</button>
       <span className={styles.count} role="status" aria-live="polite">{text}</span>
       <span className={styles.grow} />
-      <button type="button" className={styles.button} onClick={onClose} aria-label={labels.close} title={labels.close}>✕</button>
+      <CloseButton type="button" className={styles.button} onClick={onClose} aria-label={labels.close} title={labels.close} />
     </div>
   );
 }

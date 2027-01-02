@@ -177,7 +177,7 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
       </div>
       {uputeHolder}
       {uputeCard}
-      <Dialog open={more} sheet title={t.allTools} onClose={closeMore} actions={<Button tone="quiet" onClick={closeMore}>{t.close}</Button>}>
+      <Dialog open={more} sheet title={t.allTools} onClose={closeMore} closeLabel={t.close}>
         <OglScope />
         {more && <div data-pregled-window="" className={tabs.window}>
       {chooser}

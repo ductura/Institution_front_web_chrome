@@ -2,7 +2,6 @@
 
 import { useRef, type ReactNode } from "react";
 
-import { Button } from "../Button";
 import { Dialog } from "../Dialog";
 import { previewDialogHr } from "./messages.hr";
 import styles from "./PreviewDialog.module.css";
@@ -32,7 +31,7 @@ export function PreviewDialog({ open, kind, children, caption, onClose, title, m
   const closeRef = useRef<HTMLButtonElement>(null);
   return (
     <Dialog open={open} modal={modal} title={title ?? previewDialogHr[kind]} onClose={onClose} initialFocus={closeRef}
-      actions={<Button ref={closeRef} tone="quiet" onClick={onClose}>{previewDialogHr.close}</Button>}>
+      dismissRef={closeRef} closeLabel={previewDialogHr.close}>
       <div className={styles.stage}>{children}</div>
       {caption ? <p className={styles.caption}>{caption}</p> : null}
     </Dialog>

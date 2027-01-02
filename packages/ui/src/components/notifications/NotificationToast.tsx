@@ -1,10 +1,11 @@
 "use client";
 
+import { CloseButton } from "../CloseButton";
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } from "react";
 import { createPortal } from "react-dom";
 
 import { RailArt } from "../side-shell/rail-art";
-import { RailIcon, type RailIconName } from "../side-shell/rail-icons";
+import { type RailIconName } from "../side-shell/rail-icons";
 import { arrivalIds, type Arrival } from "./arrivals";
 import { toastSpot } from "./toast-place";
 import styles from "./NotificationToast.module.css";
@@ -162,9 +163,7 @@ export function NotificationToast({ arrival, icon, many, closeLabel, bell, onSho
       {arrival.kind === "one"
         ? <a className={styles.entry} href={arrival.entry.href} draggable={false} onClick={onOpen}>{body}</a>
         : <button type="button" className={styles.entry} onClick={onOpen}>{body}</button>}
-      <button type="button" className={styles.close} aria-label={closeLabel} onClick={dismiss}>
-        <RailIcon name="close" className={styles.closeIcon} />
-      </button>
+      <CloseButton type="button" className={styles.close} aria-label={closeLabel} onClick={dismiss} />
     </div>,
     document.body,
   );

@@ -121,6 +121,6 @@ describe("Toast (WEB-04)", () => {
     expect(status).toContain("Poruka 1");
     expect(status).not.toContain("Poruka 2");
     expect(html.split('role="alert"')[1]).toContain("Poruka 2");
-    expect(html.match(/>Zatvori</g)).toHaveLength(2);
+    expect(html.match(/aria-label="Zatvori" data-dismiss=/g)).toHaveLength(2);
   });
 });

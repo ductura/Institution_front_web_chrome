@@ -1,4 +1,5 @@
 "use client";
+import { CloseButton } from "../CloseButton";
 import {useEffect,useLayoutEffect,useRef,useState,type ReactNode} from "react";
 import s from "./AccountCenter.module.css";
 
@@ -206,7 +207,7 @@ export function AccountCenter({accountActions,profile,links,name,role,accountRol
    <header>{!index&&<button type="button" className={s.previous} onClick={back} aria-label="Natrag">‹</button>}
     <strong>Sve postavke</strong>
     <button className={s.appearance} type="button" onClick={e=>launch(e.currentTarget,"")}>Izgled</button>
-    <button type="button" onClick={close} aria-label="Zatvori postavke">×</button></header>
+    <CloseButton type="button" onClick={close} aria-label="Zatvori postavke" /></header>
    <div className={s.body} data-detail={!!detail}>
     <nav ref={nav} aria-label="Kategorije postavki">
      <div className={s.layouts} role="group" aria-label="Prikaz postavki">

@@ -25,14 +25,6 @@
 
 .content, .field { min-width: 0; }
 .search { display: flex; align-items: center; }
-.close {
-  flex: none; width: 44px; height: 44px; border: 0; border-radius: var(--radius-sm);
-  color: var(--ink); background: transparent; font: inherit; font-size: var(--fs-title-lg); cursor: pointer;
-}
-.close:hover { background: var(--hover); }
-.close:focus-visible { outline: var(--focus-width) solid var(--focus-ring); }
-:global(:root[data-editor-look]) .close { display: none; }
-
 @media (max-width: 640px), (max-height: 480px), (pointer: coarse) {
   :global(:root:not([data-editor-look])) dialog:has(.content) {
     margin-block: calc((var(--palette-top, 0px) + 12px) / var(--shell-zoom, 1)) auto;
@@ -70,3 +62,24 @@
  .content .list[data-layout]{max-height:clamp(44px,calc(var(--palette-height,100dvh) / var(--shell-zoom,1) - 280px),50dvh)}
  .tools>div:first-child button{padding-inline:6px;font-size:var(--fs-ui)}
 }
+
+.tools > div:first-child {
+  --seg-pad-radius: 9px;
+  align-items: center;
+  background: color-mix(in srgb, currentColor 9%, transparent);
+  border-radius: 12px;
+  padding: 3px;
+}
+.tools > div:first-child button {
+  display: grid;
+  place-items: center;
+  border-radius: 9px;
+}
+.tools > div:first-child button[aria-pressed=true] {
+  background: white;
+  color: #14171c;
+  box-shadow: 0 1px 3px #0002;
+}
+
+.tools > div:first-child[data-slide] > span[aria-hidden] { background: white; }
+.tools > div:first-child[data-slide] > button[aria-pressed=true] { background: transparent; box-shadow: none; }

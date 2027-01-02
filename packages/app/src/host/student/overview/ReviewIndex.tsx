@@ -1,4 +1,5 @@
 "use client";
+import { CloseButton } from "@ductura/ui";
 import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { appHref } from "@/components/index";
@@ -146,7 +147,7 @@ function Reviews({base,rows,close}:Props & {close:()=>void}) {
         {(["Filtri","Poredaj","Prikaz"] as const).map(tool=><button type="button" key={tool} aria-expanded={menu===tool}
           onClick={()=>popup(menu===tool?null:tool)}>{tool}</button>)}
         {menu&&<section aria-label={menu} className={css.menu}>
-          <div className={css.line}><h3>{menu}</h3><span>{result.length} od {all.length}</span><button type="button" aria-label="Zatvori" onClick={()=>popup(null)}>×</button></div>
+          <div className={css.line}><h3>{menu}</h3><span>{result.length} od {all.length}</span><CloseButton type="button" aria-label="Zatvori" onClick={()=>popup(null)} /></div>
           {menu==="Filtri"?<>
             {options("course","Kolegij",all.map(x=>x.row.course),"Svi kolegiji")}
             {options("status","Stanje",all.map(x=>x.status),"Sva stanja")}

@@ -2,6 +2,7 @@
 
 import { useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from "react";
 
+import { SegmentedControl } from "../segmented/SegmentedControl";
 import { Dialog } from "../Dialog";
 import styles from "./CommandPalette.module.css";
 import {
@@ -129,8 +130,8 @@ export function CommandPalette({ browse = false, open, commands, contentClassNam
   };
 
   return (
-    <Dialog open={open} title={title} onClose={onClose} initialFocus={field}
-      actions={<span className={styles.foot}>↑ ↓ odabir, Enter potvrda, Esc zatvori</span>}>
+    <Dialog closeLabel="Zatvori pretragu" open={open} title={title} onClose={onClose} initialFocus={field}
+      actions={<span className={styles.foot}>↑ ↓ odabir, Enter potvrda, Esc za izlaz</span>}>
       <div className={[styles.content, contentClassName].filter(Boolean).join(" ")}>
         <div className={styles.search}>
           <input onKeyDown={onKeyDown} ref={field} className={styles.field} type="search" role="combobox" aria-expanded="true"
@@ -138,13 +139,19 @@ export function CommandPalette({ browse = false, open, commands, contentClassNam
             aria-activedescendant={active >= 0 ? `${listId}-${active}` : undefined}
             placeholder={placeholder} autoComplete="off" value={query}
             onChange={(e) => changeQuery(e.target.value)} />
-          <button type="button" className={styles.close} aria-label="Zatvori pretragu" onClick={onClose}>×</button>
         </div>
         {browse&&<div className={styles.tools}>
-          <div role="group" aria-label="Prikaz stranica">
-            {["Mreža","Popis","Kompaktno"].map(label=><button type="button" key={label} aria-pressed={layout===label}
-              onClick={()=>{setLayout(label);field.current?.focus({preventScroll:true});}}>{label}</button>)}
-          </div>
+          <SegmentedControl label="Prikaz stranica" value={layout}
+            onChange={(label) => { setLayout(label); field.current?.focus({preventScroll:true}); }}
+            options={["Mreža","Popis","Kompaktno"].map((label, index) => ({
+              value:label, title:label, ariaLabel:label,
+              label:<>
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round">
+                  <path d={["M3 3h7v7H3z M14 3h7v7h-7z M3 14h7v7H3z M14 14h7v7h-7z","M4 5h1m4 0h11M4 12h1m4 0h11M4 19h1m4 0h11","M4 5h16M4 10h16M4 15h16M4 20h16"][index]} />
+                </svg>
+                <span className="visually-hidden">{label}</span>
+              </>,
+            }))} />
           {scopes.length>1&&<div role="group" aria-label="Opseg pretrage">
             {["",...scopes].map(group=><button type="button" key={group} aria-pressed={selectedScope===group}
               onClick={()=>{setSelectedId(null);setScope(group);field.current?.focus({preventScroll:true});}}>{group||"Sve"}</button>)}

@@ -1,6 +1,5 @@
 "use client";
 
-import { Button } from "../Button";
 import { Dialog } from "../Dialog";
 import styles from "./ShortcutsDialog.module.css";
 
@@ -16,8 +15,7 @@ export type ShortcutsDialogProps = {
 /** Shortcut list by groups (Ctrl+/), on the shared Dialog. */
 export function ShortcutsDialog({ open, groups, onClose }: ShortcutsDialogProps) {
   return (
-    <Dialog open={open} title="Prečaci" onClose={onClose}
-      actions={<Button tone="quiet" onClick={onClose}>Zatvori</Button>}>
+    <Dialog open={open} title="Prečaci" onClose={onClose}>
       <p className={styles.note}>Na Macu umjesto Ctrl vrijedi Cmd.</p>
       <div className={styles.scroll}>
         {groups.map((g) => (

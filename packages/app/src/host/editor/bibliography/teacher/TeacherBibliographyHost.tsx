@@ -215,7 +215,7 @@ export function LiteratureView({ state, role, submitted, seen, overview, message
           onCancel={() => onDialogue(null)} onSend={(instruction, dueAt) => onRequest(dialogue.sourceId, instruction, dueAt)} />}
       </Dialog>
       <Dialog open={dialogue?.kind === "proofs"} title={t.proofsTitle} onClose={() => onDialogue(null)}
-        actions={<Button onClick={() => onDialogue(null)}>{t.close}</Button>}>
+        closeLabel={t.close}>
         {dialogue?.kind === "proofs" && <>
           <p>{labelOf(dialogue.sourceId)}</p>
           {proofs === null ? <p role="status">{t.loading}</p> : proofs.kind !== "ready" ? <p role="alert">{proofs.kind === "signedOut" ? t.signedOut : t.proofsFailed}</p>

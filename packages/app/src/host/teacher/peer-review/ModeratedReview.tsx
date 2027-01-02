@@ -68,7 +68,7 @@ export function ModeratedReview({ assignmentId, row, reviewId, closed, call, onS
 
   return (
     <Dialog open title={title} onClose={() => onClose()} initialFocus={cancel} dismissible={!busy}
-      actions={<Button ref={cancel} tone="quiet" disabled={busy} onClick={() => onClose()}>{m.close}</Button>}>
+      closeLabel={m.close} dismissRef={cancel}>
       {read === null && <RouteLoading label={t.loading} />}
       {read?.kind === "notFound" && <p role="alert">{m.conflict}</p>}
       {read?.kind === "unavailable" && <>

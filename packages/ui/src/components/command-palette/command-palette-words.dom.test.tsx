@@ -103,3 +103,19 @@ it("filters the complete shell index before limiting results and keeps the selec
   select("Sve");
   expect(document.querySelectorAll("[role=option]")).toHaveLength(16);
 });
+
+it("keeps a single named X and slides between the three search views", () => {
+  root = createRoot(document.body.appendChild(document.createElement("div")));
+  act(() => root!.render(<CommandPalette browse open commands={[]} onClose={() => undefined} onRun={() => undefined} />));
+  const group = document.querySelector('[aria-label="Prikaz stranica"]')!;
+  expect(document.querySelectorAll("dialog button[data-dismiss]")).toHaveLength(1);
+  expect(document.querySelector("dialog button[data-dismiss]")?.textContent).toBe("");
+  for (const name of ["Mreža", "Popis", "Kompaktno"]) {
+    const button = group.querySelector<HTMLButtonElement>('button[aria-label="' + name + '"]')!;
+    act(() => button.click());
+    expect(button.querySelector("svg")).not.toBeNull();
+    expect(group.querySelectorAll('[aria-pressed="true"]')).toHaveLength(1);
+    expect(button.getAttribute("aria-pressed")).toBe("true");
+    expect(group.hasAttribute("data-slide")).toBe(true);
+  }
+});

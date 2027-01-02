@@ -2,6 +2,7 @@
 
 // ED-OGL-7: the sample's modal and its markup helpers (ogledni-rad workspace.js `show`, `icon`, `btn`, `entry`, `field`, `select`,
 // `checkbox`, `footer`, `titleRow`, `note`, `empty`), as React. Same structure, same classes, same icons; the CSS is OglModal.module.css.
+import { CloseButton } from "@ductura/ui";
 import { useEffect, useId, useRef, type ButtonHTMLAttributes, type ReactNode, type RefObject } from "react";
 
 import { OGL_GLYPHS } from "./ogl-glyphs";
@@ -44,7 +45,7 @@ export function OglModal({ title, wide, size, onClose, initialFocus, error, clos
       onCancel={(e) => { if (e.target !== e.currentTarget) return; e.preventDefault(); onClose(); }}>
       <header>
         <h2 id={headingId}>{title}</h2>
-        <button type="button" className={styles.ib} aria-label={closeLabel} title={closeLabel} onClick={onClose}><OglIcon name="X" /></button>
+        <CloseButton type="button" className={styles.ib} aria-label={closeLabel} title={closeLabel} onClick={onClose} />
       </header>
       <div className={styles.modalBody}>
         {children}

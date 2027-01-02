@@ -1,5 +1,6 @@
 "use client";
 
+import { CloseButton } from "../CloseButton";
 import { useEffect, useId, useRef, type KeyboardEvent, type MouseEvent, type ReactNode, type RefObject, type SyntheticEvent } from "react";
 
 import { FOCUSABLE, returnTarget, trappedIndex } from "../dialog-focus";
@@ -85,7 +86,7 @@ export function Drawer({
       onCancel={onCancel} onKeyDown={onKeyDown} onPointerDown={backdrop.onPointerDown} onClick={onClick}>
       <div className={styles.header}>
         <h2 id={titleId} className={styles.title}>{title}</h2>
-        <button type="button" className={styles.close} aria-label={closeLabel} onClick={onClose}>✕</button>
+        <CloseButton type="button" className={styles.close} aria-label={closeLabel} onClick={onClose} />
       </div>
       <div className={styles.body}>{children}</div>
     </dialog>
