@@ -12,7 +12,7 @@ describe("readFormatRules", () => {
       expect(await readFormatRules("a-1", async () => ({ ok: true, body: bad }))).toEqual({ kind: "unavailable" });
     }
   });
-  it.each(["fpzg", "apa", "chicago", "ieee", "vancouver", "fusnote"])("takes the style %s of the work", (citationStyle) => {
+  it.each(["fpzg", "apa", "chicago", "ieee", "vancouver", "fusnote", "harvard", "iso690"])("takes the style %s of the work", (citationStyle) => {
     expect(rulesOf({ ...BODY, citationStyle })).toEqual({ ...BODY, citationStyle });
   });
   it("tells another's assignment (404), a ended session (401) and a failure apart", async () => {

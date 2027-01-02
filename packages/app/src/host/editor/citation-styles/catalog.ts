@@ -14,10 +14,7 @@ const ON_SERVER = ["fpzg", "apa", "chicago", "ieee", "vancouver"] as const;
 export const STYLE_IDS = [...ON_SERVER, "harvard", "iso690"] as const;
 export type StyleId = (typeof STYLE_IDS)[number];
 
-/**
- * Every id the server may send and accept, including the one without a style here. It is what a student is offered,
- * so `harvard` and `iso690`, which this build can already format, join it only with the server.
- */
+/** Styles this client may send, also used to build the student's choices. */
 export const SERVER_STYLE_IDS = [...ON_SERVER, "fusnote"] as const;
 
 /** The server id of the footnote system: no style file of its own, notes are derived (deriveFootnoteNotes). */
@@ -40,6 +37,10 @@ const STYLES: Readonly<Record<StyleId, CitationStyle>> = Object.freeze({
 
 export const isStyleId = (id: unknown): id is StyleId =>
   typeof id === "string" && Object.prototype.hasOwnProperty.call(STYLES, id);
+
+// ED-FAK-02: readers may receive both styles before the server takes them on writes.
+export type ReceivedStyleId = StyleId | typeof FOOTNOTE_STYLE_ID;
+export const isReceivedStyleId = (id: unknown): id is ReceivedStyleId => id === FOOTNOTE_STYLE_ID || isStyleId(id);
 
 /** The style of `id`, or null for `fusnote` and for anything that is not an id of this catalogue. */
 export function citationStyleOf(id: unknown): CitationStyle | null {

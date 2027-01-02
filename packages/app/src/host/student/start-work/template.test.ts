@@ -9,6 +9,9 @@ const body = { version: 2, titlePage: ["title", "author"], sections: [{ title: "
 
 describe("parseTemplate", () => {
   it.each(["apa","chicago","ieee","vancouver","fusnote"])("keeps %s",citationStyle=>expect(parseTemplate({...body,citationStyle})?.citationStyle).toBe(citationStyle));
+  it.each(["harvard", "iso690"])("reads %s from a frozen template", citationStyle => {
+    expect(parseTemplate({ ...body, citationStyle })?.citationStyle).toBe(citationStyle);
+  });
   it("accepts the contract's shape", () => expect(parseTemplate(body)?.version).toBe(2));
   it.each([
     ["wrong style", { ...body, citationStyle: "unknown" }],
