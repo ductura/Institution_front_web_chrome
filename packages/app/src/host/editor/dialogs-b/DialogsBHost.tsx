@@ -33,7 +33,8 @@ const extent = (n: number) => n > 0 && n < 0.01 ? t.stats.fraction : units.forma
 /** Prototype tools.js `stats`: the words in a box with the characters, minutes and pages under it, then a row per chapter. */
 export function StatsDialog({ open, onClose, assignmentId = null }: { open: boolean; onClose: () => void; assignmentId?: string | null }) {
   const snapshot = useWorkSnapshot();
-  const fallbackWords = useLocalWordsIfAny() ?? snapshot.total;
+  // An open dialog with a live editor always counts its own scope below.
+  const fallbackWords = useLocalWordsIfAny() ?? 0;
   const editor = useLocalEditorIfAny();
   // ED-OGL-7: one counting rule (ogl-alati/word-count), only while the dialog is open.
   const parts = open && editor && !editor.isDestroyed ? docParts(editor.getJSON()) : null;

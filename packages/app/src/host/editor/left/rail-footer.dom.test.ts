@@ -14,14 +14,15 @@ import { studentFeed, feedKey, type PanelSnapshot } from "../comments/student-fe
 import type { Comment } from "../comments/model";
 import { publishSessionGoal } from "../writing-session/session-goal";
 import { RailFooter } from "./LeftSectionsHost";
+import * as wordCounts from "./word-counts";
 import { storageKey, zagrebDay } from "./left-model";
 
 const status = vi.hoisted(() => ({ words: null as number | null, editor: null as Editor | null }));
 
-vi.mock("./use-left", async (original) => ({
-  ...(await original<Record<string, unknown>>()),
-  useWorkSnapshot: () => ({ total: 1200 }),
-}));
+function sampleWork() {
+  return new Editor({ extensions: createEditorExtensionsV3(), content: `<p>${"riječ ".repeat(1200)}</p>` });
+}
+
 vi.mock("../../../../../../src/components/editor/LocalDocument.tsx", async (original) => ({
   ...(await original<Record<string, unknown>>()),
   useLocalDocumentId: () => "doc",
@@ -46,12 +47,25 @@ async function footText(workId?: string, now?: Date): Promise<string> {
 }
 
 describe("rail footer", () => {
-  it("shows the status bar's count of the whole work, headings too, and the chapters' sum only while that is read", async () => {
+  it("uses the journal even for zero without projecting the editor until the journal is unavailable", async () => {
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-    status.words = 1252;
-    expect(await footText()).toBe("Opseg63 % | 63% | 1 252 od 2 000 riječi");
-    status.words = null;
-    expect(await footText()).toBe("Opseg60 % | 60% | 1 200 od 2 000 riječi");
+    const editor = status.editor = sampleWork();
+    const read = vi.spyOn(wordCounts, "workWordCounts");
+    try {
+      status.words = 1252;
+      expect(await footText()).toBe("Opseg63 % | 63% | 1 252 od 2 000 riječi");
+      status.words = 0;
+      expect(await footText()).toContain("0 od 2 000 riječi");
+      expect(read).not.toHaveBeenCalled();
+      status.words = null;
+      expect(await footText()).toBe("Opseg60 % | 60% | 1 200 od 2 000 riječi");
+      expect(read).toHaveBeenCalledWith(editor.state.doc);
+    } finally {
+      read.mockRestore();
+      status.words = null;
+      status.editor = null;
+      editor.destroy();
+    }
   });
 
   // STUD-2 (package `.goal`): a writing session with a word goal turns the meter into "Današnji cilj"; without it, "Opseg".
@@ -73,6 +87,7 @@ describe("rail footer", () => {
   it("shows today's words against the plan's daily goal, counted from the first count of the day", async () => {
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
     const now = new Date("2026-12-18T10:00:00Z");
+    const editor = status.editor = sampleWork();
     localStorage.setItem(storageKey("plan", "rad-cilj"), JSON.stringify({ goal: 700 }));
     try {
       // The first visit of the day keeps the count it finds, so nothing is written yet.
@@ -83,6 +98,8 @@ describe("rail footer", () => {
       // Without a goal in the plan the foot stays the work's scope.
       expect(await footText("rad-bez-cilja", now)).toBe("Opseg60 % | 60% | 1 200 od 2 000 riječi");
     } finally {
+      status.editor = null;
+      editor.destroy();
       localStorage.clear();
     }
   });
@@ -160,6 +177,7 @@ describe("rail footer", () => {
 
   it("opens the Napredak section when pressed", async () => {
     (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+    const editor = status.editor = sampleWork();
     const host = document.createElement("div");
     host.setAttribute("data-panel-scroll", "");
     // STUD-2: the parts sit inside the package's row "Struktura rada"; pressing the foot opens "Napredak" and that row.
@@ -180,5 +198,7 @@ describe("rail footer", () => {
     expect(other!.open).toBe(false);
     await act(async () => { root.unmount(); });
     host.remove();
+    status.editor = null;
+    editor.destroy();
   });
 });
