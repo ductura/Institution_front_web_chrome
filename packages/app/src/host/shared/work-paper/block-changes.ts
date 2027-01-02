@@ -15,7 +15,7 @@ const keyOf = (value: unknown): string => JSON.stringify(value, (name, part: unk
   return typeof part === "object" && !Array.isArray(part) ? Object.fromEntries(Object.entries(part as object).sort(([a], [b]) => (a < b ? -1 : 1))) : part;
 });
 
-const WORDLESS: ReadonlySet<string> = new Set<DocumentNodeV4["type"]>(["table", "image", "formula", "pageBreak", "music"]);
+const WORDLESS: ReadonlySet<string> = new Set<DocumentNodeV4["type"]>(["table", "image", "formula", "pageBreak", "horizontalRule", "music"]);
 /** The block when it has no words of its own to mark. */
 const wordless = (node: DocumentNodeV3) => {
   const rich = replayRichBlock(node);

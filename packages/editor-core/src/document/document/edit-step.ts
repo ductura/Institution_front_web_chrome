@@ -267,7 +267,7 @@ export type EditStepInlineV4 =
 /** Atom blocks in document form: `nodeId` instead of `id`, no `children`. */
 export type EditStepAtomBlock = {
   nodeId: NodeId | null;
-  type: "table" | "image" | "formula" | "pageBreak" | "music";
+  type: "table" | "image" | "formula" | "pageBreak" | "music" | "horizontalRule";
 } & Record<string, unknown>;
 export type EditStepBlockV4 =
   | { attrs: Record<string, unknown>; content?: (EditStepInlineV4 | EditStepBlockV4)[]; type: string }
@@ -799,7 +799,7 @@ function isInline(value: Inline | Block): value is Inline {
   return value.type === "text" || value.type === "hardBreak" || ATOM_SINCE.has(value.type);
 }
 
-const ATOM_BLOCK_TYPES = new Set(["table", "image", "formula", "pageBreak", "music"]);
+const ATOM_BLOCK_TYPES = new Set(["table", "image", "formula", "pageBreak", "music", "horizontalRule"]);
 
 /** Block atoms stand in document form: the id is `nodeId` on the block itself. */
 function isAtomBlock(value: Inline | Block): value is EditStepAtomBlock {
@@ -902,6 +902,7 @@ const ATOM_FIELDS_V5: typeof ATOM_FIELDS = {
   table: { required: ATOM_FIELDS.table!.required, optional: [...ATOM_FIELDS.table!.optional, ...TABLE_ADDED_FIELDS_V5, ...TABLE_NOTE_FIELDS, ...TABLE_FORMULA_FIELDS] },
   image: { required: ATOM_FIELDS.image!.required, optional: [...ATOM_FIELDS.image!.optional, "alt", "wrap", "chartSource", "usageRight", "group", "license", "scale", "annotations"] },
   music: { required: ["notation", "source"], optional: ["caption"] },
+  horizontalRule: { required: [], optional: [] },
 };
 /** `null` is the absent field (contract v5 §9). */
 const PM_LIST_LEVELS: readonly unknown[] = [null, ...LIST_LEVELS];

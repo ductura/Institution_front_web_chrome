@@ -99,6 +99,7 @@ function Block({ node, number, equation, marks }: {
       </figure>
     );
     case "pageBreak": return <hr aria-label={text.pageBreak} />;
+    case "horizontalRule": return <hr data-rule="" />;
   }
 }
 

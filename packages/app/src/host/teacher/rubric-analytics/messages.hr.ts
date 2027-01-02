@@ -4,7 +4,7 @@ const works = (n: number): string => (n % 10 === 1 && n % 100 !== 11 ? "rad" : n
 export const rubricAnalyticsMessages = {
   title: "Analitika rubrike",
   titleOf: (assignment: string) => `Analitika rubrike: ${assignment}`,
-  lead: "Koliko je predanih radova na kojoj razini svakog kriterija. Razine nemaju bodove i ne tvore zbroj ni ocjenu. Studenti se ne navode i ne uspoređuju.",
+  lead: "Koliko je predanih radova na kojoj razini svakog kriterija. Aplikacija ništa ne zbraja. Studenti se ne navode i ne uspoređuju.",
   loading: "Učitavam rubriku i oznake razina…",
   unavailable: "Analitika rubrike trenutačno nije dostupna.",
   retry: "Pokušaj ponovno",

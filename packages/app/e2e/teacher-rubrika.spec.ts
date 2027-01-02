@@ -42,6 +42,11 @@ async function fakeServer(page: Page, rubrics: Map<string, { version: number; cr
   await page.route(`**/api/v1/institution/assignments/${EDITED}`, (route) => route.fulfill({ json: current }));
   await page.route(`**/api/v1/teacher/assignments/${NEW_ID}/declaration-required`, (route) => route.fulfill({ json: { required: true, changedAt: null } }));
   await page.route(`**/api/v1/institution/courses/${course.id}/assignments`, (route) => route.fulfill({ status: 201, json: { id: NEW_ID } }));
+  // A server that holds no weights or points: the empty scale of the version stored.
+  await page.route("**/api/v1/teacher/assignments/*/rubric/scale", (route) => {
+    const id = new URL(route.request().url()).pathname.split("/").at(-3)!;
+    return route.fulfill({ json: { version: rubrics.get(id)?.version ?? 0, scale: [] } });
+  });
   await page.route("**/api/v1/teacher/assignments/*/rubric", async (route) => {
     const id = new URL(route.request().url()).pathname.split("/").at(-2)!;
     const stored = rubrics.get(id) ?? { version: 0, criteria: [] };
