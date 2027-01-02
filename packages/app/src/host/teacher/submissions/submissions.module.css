@@ -4,12 +4,14 @@
 .dock { display: contents; }
 .dock > p { margin: 0; }
 .dock[data-active] {
-  position: fixed; z-index: 5; inset-inline: 10px; inset-block-end: 10px; margin-inline: auto; inline-size: max-content; max-inline-size: calc(100% - 20px);
+  position: fixed; z-index: 5; inset-inline: 10px; inset-block-end: var(--bulk-bottom, 10px); margin-inline: auto; inline-size: max-content; max-inline-size: calc(100% - 20px);
   display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 0 var(--space-3); padding: 4px var(--space-3); font-size: var(--fs-ui);
   border: 1px solid color-mix(in srgb, var(--ink) 12%, transparent); border-radius: 12px; background: var(--ground); box-shadow: 0 18px 44px rgb(0 0 0 / .35);
 }
+/* Keep bulk actions above the fixed phone navigation, including its safe area. */
+:global([data-task-dock]) .page { --bulk-bottom: calc(90px + env(safe-area-inset-bottom)); }
 /* Room under the page, so the bar covers no last row. */
-.page:has(.dock[data-active]) { padding-block-end: calc(var(--dock-h, 140px) + 24px); }
+.page:has(.dock[data-active]) { padding-block-end: calc(var(--dock-h, 140px) + var(--bulk-bottom, 10px) + 14px); }
 /* The bar's actions are words; publishing stays the one gold button (the dialogs keep theirs). The class is doubled
    to stand above the shell's tones. */
 .dock.dock > button:not([data-tone="primary"]) {

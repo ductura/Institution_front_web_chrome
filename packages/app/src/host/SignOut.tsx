@@ -96,6 +96,7 @@ function SignOutDialog({ open, onClose }: { open: boolean; onClose: () => void }
       title={confirmed ? app.host.signOutConfirmedTitle : work.auth.logoutTitle}
       onClose={close}
       dismissible={!busy}
+      hideClose={confirmed}
       initialFocus={stay}
       error={failed ? app.host.signOutFailed : undefined}
       actions={

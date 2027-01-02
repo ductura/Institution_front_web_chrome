@@ -515,7 +515,8 @@ test('changes: a vlak/* branch does not turn other jobs on', () => {
 test('changes: a hostile head ref is data, not script', () => {
   const o = changesFor(['docs/x.md'], { headRef: 'x"; echo pwned >> "$GITHUB_OUTPUT"; "' });
   assert.equal(o.sistem, 'false');
-  assert.deepEqual(Object.keys(o).sort(), ['app', 'app-build', 'baselines', 'build', 'client', 'contract-drift', 'contract-strict', 'preglednik', 'sistem', 'test', 'ui']);
+  assert.equal(o.design, 'false');
+  assert.deepEqual(Object.keys(o).sort(), ['app', 'app-build', 'baselines', 'build', 'client', 'contract-drift', 'contract-strict', 'design', 'preglednik', 'sistem', 'test', 'ui']);
 });
 test('changes: head_ref reaches the script through env only', () => {
   const step = jobsOf(workflow).changes.steps.find((s) => typeof s?.run === 'string' && s.run.includes('# changes:begin'));

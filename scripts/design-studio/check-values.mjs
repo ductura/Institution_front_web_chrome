@@ -36,7 +36,8 @@ for(const [device,[width,height]] of sizes.entries()){
  const buckets=new Map();
  for(let i=0;i<252;i++){
   if(process.env.IDS&&!process.env.IDS.split(',').includes(String(i)))continue;
-  if(fs.existsSync(dir+'/'+width+'-'+i+'.json'))continue;
+  const previous=dir+'/'+width+'-'+i+'.json';
+  if(fs.existsSync(previous)&&JSON.parse(fs.readFileSync(previous,'utf8')).stable)continue;
   const list=[];
   for(const x of matrix){
    if(!routes.includes(x.path)||x.path.includes('/skica/'))continue;
@@ -61,7 +62,7 @@ for(const [device,[width,height]] of sizes.entries()){
 }
 const hash=b=>createHash('sha256').update(b).digest('hex').slice(0,20);
 async function worker(){
- const b=await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
+ const b=await chromium.launch({args:["--disable-partial-raster","--disable-skia-runtime-opts","--disable-gpu-compositing","--disable-gpu-rasterization","--disable-font-subpixel-positioning"],executablePath:process.env.CHROMIUM_PATH});
  try{
  while(jobs.length){
   const job=jobs.shift(),{width,height,device,info:[path,role,k,state],ids}=job;
@@ -103,7 +104,7 @@ async function worker(){
    },k);
    const {defs,...page}=info;
    if(page.path!==path||page.w!==width||page.h!==height||page.role!==role||defs.length!==252||Math.abs(page.rect.x)>1||Math.abs(page.rect.y)>1)throw Error(JSON.stringify(page));
-   const snap=async()=>hash(await p.screenshot({type:'png',timeout:15000}));
+   const snap=async()=>p.screenshot({type:'png',timeout:15000});
    for(const i of ids){
     const choices=defs[i][2];
     await p.evaluate(async i=>{
@@ -133,23 +134,32 @@ async function worker(){
      if(i===200)[...d.querySelectorAll('main [role=group] button[aria-pressed=false]')].find(x=>/^(Kalendar|Mjesec)$/.test(x.textContent.trim()))?.click();
     },i);
     const apply=v=>p.evaluate(([i,v])=>window.trial(i,v),[i,v]);
-    await apply(null);await p.waitForTimeout(250);
-    const base=await snap(),values=[];
+    // Keep cold-start drift visible. Warm the same glyphs and layers before
+    // measuring and require byte-identical PNGs after restoring the setting.
+    await apply(null);await p.waitForTimeout(720);
+    const cold=await snap();
+    for(const [v] of choices){
+     const [actual,,valid]=await apply(v);
+     if(!valid||actual!==v)throw Error('warmup mismatch '+i);
+    }
+    await apply(null);await p.waitForTimeout(720);
+    const beforePNG=await snap(),base=hash(beforePNG),values=[];
     for(const [v,label] of choices){
      const [actual,original,valid]=await apply(v);
      if(!valid||actual!==v)throw Error('value mismatch '+i+' '+JSON.stringify([v,actual]));
-     const pixels=await snap();
-     values.push({v,label,pixels,default:v===original,changed:pixels!==base});
+     const frame=await snap(),pixels=hash(frame);
+     values.push({v,label,pixels,default:v===original,changed:!frame.equals(beforePNG)});
     }
-    await apply(null);const after=await snap();
+    await apply(null);await p.waitForTimeout(720);const afterPNG=await snap(),after=hash(afterPNG);
     if(errors.length)throw Error(errors.join(','));
-    const record={width,height,i,name:defs[i][1],page,k,state,base,after,stable:base===after,values};
+    const record={width,height,i,name:defs[i][1],page,k,state,cold:hash(cold),warmupChanged:!cold.equals(beforePNG),base,after,stable:beforePNG.equals(afterPNG),values};
+    if(!record.stable)process.exitCode=1;
     fs.writeFileSync(dir+'/'+width+'-'+i+'.json',JSON.stringify(record));
-    console.log(width,i,choices.length,base===after,values.filter(v=>v.changed).length);
+    console.log(width,i,choices.length,beforePNG.equals(afterPNG),values.filter(v=>v.changed).length);
    }
   }catch(e){process.exitCode=1;console.log('ERR',width,path,k,ids.join(','),e.message.slice(0,350))}
   finally{await p.close()}
  }
  }finally{await b.close()}
 }
-server.listen(0,'127.0.0.1',()=>Promise.all(Array.from({length:Number(process.env.WORKERS)||2},worker)).finally(()=>server.close()));
+server.listen(0,'127.0.0.1',()=>Promise.all(Array.from({length:Number(process.env.WORKERS)||1},worker)).finally(()=>server.close()));

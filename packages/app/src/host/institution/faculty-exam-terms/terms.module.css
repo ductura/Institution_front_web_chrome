@@ -22,3 +22,9 @@
 .outcome { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); margin-block: var(--space-2); }
 .outcome:empty { display: none; }
 .outcome > button { justify-self: start; }
+
+/* Extra contrast against the light sheet, without changing custom page palettes. */
+:global(:root[data-theme="light"]:not([data-page-palette], [data-display-contrast="more"])) .fields > button[data-tone="primary"] {
+  --cta-fill: #002450;
+  --cta-fill-hover: #001b40;
+}

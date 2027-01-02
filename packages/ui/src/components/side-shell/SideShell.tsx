@@ -230,6 +230,7 @@ export function SideShell({
     if(menuOpen&&settingsCenter==="account")prepareProfile?.();
   },[menuOpen,settingsCenter,prepareProfile]);
   const dockProfile = useRef<HTMLButtonElement>(null);
+  const restoreDockFocus = useRef(false);
   const [center,showCenter]=useState(false);
   const [centerStart,startCenter]=useState(0);
   const [centerBeside,setBeside]=useState(false);
@@ -424,9 +425,15 @@ export function SideShell({
     setSheet(false);
     setMenuOpen(false);
     setOpen(false);
-    const frame = requestAnimationFrame(() => { if (!document.querySelector("dialog[open]")) dockProfile.current?.focus({ preventScroll: true }); });
-    return () => cancelAnimationFrame(frame);
+    restoreDockFocus.current = true;
   }, [sheet, menuOpen, open]);
+
+  // Closing the sheet also unhides the dock. Focus only after that DOM update.
+  useLayoutEffect(() => {
+    if (!restoreDockFocus.current || sheet || open) return;
+    restoreDockFocus.current = false;
+    if (!document.querySelector("dialog[open]")) dockProfile.current?.focus({ preventScroll: true });
+  }, [sheet, open]);
 
   // The avatar menu closes with a press outside it.
   useEffect(() => {
@@ -1062,7 +1069,7 @@ export function SideShell({
                             {person.role}{person.status&&settingsCenter?<span className={styles.accountStatus}> · {person.status.label}</span>:null}
                             {context ? <><br />{context}</> : null}
                           </span>
-                          {settingsCenter&&profile?<a className={styles.accountProfile} href={profile.href} aria-current={current === profile.href ? "page" : undefined}>Moj profil</a>:null}
+                          {settingsCenter&&profile?<a className={styles.accountProfile} href={profile.href} aria-current={current === profile.href ? "page" : undefined}>{profile.label}</a>:null}
                           {settingsCenter?<button type="button" className={styles.accountClose} aria-label="Zatvori izbornik računa" onClick={()=>{setMenuOpen(false);avatarButton.current?.focus();}}>
                             <svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M4 4l12 12M16 4 4 16"/></svg>
                           </button>:null}

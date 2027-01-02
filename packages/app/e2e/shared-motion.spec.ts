@@ -7,7 +7,10 @@ for (const path of ["/student/moji-zadaci", "/nastavnik/moji-kolegiji", "/ustano
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await otvori(page, SCREENS.find(screen => screen.path === path)!, "puno");
-    const menu = path.startsWith("/operater/")
+    const student = path === "/student/moji-zadaci";
+    const menu = student
+      ? page.getByRole("navigation", { name: "Studentska navigacija" }).getByRole("button", { name: "Pretraga", exact: true })
+      : path.startsWith("/operater/")
       ? page.getByRole("button", { name: /izbornik$/i })
       : page.getByRole("navigation", { name: /^(Studentska|Nastavnička|Administratorska) navigacija$/ })
           .getByRole("button", { name: "Profil", exact: true });
@@ -24,7 +27,7 @@ for (const path of ["/student/moji-zadaci", "/nastavnik/moji-kolegiji", "/ustano
     });
 
     await menu.focus();
-    await page.keyboard.press("Control+k");
+    await menu.press(student ? "Enter" : "Control+k");
     await expect(input).toBeFocused();
     expect(await motion()).toEqual({ panel: true, backdrop: true });
     await page.keyboard.press("Escape");
@@ -32,7 +35,7 @@ for (const path of ["/student/moji-zadaci", "/nastavnik/moji-kolegiji", "/ustano
     await expect(menu).toBeFocused();
 
     await page.emulateMedia({ reducedMotion: "reduce" });
-    await page.keyboard.press("Control+k");
+    await menu.press(student ? "Enter" : "Control+k");
     await expect(input).toBeFocused();
     expect(await motion()).toEqual({ panel: false, backdrop: false });
     await input.fill("a");
