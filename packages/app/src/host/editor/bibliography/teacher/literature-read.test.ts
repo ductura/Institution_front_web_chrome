@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 
-import { readWorkLiterature } from "./literature-read";
+import { readSourceCriterion, readWorkLiterature } from "./literature-read";
 import { DOC } from "./literature-fixture";
 
 type Answer = { ok: boolean; status: number; body?: unknown };
@@ -45,4 +45,13 @@ describe("readWorkLiterature", () => {
       .toEqual({ kind: "unavailable" });
     expect(await readWorkLiterature("w1", fake({}))).toEqual({ kind: "unavailable" });
   });
+});
+
+it("names the rubric criterion about sources, and none when the read fails (OC-62)", async () => {
+  const call = (criteria: { id: string; title: string }[]) => (async (operation: string) =>
+    ({ ok: true, status: 200, body: operation === "teacher.work.get" ? { assignmentId: "a1" } : { criteria } })) as never;
+  await expect(readSourceCriterion("d1", call([{ id: "c1", title: "Argument" }, { id: "c2", title: "Literatura i citiranje" }])))
+    .resolves.toEqual({ id: "c2", title: "Literatura i citiranje" });
+  await expect(readSourceCriterion("d1", call([{ id: "c1", title: "Argument" }]))).resolves.toBeNull();
+  await expect(readSourceCriterion("d1", (async () => ({ ok: false, status: 404 })) as never)).resolves.toBeNull();
 });

@@ -84,3 +84,20 @@ it("shows where the work cites a source that was not found and takes the student
   await click("Ogledna tvrdnja.");
   expect(jumped).toEqual([3]);
 });
+
+it("marks a DOI that does not exist for review beside the source criterion, with no word about blame (OC-62)", async () => {
+  const call = vi.fn().mockResolvedValue({ ok: true, status: 200, body: { verdict: "not-found" } });
+  const source: BibSource = { ...book("A"), raw: { id: "A", type: "book", title: "A", year: 2020, doi: "https://doi.org/10.5555/ne-postoji." } };
+  const open = vi.fn().mockReturnValueOnce(false).mockReturnValue(true);
+  await render([source], call, { criterion: { title: "Izvori i citiranje", open } });
+  await click(t.run);
+  expect(call.mock.calls[0]![1].query).toMatchObject({ doi: "10.5555/ne-postoji", title: "A" });
+  expect(host.textContent).toContain(t.state({ kind: "notFound" }));
+  expect(host.textContent).toContain(t.criterion("Izvori i citiranje"));
+  expect(host.textContent).not.toContain(t.citedAt(0));
+  expect(host.textContent).not.toMatch(/krivnj|lažn|prijevar|plagij/iu);
+  await click(t.openCriterion);
+  expect(host.textContent).toContain(t.criterionClosed);
+  await click(t.openCriterion);
+  expect(host.textContent).not.toContain(t.criterionClosed);
+});

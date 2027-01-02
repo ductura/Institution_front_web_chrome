@@ -10,15 +10,19 @@
 // only reads.
 import { HIDDEN_TIME } from "../../../../../../../src/client/hidden-time";
 import { Button, Card, DataTable, Details, Dialog, SourceForm, Tag, TextArea, TextField, type DataTableColumn, type SourceDraft } from "@ductura/ui";
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
 
 import { zagrebInstant, zagrebLocalMinute } from "../../../../../../../src/lib/i18n/zagreb";
+import { existenceHr as existence } from "../existence/messages.hr";
 import * as live from "./guidance";
 import type { Guidance, GuidanceRead, ProofsRead, Requirement, WriteResult } from "./guidance";
 import styles from "./Literature.module.css";
-import { readWorkLiterature, type LiteratureRead } from "./literature-read";
+import { readSourceCriterion, readWorkLiterature, type LiteratureRead, type SourceCriterion } from "./literature-read";
 import { hrDate, hrDay, overviewRows, overviewSummary, readSeen, writeSeen, type LitSeen, type OverviewRow } from "./literature-model";
 import { bibliographyTeacherHr as t } from "./messages.hr";
+
+// Loaded when the group is opened, so the work page does not carry the check.
+const SourceExistence = lazy(() => import("./SourceExistence"));
 
 export type Ports = {
   read: (documentId: string) => Promise<GuidanceRead>;
@@ -49,6 +53,8 @@ export type TeacherBibliographyProps = {
   read?: (documentId: string) => Promise<LiteratureRead>;
   /** Reads and writes of the source tools; the live routes when not given. */
   guidance?: Ports;
+  /** The rubric criterion about sources; the live routes when not given. */
+  criterionOf?: (documentId: string) => Promise<SourceCriterion | null>;
   /** Today, for the review mark (tests pass a fixed day). */
   today?: () => Date;
   /** Starts open (catalogue and tests). */
@@ -62,7 +68,7 @@ export function TeacherBibliographyHost(props: TeacherBibliographyProps) {
   </Details>;
 }
 
-function Bibliography({ documentId, role = "teacher", submitted = false, read = readWorkLiterature, guidance: ports = LIVE, today = () => new Date() }: TeacherBibliographyProps) {
+function Bibliography({ documentId, role = "teacher", submitted = false, read = readWorkLiterature, criterionOf = readSourceCriterion, guidance: ports = LIVE, today = () => new Date() }: TeacherBibliographyProps) {
   const [state, setState] = useState<LiteratureRead | null>(null);
   const [guided, setGuided] = useState<Guidance | null>(null);
   const [attempt, setAttempt] = useState(0);
@@ -81,6 +87,13 @@ function Bibliography({ documentId, role = "teacher", submitted = false, read = 
     return () => { live = false; };
   }, [documentId, read, ports, attempt]);
   useEffect(() => setSeen(readSeen(documentId)), [documentId]);
+  const [criterion, setCriterion] = useState<SourceCriterion | null>(null);
+  useEffect(() => {
+    let live = true;
+    setCriterion(null);
+    if (role === "teacher") void criterionOf(documentId).then((next) => { if (live) setCriterion(next); });
+    return () => { live = false; };
+  }, [documentId, role, criterionOf]);
 
   const literature = state?.kind === "ready" ? state.literature : null;
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
@@ -104,7 +117,7 @@ function Bibliography({ documentId, role = "teacher", submitted = false, read = 
     if (next?.kind === "proofs") void ports.proofs(documentId, next.sourceId).catch((): ProofsRead => ({ kind: "unavailable" })).then(setProofs);
   };
 
-  return <LiteratureView state={state} role={role} submitted={submitted} seen={reviewed} overview={overview} message={message}
+  return <LiteratureView criterion={criterion} state={state} role={role} submitted={submitted} seen={reviewed} overview={overview} message={message}
     guidance={guided} dialogue={dialogue} proofs={proofs} problem={problem} today={today}
     onRetry={retry} onOverview={(next) => { setMessage(""); setOverview(next); }} onMarkSeen={() => void markSeen()}
     onDialogue={open}
@@ -122,6 +135,7 @@ export type LiteratureViewProps = {
   overview: boolean;
   message: string;
   guidance?: Guidance | null;
+  criterion?: SourceCriterion | null;
   dialogue?: Dialogue | null;
   proofs?: ProofsRead | null;
   problem?: string;
@@ -139,7 +153,7 @@ export type LiteratureViewProps = {
 const nothing = () => {};
 
 /** What the card draws for one read; no state of its own beyond ids. */
-export function LiteratureView({ state, role, submitted, seen, overview, message, guidance = null, dialogue = null, proofs = null, problem = "",
+export function LiteratureView({ state, role, submitted, seen, overview, message, guidance = null, dialogue = null, proofs = null, problem = "", criterion = null,
   today = () => new Date(), onRetry, onOverview, onMarkSeen, onDialogue = nothing, onRecommend = nothing, onRemove = nothing, onRequest = nothing, onWithdraw = nothing }: LiteratureViewProps) {
   const noteId = useId();
   const anchor = useRef<HTMLButtonElement>(null);
@@ -199,6 +213,8 @@ export function LiteratureView({ state, role, submitted, seen, overview, message
           onClick={() => onDialogue({ kind: "recommend", requirement: "required" })}>{t.mandatoryAdd}</Button>}
       </Details>)}
 
+      {teacher && literature && literature.sources.length > 0 && state.kind === "ready" && <ExistenceGroup sources={state.sources} criterion={criterion} />}
+
       {sources.length > 0 && <Details className={styles.rpd} summary={t.workSources}>
         <ul>{sources.map((s) => <li key={s.id}>{s.label}{" "}
           <Button tone="secondary" size="dense" onClick={() => onDialogue({ kind: "proofs", sourceId: s.id })}>{t.proofsOf(s.proofCount)}</Button>
@@ -236,6 +252,14 @@ export function LiteratureView({ state, role, submitted, seen, overview, message
       </Dialog>
     </div>
   );
+}
+
+/** The catalogue check over the sources of the saved version; it asks nothing until the teacher presses the button. */
+function ExistenceGroup({ sources, criterion }: { sources: unknown; criterion: SourceCriterion | null }) {
+  const [open, setOpen] = useState(false);
+  return <Details className={styles.rpd} summary={existence.title} open={open} onToggle={(event) => setOpen(event.currentTarget.open)}>
+    {open && <Suspense fallback={<p role="status">{t.loading}</p>}><SourceExistence sources={sources} criterion={criterion} /></Suspense>}
+  </Details>;
 }
 
 function RequestForm({ sourceLabel, today, problem, onCancel, onSend }: {

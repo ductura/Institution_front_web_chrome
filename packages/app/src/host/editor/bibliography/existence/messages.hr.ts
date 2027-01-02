@@ -13,7 +13,7 @@ const RETRACTION = {
 export const existenceHr = {
   title: "Provjera izvora u katalozima",
   small: "Crossref i OpenAlex",
-  sends: "Crossrefu se šalju naslov, autori, godina i časopis ili knjiga svakog izvora, a OpenAlexu samo naslov. Tekst rada i podaci o vama ne šalju se.",
+  sends: "Crossrefu se šalju DOI ako ga izvor ima, naslov, autori, godina i časopis ili knjiga svakog izvora, a OpenAlexu samo naslov. Tekst rada i osobni podaci ne šalju se.",
   note: "Ako izvor nije pronađen, to ne znači da ne postoji. Katalozi nemaju mnoge knjige ni domaće radove, pa takav izvor provjerite sami.",
   run: "Provjeri izvore",
   again: "Provjeri ponovno",
@@ -34,6 +34,9 @@ export const existenceHr = {
     }
   },
   citedAt: (n: number) => `Navoda u tekstu: ${n}.`,
+  criterion: (title: string) => `Kriterij rubrike: ${title}`,
+  openCriterion: "Otvori kriterij",
+  criterionClosed: "Bodovanje po ovom kriteriju ovdje nije otvoreno.",
   matched: (title: string) => `Zapis u katalogu: „${title}”`,
   retraction: (kind: keyof typeof RETRACTION, noticeDoi: string) => `${RETRACTION[kind]}${noticeDoi ? ` Obavijest: https://doi.org/${noticeDoi}` : ""}`,
   summary: (c: ReturnType<typeof stateCounts>) => {

@@ -19,11 +19,13 @@ type View = { kind: "idle" } | { kind: "checking" } | LiteratureCheck;
 /** What needs a look comes first; the rest keeps the order of the literature list. */
 const rank = (state: ReferenceState) => (state.kind === "found" ? (state.retraction ? 0 : 3) : state.kind === "notFound" || state.kind === "weak" ? 1 : 2);
 
-export function ExistenceCheck({ sources, places = [], onJump, check = (list, signal, memo) => checkLiterature(list, createApi(), { signal, memo }) }: {
+export function ExistenceCheck({ sources, places, onJump, criterion, check = (list, signal, memo) => checkLiterature(list, createApi(), { signal, memo }) }: {
   sources: readonly BibSource[];
   /** E12: where the work cites each source, so an entry that was not found can be looked at before submission. */
   places?: readonly CitePlace[];
   onJump?: (place: CitePlace) => void;
+  /** The teacher's view: the rubric criterion about sources, named beside an entry that was not found; false when it is not open here. */
+  criterion?: { title: string; open: () => boolean };
   check?: (sources: readonly BibSource[], signal: AbortSignal, memo: Map<string, ExistenceRead>) => Promise<LiteratureCheck>;
 }) {
   const [view, setView] = useState<View>({ kind: "idle" });
@@ -72,12 +74,22 @@ export function ExistenceCheck({ sources, places = [], onJump, check = (list, si
         <span>{s.title}</span>
         <span>{t.state(state)}</span>
         {(state.kind === "found" || state.kind === "weak") && state.matchedTitle && state.matchedTitle !== s.title && <small>{t.matched(state.matchedTitle)}</small>}
-        {(state.kind === "notFound" || state.kind === "weak") && <CitedAt places={places.filter((p) => p.sourceId === s.id)} onJump={onJump} />}
+        {(state.kind === "notFound" || state.kind === "weak") && places && <CitedAt places={places.filter((p) => p.sourceId === s.id)} onJump={onJump} />}
+        {state.kind === "notFound" && criterion && <Criterion {...criterion} />}
         {state.kind === "found" && state.retraction && <span>{t.retraction(state.retraction.kind, state.retraction.noticeDoi)}</span>}
       </li>)}
     </ul>}
     {states && <p className={o.note}>{t.note}</p>}
   </div>;
+}
+
+function Criterion({ title, open }: { title: string; open: () => boolean }) {
+  const [closed, setClosed] = useState(false);
+  return <>
+    <small>{t.criterion(title)}</small>
+    <button type="button" className={styles.place} onClick={() => setClosed(!open())}>{t.openCriterion}</button>
+    {closed && <small role="status">{t.criterionClosed}</small>}
+  </>;
 }
 
 function CitedAt({ places, onJump }: { places: readonly CitePlace[]; onJump: ((place: CitePlace) => void) | undefined }) {
