@@ -123,7 +123,8 @@ async function continueWriting(page: Page) {
 
 // The return of a whole submission and a decision on its plan item are separate server operations.
 test('Dorada: dvije predaje s obveznom izjavom, odgovor s mobitela i zasebno prihvaćanje stavke i rada', async ({ browser, page: student }) => {
-  test.setTimeout(150_000);
+  test.setTimeout(240_000);
+  const otherContext = await browser.newContext({baseURL:webOrigin});
   const teacherContext = await browser.newContext({ baseURL: webOrigin });
   try {
     const teacher = await teacherContext.newPage();
@@ -139,13 +140,31 @@ test('Dorada: dvije predaje s obveznom izjavom, odgovor s mobitela i zasebno pri
     const opening = 'Kišni vrt kratko zadržava vodu.';
     const offline = ' Tlo polako upija vlagu.';
     const original = opening + offline;
+    const other=await otherContext.newPage();
+    await signInThroughPreloader(other,'demo-student');
+    await expectDemoSession(other,'student');
+    const observe = async(stage:string, documentId:string)=>{
+      const result=await other.evaluate(async doc=>{
+        const response=await fetch('/api/v1/evidence/replay',{method:'POST',headers:{'content-type':'application/json','ductus-protocol':'1'},body:JSON.stringify({documentId:doc,from:0})});
+        return {http:response.status, data:(await response.text()).includes('Kišni vrt kratko')};
+      },documentId);
+      console.log('AR0_FLOW',stage,result.http,result.data);
+      expect([403,404]).toContain(result.http);
+      expect(result.data).toBe(false);
+      await other.goto(path);
+      await other.waitForLoadState('domcontentloaded');
+      await expect(other.locator('body')).not.toContainText(opening);
+      await expect(other.getByRole('textbox',{name:'Tekst rada',exact:true})).toHaveCount(0);
+    };
     const initial = await save(student, opening);
     const first = await save(student, offline, true);
     expect(first.documentId).toBe(initial.documentId);
     expect(first.revision).toBeGreaterThan(initial.revision);
     await student.reload();
     await expect(student.getByRole('textbox', { name: 'Tekst rada', exact: true })).toHaveText(original, { timeout: 30_000 });
+    await observe('R1',first.documentId);
     const firstId = await submit(student, assignmentId, first, 'new');
+    await observe('P1',first.documentId);
     const work = '/api/v1/works/' + encodeURIComponent(first.documentId);
     const plans = work + '/revision-plans';
     const comment = 'Odakle dolazi voda u vrt?';
@@ -194,6 +213,7 @@ test('Dorada: dvije predaje s obveznom izjavom, odgovor s mobitela i zasebno pri
       teacher.getByRole('dialog', { name: 'Zatražiti doradu?' }).getByRole('button', { name: 'Pošalji zahtjev' }).click(),
     ]);
     expect(returned.status()).toBe(200);
+    await observe('povrat',first.documentId);
     expect(returned.request().postDataJSON()).toMatchObject({ expectedSubmissionId: firstId });
     expect(await returned.json()).toMatchObject({ state: 'returned_for_revision', comment: expect.stringContaining(comment) });
 
@@ -234,7 +254,9 @@ test('Dorada: dvije predaje s obveznom izjavom, odgovor s mobitela i zasebno pri
     await student.goto(path);
     await continueWriting(student);
     await expect(student.getByRole('textbox', { name: 'Tekst rada', exact: true })).toHaveText(original + addition, { timeout: 30_000 });
+    await observe('R2',second.documentId);
     const secondId = await submit(student, assignmentId, second, 'stale');
+    await observe('P2',second.documentId);
     expect(secondId).not.toBe(firstId);
 
     await teacher.goto(teacherPath);
@@ -399,6 +421,7 @@ test('Dorada: dvije predaje s obveznom izjavom, odgovor s mobitela i zasebno pri
       await Promise.all([checkLastPage(student, path), checkLastPage(teacher, teacherPath)]);
     });
   } finally {
+    await otherContext.close();
     await teacherContext.close();
   }
 });
