@@ -17,8 +17,8 @@ const filled = (n: number): Rubric => {
   }
   return r;
 };
-const callOf = (answer: (input: { body?: unknown }) => unknown) =>
-  vi.fn(async (_id: string, input: { body?: unknown }) => answer(input)) as unknown as Call & ReturnType<typeof vi.fn>;
+const callOf = (answer: (input: { body?: unknown }, id: string) => unknown) =>
+  vi.fn(async (id: string, input: { body?: unknown }) => answer(input, id)) as unknown as Call & ReturnType<typeof vi.fn>;
 
 describe("rubric model", () => {
   it("adds up to 12 criteria with unique ids and never a 13th", () => {
@@ -88,7 +88,9 @@ describe("rubric reads and replacement", () => {
   const stored = { version: 2, criteria: [{ id: "k1", title: "Tema", levels: [1, 2, 3].map((n) => ({ label: `R${n}`, descriptor: "" })) }] };
   it("reads the latest rubric, empty and refusals apart", async () => {
     const { readRubric } = await import("./port");
-    expect(await readRubric(callOf(() => ok(stored)), "a1")).toMatchObject({ kind: "ready", version: 2 });
+    expect(await readRubric(callOf((_, id) => ok(id === "teacher.assignment-rubric-scale.get" ? { version: 2, scale: [] } : stored)), "a1")).toMatchObject({ kind: "ready", version: 2 });
+    // Numbers of another version, or none at all: the criteria alone are not a rubric that may be edited.
+    expect(await readRubric(callOf((_, id) => ok(id === "teacher.assignment-rubric-scale.get" ? { version: 3, scale: [] } : stored)), "a1")).toEqual({ kind: "scaleUnavailable" });
     expect(await readRubric(callOf(() => ok({ version: 0, criteria: [] })), "a1")).toEqual({ kind: "empty", version: 0 });
     expect(await readRubric(callOf(() => ({ ok: false, status: 404, code: "not_found" })), "a1")).toEqual({ kind: "notFound" });
     expect(await readRubric(callOf(() => ({ ok: false, status: 401, code: "unauthorized" })), "a1")).toEqual({ kind: "signedOut" });

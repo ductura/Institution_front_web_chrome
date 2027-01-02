@@ -7,7 +7,7 @@ import { useImportPoint } from "../import/import-point";
 import { importPointHr } from "../import/import-point.messages.hr";
 import styles from "../shell/ogl-dialog.module.css";
 import { CODE_FILE_BYTES, codeLines, codeSlice, importCodeBlock } from "./code-file";
-import { isCodeLanguage, languageChoices, type CodeLanguage } from "./highlight";
+import { CODE_LANGUAGES, isCodeLanguage, type CodeLanguage } from "./highlight";
 import { codeBlockHr, codeFileHr as t } from "./messages.hr";
 
 type Props = { editor: Editor; documentId: string; initialLanguage: CodeLanguage | null; onDone: () => void };
@@ -77,7 +77,7 @@ export function CodeFile({ editor, documentId, initialLanguage, onDone }: Props)
       <label className={styles.field}>{codeBlockHr.language}
         <select disabled={busy} value={language ?? ""} onChange={(e) => setLanguage(isCodeLanguage(e.target.value) ? e.target.value : null)}>
           <option value="">{codeBlockHr.languageNone}</option>
-          {languageChoices(initialLanguage).map((value) => <option key={value} value={value}>{codeBlockHr.languageNames[value]}</option>)}
+          {CODE_LANGUAGES.map((value) => <option key={value} value={value}>{codeBlockHr.languageNames[value]}</option>)}
         </select>
       </label>
       <label className={styles.field}>{t.first}

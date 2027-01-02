@@ -292,6 +292,7 @@ function block(node: DocumentNodeV4, place: ListPlace, numId: number, ctx: Ctx):
       return node.children.map((p, i) => paragraph(`${i === 0 ? run(name, "<w:b/>") : ""}${inline(p.children, ctx)}`, `<w:pBdr>${border}</w:pBdr>`)).join("");
     }
     case "pageBreak": return paragraph('<w:r><w:br w:type="page"/></w:r>');
+    case "horizontalRule": return paragraph("", '<w:pBdr><w:bottom w:val="single" w:sz="6" w:space="1" w:color="auto"/></w:pBdr>');
     case "table": return table(node, ctx);
     case "image": return image(node, ctx);
     default: throw new Unsupported("unsupported");

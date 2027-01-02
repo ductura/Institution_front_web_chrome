@@ -88,6 +88,7 @@ export function richContent(node: DocumentNodeV4, figure: number | string, child
     case "formula": return <Equation tex={node.tex} display number={equation} node={node} />;
     case "table": return <Grid node={node} number={figure} change={table} />;
     case "pageBreak": return <hr aria-label={text.pageBreak} />;
+    case "horizontalRule": return <hr data-rule="" />;
     case "codeBlock": return <><small>{node.caption ?? text.codeLabel} {node.language}</small><pre><code>{children}</code></pre></>;
     case "music": return <><small>{node.caption ?? text.musicLabel}</small><pre><code>{node.source}</code></pre></>;
     case "box": {

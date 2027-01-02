@@ -251,11 +251,12 @@ describe("v4 commands", () => {
 });
 
 describe("ED-POB-147: code languages", () => {
-  it("reads a newer language, but pasted HTML only brings an offered one", () => {
+  it("reads a newer language, and pasted HTML brings only a language from the list (ED-POB-147)", () => {
     expect(valid(doc({ type: "codeBlock", attrs: { language: "rust", caption: null } }))).toBe(true);
     const attributes = (CodeBlock.config.addAttributes as unknown as () => { language: { parseHTML: (e: unknown) => unknown } }).call({});
     const read = (value: string) => attributes.language.parseHTML({ getAttribute: () => value });
     expect(read("python")).toBe("python");
-    expect(read("rust")).toBeNull();
+    expect(read("rust")).toBe("rust");
+    expect(read("cobol")).toBeNull();
   });
 });

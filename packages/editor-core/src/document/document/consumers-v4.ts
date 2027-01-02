@@ -65,6 +65,7 @@ function normalizeNode(node: DocumentNodeV4): DocumentNodeV4 {
     case "formula":
     case "pageBreak":
     case "music":
+    case "horizontalRule":
       return structuredClone(node);
     case "box":
       return { ...node, children: node.children.map((child) => normalizeNode(child) as ParagraphNodeV4) };
@@ -147,6 +148,7 @@ export function textBlocksOfV4(doc: CanonicalDocumentV4Plus): TextBlockV4[] {
       case "formula":
       case "pageBreak":
       case "music":
+      case "horizontalRule":
         return;
       default:
         blocks.push({
