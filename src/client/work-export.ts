@@ -1,7 +1,8 @@
+import { workAttachmentName } from "./work-file-name";
 import { browserTransport, SERVER_PREFIX } from "./api";
 
 export type WorkDocxResult =
-  | { ok: true; blob: Blob; snapshotSha256: string }
+  | { ok: true; blob: Blob; snapshotSha256: string; fileName: string }
   | { ok: false; reason: "signedOut" | "notFound" | "invalidRequest" | "unavailable" | "downloadFailed" };
 
 const CAPTION_LISTS = "tables,figures,listings,formulas";
@@ -15,6 +16,7 @@ export async function requestWorkDocx(
   uncited?: string,
   withoutHighlights?: boolean,
   lists?: boolean,
+  owner = false,
 ): Promise<WorkDocxResult> {
   // ED-POB-106: the route with the uncited sources takes no `format`. ED-POB-115: the choice route takes both choices.
   // ED-POB-129: a list with nothing to count is left out by the server, so all four are asked. The route takes no
@@ -45,7 +47,8 @@ export async function requestWorkDocx(
     return { ok: false, reason: "downloadFailed" };
   }
 
-  return { ok: true, blob: await response.blob(), snapshotSha256 };
+  return { ok: true, blob: await response.blob(), snapshotSha256,
+    fileName: owner ? workAttachmentName(response.headers.get("content-disposition"), "docx") : "rad.docx" };
 }
 
 /**

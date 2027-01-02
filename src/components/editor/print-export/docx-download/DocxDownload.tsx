@@ -12,6 +12,8 @@ export type SavedDocxVersion = {
   versionId: string;
   savedAt: string | null;
   title: string;
+  /** Only the owner screen uses the name supplied with the verified download. */
+  owner?: boolean;
   /** ED-POB-106: the uncited sources this file also lists ("all" or ids). */
   uncited?: string;
   /** ED-POB-115: this file leaves out the colors of the marker. */
@@ -36,14 +38,9 @@ const formatDate = new Intl.DateTimeFormat("hr-HR", {
   timeZone: "Europe/Zagreb",
 });
 
-export function docxFileName(title: string) {
-  const name = title.trim().replace(/[<>:"/\\|?*\p{Cc}]/gu, "_").replace(/[. ]+$/u, "");
-  return `${name || "rad"}.docx`;
-}
-
 export async function downloadSavedDocx(version: SavedDocxVersion, signal: AbortSignal): Promise<WorkDocxResult> {
-  const result = await requestWorkDocx(version.documentId, version.versionId, signal, undefined, version.uncited, version.plain, version.lists);
-  if (result.ok && !signal.aborted) downloadBlob(result.blob, docxFileName(version.title));
+  const result = await requestWorkDocx(version.documentId, version.versionId, signal, undefined, version.uncited, version.plain, version.lists, version.owner);
+  if (result.ok && !signal.aborted) downloadBlob(result.blob, result.fileName);
   return result;
 }
 
@@ -96,7 +93,7 @@ function SavedVersionDownload({ version }: { version: SavedDocxVersion }) {
 
 export function DocxDownload({ version }: { version: DocxVersion }) {
   if (version && typeof version === "object") {
-    return <SavedVersionDownload key={JSON.stringify([version.documentId, version.versionId, version.uncited, version.plain])} version={version} />;
+    return <SavedVersionDownload key={JSON.stringify([version.documentId, version.versionId, version.owner, version.uncited, version.plain])} version={version} />;
   }
   return (
     <div>

@@ -95,6 +95,13 @@ const work = async () => [
 ];
 
 describe("LM-E1-WEB local .docx", () => {
+  it("shares the owner's suggested name with browser print, even without a faculty cover", async () => {
+    const request = await requestOf([item(1, "paragraph")], { owner: { author: "Ana Anić", year: 2027, workType: "essay" } });
+    const stem = "Ana-Anić_2027_esej_Probni-rad-č-ć-đ-š-ž";
+    expect(await exportLocalDocx(request)).toMatchObject({ ok: true, fileName: stem + ".docx" });
+    expect(await exportLocalPrint(request)).toMatchObject({ ok: true, html: expect.stringContaining(`<title>${stem}</title>`) });
+  });
+
   it("has a check that notices broken XML", () => {
     expect(wellFormed('<a x="1"><b/>t &amp; u</a>')).toBe(true);
     for (const broken of ["<a><b></a></b>", "<a>x < y</a>", "<a>x & y</a>", '<a x=1></a>', "<a>"]) expect(wellFormed(broken), broken).toBe(false);
@@ -104,7 +111,7 @@ describe("LM-E1-WEB local .docx", () => {
     const nodes = await work();
     expect(validateDocumentV5(docOf(nodes))).toMatchObject({ ok: true });
     const { out, files, body } = await docxOf(nodes);
-    expect(out.fileName).toBe("Probni rad_ č ć đ š ž.docx");
+    expect(out.fileName).toBe("rad.docx");
     expect(body).toContain("&lt;x &amp; &quot;y&quot;&gt; { } \\ ~");
     expect(body).toContain('<w:pStyle w:val="Heading1"/>');
     expect(body).toContain("Probić");
