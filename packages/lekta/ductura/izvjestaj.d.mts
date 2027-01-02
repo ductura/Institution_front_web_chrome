@@ -5,7 +5,7 @@ export interface ReportCheck {
   id?: string | null; category: string; title: string; status: string; earned: number; max: number; scored?: boolean;
   detail: string; issue?: ReportIssue | null;
 }
-export interface ReportIssue { severity: string; category: string; title: string; detail: string; where?: string }
+export interface ReportIssue { severity: string; category: string; title: string; detail: string; where?: string; paragraphs?: number[] }
 export interface LektaReport {
   profile: string; profileStatus?: string; score: number | null;
   file: { name: string; size: number };

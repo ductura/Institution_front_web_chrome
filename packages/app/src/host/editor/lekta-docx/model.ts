@@ -17,8 +17,8 @@ const listAt = (details: Details, key: string, field: string): unknown => {
 };
 
 /**
- * The checks whose own details name the paragraphs of their finding (`paragraphIndex`). Lekta's findings carry no
- * paragraph themselves; every other check is shown for the whole work until they do.
+ * Older checks whose details, not the finding itself, name the paragraphs (`paragraphIndex`). They are read only when
+ * the finding names none.
  */
 const PARAGRAPHS_OF: Readonly<Record<string, (details: Details) => unknown>> = {
   "structure.heading.word-styles": (d) => listAt(d, "headingStructure", "candidates"),
@@ -31,14 +31,20 @@ export const severityOf = (s: string): Severity => (s === "error" || s === "warn
 const sameIssue = (a: ReportIssue, b: ReportIssue) =>
   a === b || (a.title === b.title && a.detail === b.detail && a.category === b.category && a.severity === b.severity);
 
-function paragraphsOf(list: unknown): number[] {
+/** Paragraph numbers (1-based), each once and in order. */
+function numbers(list: unknown): number[] {
   if (!Array.isArray(list)) return [];
-  const found = new Set<number>();
-  for (const item of list) {
-    const n = item && typeof item === "object" ? Number((item as { paragraphIndex?: unknown }).paragraphIndex) : NaN;
-    if (Number.isInteger(n) && n > 0) found.add(n);
-  }
-  return [...found].sort((a, b) => a - b);
+  return [...new Set(list.map(Number).filter((n) => Number.isInteger(n) && n > 0))].sort((a, b) => a - b);
+}
+
+const paragraphsOf = (list: unknown): number[] =>
+  numbers(Array.isArray(list) ? list.map((item) => (item as { paragraphIndex?: unknown } | null)?.paragraphIndex) : []);
+
+/** Lekta's own rule (preview-anchors): the finding's `paragraphs`, else "odlomak N" in its text, except for formatting. */
+function ownParagraphs(issue: ReportIssue): number[] {
+  const listed = numbers(issue.paragraphs);
+  if (listed.length || issue.category === "formatting") return listed;
+  return numbers([...String(issue.detail ?? "").matchAll(/odlomak\s+(\d+)/gi)].map((m) => Number(m[1])));
 }
 
 /** Every finding of the report, in Lekta's order, with the paragraphs Lekta named for it (none: the whole work). */
@@ -49,7 +55,8 @@ export function findingsOf(report: LektaReport): Finding[] {
   return issues.map((issue) => {
     const check = checks.find((c) => c.issue != null && sameIssue(c.issue, issue));
     const read = check?.id ? PARAGRAPHS_OF[check.id] : undefined;
-    return { issue, severity: severityOf(issue.severity), paragraphs: read ? paragraphsOf(read(details)) : [] };
+    const own = ownParagraphs(issue);
+    return { issue, severity: severityOf(issue.severity), paragraphs: own.length || !read ? own : paragraphsOf(read(details)) };
   });
 }
 
