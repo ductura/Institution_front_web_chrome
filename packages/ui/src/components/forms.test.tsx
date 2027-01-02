@@ -17,6 +17,12 @@ const describedBy = (markup: string, tag: string) => {
 };
 
 describe("form elements (WEB-05)", () => {
+  it("shows a stored choice without making it selectable again", () => {
+    const markup = html(<Select label="Stil" defaultValue="a" options={[{ value: "a", label: "A", disabled: true }, { value: "b", label: "B" }]} />);
+    expect(markup).toMatch(/<option[^>]*disabled=""[^>]*selected=""[^>]*>A<\/option>/);
+    expect(markup).toContain('<option value="b">B</option>');
+  });
+
   it("keeps external descriptions and validation alongside local notes", () => {
     const props = { label: "Polje", "aria-describedby": "help limit", "aria-invalid": false };
     const fields = (values: typeof props & { error?: string }) => [

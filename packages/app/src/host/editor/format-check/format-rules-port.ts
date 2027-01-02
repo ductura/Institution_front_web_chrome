@@ -1,7 +1,7 @@
 // WEB-V17-FORMAT-CHECK: the assignment's format rules (student.assignment-format-rules-third.get) over the shared client.
 import { createApi } from "../../../../../../src/client/api.ts";
 
-import { SERVER_STYLE_IDS } from "../citation-styles/catalog";
+import { isReceivedStyleId } from "../citation-styles/catalog";
 import type { FormatRules } from "./format-check";
 
 /** SRV-LEKTA-VEZA: one rule of the faculty's Lekta package; `unverified` is a recommendation, not a confirmed rule. */
@@ -45,7 +45,7 @@ export function rulesOf(body: unknown): FormatRules | null {
   if (!limit(wordMin) || !limit(wordMax) || !limit(size) || !limit(spacing) || !text(font)) return null;
   if (typeof minSources !== "number" || !Number.isInteger(minSources) || minSources < 0) return null;
   if (!Array.isArray(requiredSections) || !requiredSections.every((s) => typeof s === "string" && s.trim() !== "")) return null;
-  if (!SERVER_STYLE_IDS.some((id) => id === citationStyle)) return null;
+  if (!isReceivedStyleId(citationStyle)) return null;
   return { wordMin, wordMax, minSources, requiredSections, citationStyle, font, size, spacing } as FormatRules;
 }
 

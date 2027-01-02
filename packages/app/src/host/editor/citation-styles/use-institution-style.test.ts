@@ -18,7 +18,7 @@ describe("readInstitutionStyle", () => {
   });
 
   it("returns each available style of the institution", async () => {
-    for (const id of ["fpzg", "apa", "chicago", "ieee", "vancouver"]) {
+    for (const id of ["fpzg", "apa", "chicago", "ieee", "vancouver", "harvard", "iso690"]) {
       const out = await readInstitutionStyle(reply(200, config(id)), ID);
       expect(out.kind === "style" && out.id).toBe(id);
     }

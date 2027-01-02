@@ -1,5 +1,6 @@
 "use client";
 
+import { readOnlyCitationStyle } from "../../shared/read-only-citation-style";
 import { Button, Card, Checkbox, DataTable, Select, TextField, type DataTableColumn } from "@ductura/ui";
 import { useEffect, useState } from "react";
 
@@ -59,6 +60,11 @@ const refused = ({ status }: Refusal) => (status === 409 ? t.stale : status === 
 /** The form for the next version, over the version in force. After a 409 it keeps the draft and saves over the new version. */
 function TemplateForm({ workType, current, actions }: { workType: WorkType; current: TemplateVersion | null; actions: ActionList<Template> }) {
   const [draft, setDraft] = useState<Draft>(() => draftOf(current));
+  // A concurrent version may introduce a style we cannot post. Require a fresh choice over that version.
+  const [chosenOver, setChosenOver] = useState<number | null>(null);
+  const style = current && readOnlyCitationStyle(current.citationStyle) && chosenOver !== current.version
+    ? current.citationStyle : draft.citationStyle;
+  const readOnly = readOnlyCitationStyle(style);
   const [errors, setErrors] = useState<DraftErrors>({ rows: {} });
   const [hint, setHint] = useState<string | null>(null);
   const { base } = useHost();
@@ -70,6 +76,7 @@ function TemplateForm({ workType, current, actions }: { workType: WorkType; curr
     edit({ ...draft, sections: draft.sections.map((s) => (s.key === key ? { ...s, ...part } : s)) });
 
   const save = async () => {
+    if (readOnly) return;
     const found = checkDraft(draft);
     setErrors(found);
     if (!isValid(found)) return;
@@ -131,12 +138,18 @@ function TemplateForm({ workType, current, actions }: { workType: WorkType; curr
         <Card level={2} title={t.formHeading}>
           <div className={fields.fields}>
             <Select
-              label={t.citationHeading} hint={t.citationHint} value={draft.citationStyle ?? ""} disabled={locked} options={STYLE_OPTIONS}
-              onChange={(e) => edit({ ...draft, citationStyle: styleOf(e.target.value) })}
+              label={t.citationHeading} hint={readOnly ? t.citationReadOnly : t.citationHint} value={style ?? ""} disabled={locked}
+              options={readOnly ? [{ value: style, label: styleName(style), disabled: true }, ...STYLE_OPTIONS] : STYLE_OPTIONS}
+              onChange={(e) => {
+                const value = e.target.value;
+                if (value !== "" && styleOf(value) === null) return;
+                setChosenOver(current?.version ?? null);
+                edit({ ...draft, citationStyle: styleOf(value) });
+              }}
             />
             <div className={fields.actions}>
-              <Button busy={locked} onClick={() => void save()}>{actions.busy ? t.saving : t.save}</Button>
-              <Button tone="quiet" disabled={locked} onClick={() => { setDraft(draftOf(current)); setErrors({ rows: {} }); setHint(null); }}>{t.reset}</Button>
+              <Button disabled={readOnly} busy={locked} onClick={() => void save()}>{actions.busy ? t.saving : t.save}</Button>
+              <Button tone="quiet" disabled={locked} onClick={() => { setChosenOver(null); setDraft(draftOf(current)); setErrors({ rows: {} }); setHint(null); }}>{t.reset}</Button>
             </div>
             {hint !== null && <p role="status" className={fields.message}>{hint}</p>}
           </div>

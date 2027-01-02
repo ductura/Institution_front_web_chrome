@@ -7,7 +7,8 @@ export type WorkType = (typeof WORK_TYPES)[number];
 export const TITLE_FIELDS = ["title", "author", "mentor", "course", "date"] as const;
 export type TitleField = (typeof TITLE_FIELDS)[number];
 export const CITATION_STYLES = ["fpzg", "apa", "chicago", "ieee", "vancouver", "fusnote"] as const;
-export type CitationStyleId = (typeof CITATION_STYLES)[number];
+type WritableStyle = (typeof CITATION_STYLES)[number];
+export type CitationStyleId = WritableStyle | "harvard" | "iso690";
 export const MAX_SECTIONS = 30;
 export const MAX_SECTION_TITLE = 120;
 export const MAX_HINT = 400;
@@ -29,7 +30,7 @@ export type DraftErrors = { form?: "tooMany"; rows: Readonly<Record<number, RowE
 
 export const isWorkType = (value: string | undefined): value is WorkType => WORK_TYPES.includes(value as WorkType);
 /** The value of the style field: an id of the list, anything else is "as the institution". */
-export const styleOf = (value: string): CitationStyleId | null => CITATION_STYLES.find((id) => id === value) ?? null;
+export const styleOf = (value: string): WritableStyle | null => CITATION_STYLES.find((id) => id === value) ?? null;
 
 let nextKey = 1;
 export const newKey = () => nextKey++;

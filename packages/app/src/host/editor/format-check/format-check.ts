@@ -1,7 +1,7 @@
 // WEB-V17-FORMAT-CHECK: the pure form check. `checkFormat(doc, rules)` compares the text the server holds with
 // the assignment's format rules and names every deviation per item. It never blocks: the caller shows it.
 import { breakAsText } from "@/domain/document";
-import type { SERVER_STYLE_IDS } from "../citation-styles/catalog";
+import type { ReceivedStyleId } from "../citation-styles/catalog";
 import type { TextNode } from "../../student/submission/work-read";
 
 export type FormatRules = {
@@ -10,7 +10,7 @@ export type FormatRules = {
   readonly minSources: number;
   readonly requiredSections: readonly string[];
   /** The style of the work: the one in force at submission, otherwise the institution's current one. */
-  readonly citationStyle: (typeof SERVER_STYLE_IDS)[number];
+  readonly citationStyle: ReceivedStyleId;
   readonly font: string | null;
   readonly size: number | null;
   readonly spacing: number | null;

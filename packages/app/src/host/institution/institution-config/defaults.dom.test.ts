@@ -26,6 +26,12 @@ let root: Root | null = null;
 let host: HTMLElement | null = null;
 const settle = () => act(async () => { await new Promise((done) => setTimeout(done, 0)); });
 
+function expandedCatalogue() {
+  const catalogue = structuredClone(CATALOGUE()) as { keys: { key: string; values: string[] }[] };
+  catalogue.keys.find((entry) => entry.key === "citation.style")!.values.push("harvard", "iso690");
+  return catalogue;
+}
+
 function stub(values: () => Response, put: () => Response = () => json(SAVED())) {
   const puts: unknown[] = [];
   const reads: string[] = [];
@@ -33,7 +39,7 @@ function stub(values: () => Response, put: () => Response = () => json(SAVED()))
     const request = new Request(new URL(input instanceof Request ? input.url : String(input), "http://localhost"), input instanceof Request ? input : init);
     if (request.method === "PUT") { puts.push(await request.json()); return put(); }
     reads.push(request.url);
-    return request.url.includes("catalogue") ? json(CATALOGUE()) : values();
+    return request.url.includes("catalogue") ? json(expandedCatalogue()) : values();
   });
   return { puts, reads };
 }
@@ -142,6 +148,18 @@ describe("Zadane postavke fakulteta (ARH-E5)", () => {
     await click(t.faculty.save, field("citation.style"));
     expect(field("citation.style").querySelector("[role=alert]")!.textContent).toBe(message);
     expect(text()).not.toContain(t.saved);
+  });
+
+  it.each([["harvard", "Harvard"], ["iso690", "ISO 690"]])("prikazuje samo zatečeni %s uz dostupne izbore", async (value, label) => {
+    const { puts } = stub(() => json(level([], [{ key: "citation.style", value, bound: null }])));
+    await mount();
+    const select = field("citation.style").querySelector("select")!;
+    expect(field("citation.style").textContent).toContain(t.faculty.readOnlyStyle);
+    expect(select.value).toBe(value);
+    expect(select.selectedOptions[0]).toMatchObject({ disabled: true, textContent: label });
+    await choose("citation.style", "apa");
+    expect([...select.options].map((o) => o.value)).toEqual(["fpzg", "apa", "chicago", "ieee", "vancouver", "fusnote"]);
+    expect(puts).toEqual([]);
   });
 
   it("pad ponovnog čitanja ne briše potvrdu, spremljenu vrijednost ni nespremljen odabir drugog polja", async () => {

@@ -132,12 +132,6 @@
     "razlog": "Nazivi svih fakulteta i studija za ispis; to je popis, a ne pravilo."
   },
   {
-    "datoteka": "packages/app/src/host/student/start-work/template.ts",
-    "broj": 3,
-    "zadatak": "FAK-6",
-    "razlog": "Predložak rada i konfiguracija ustanove primaju samo stil fpzg dok ga poslužitelj ne proširi (FAK-6-SRV)."
-  },
-  {
     "datoteka": "packages/app/app/ogledni-rad/numbering.ts",
     "broj": 12,
     "zadatak": "trajno",

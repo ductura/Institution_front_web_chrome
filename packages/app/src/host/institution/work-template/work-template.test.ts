@@ -84,3 +84,16 @@ it("nema mrežnih poziva izvan zajedničkog klijenta", () => {
     expect(readFileSync(join(import.meta.dirname, file), "utf8"), file).not.toMatch(/\b(?:fetch|XMLHttpRequest|WebSocket|EventSource|sendBeacon|axios)\b|\/api\/v\d|<form\b/);
   }
 });
+
+it.each(["harvard", "iso690"] as const)("čita %s u povijesti bez tihog brisanja ili slanja iz nacrta", async citationStyle => {
+  const { readTemplate, saveTemplate } = await import("./read");
+  const current = { ...version, citationStyle };
+  const read = await readTemplate("essay", {
+    baseUrl: "https://demo.invalid", fetchImpl: async () => Response.json({ current, versions: [current] }),
+  });
+  expect(read).toEqual({ kind: "ok", value: { current, versions: [current] } });
+  const draft = draftOf(current);
+  expect(draft.citationStyle).toBe(citationStyle);
+  expect(styleOf(citationStyle)).toBeNull();
+  expect(await saveTemplate("essay", version.version, draft)).toEqual({ ok: false, status: 0, code: "client_rejected" });
+});
