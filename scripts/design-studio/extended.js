@@ -65,7 +65,7 @@ export function extend(add, groups, {px,space,steps,tints,intensity,labels,shado
  field('Veličina avatara','@size',px([24,28,32,36,40,44,48,56,64]));
  field('Inicijali','font-weight',weights);
  field('Indikator aktivnosti','background-color',colors,names,'[data-presence=online],.onlineDot');
- field=section('Pomicanje','main,[data-scroll],dialog,[role=dialog],.appearancePanel');
+ field=section('Pomicanje','main,[data-scroll],dialog,[role=dialog],.appearancePanel,[data-panel-scroll],[class*="_scroll_"],[class*="_items_"],[class*="_scroller_"],[class*="_list_"],[class*="_body_"]');
  field('Širina klizača','scrollbar-width',['auto','thin','none'],['Zadana','Tanka','Skrivena']);
  field('Boja klizača','scrollbar-color',colors.map(c=>c+' transparent'),names);
  field('Pomicanje','scroll-behavior',['auto','smooth'],['Odmah','Glatko']);
@@ -183,6 +183,8 @@ export function renderRules(d,extra,values,stop){
     break;
    case '@life':case '@exit':case '@open':case '@swipe':break;
    default:
+    if(p==='border-width'&&parseFloat(v)>0)rule(s,'border-style:solid');
+    if(p==='border-bottom-width'&&selector==='[role=tab][aria-selected=true]'&&parseFloat(v)>0)rule(s,'border-bottom-style:solid');
     if(p==='flex-direction')rule(s,'display:flex');
     if(p==='inline-size')rule(s,'max-inline-size:calc(100vw - 24px)');
     rule(s,p+':'+v+(typeof v==='number'?'px':''));
