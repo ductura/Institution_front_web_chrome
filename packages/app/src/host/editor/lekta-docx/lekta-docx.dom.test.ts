@@ -44,7 +44,7 @@ afterEach(() => {
 
 const steps = (): Steps => ({
   latest: async () => ({ versionId: "3", savedAt: "2026-12-19T09:30:00Z" }),
-  docx: async () => ({ ok: true, blob: new Blob([bytes]) as unknown as globalThis.Blob, snapshotSha256: "s" }),
+  docx: async () => ({ ok: true, blob: new Blob([bytes]) as unknown as globalThis.Blob, snapshotSha256: "s", fileName: "rad.docx" }),
   rules: async () => ({ kind: "ready", rules: {} as never, faculty: { profileId: PROFILE, packageVersion: "1", citationStyle: null, rules: [] } }),
   lekta: async () => LEKTA,
 });

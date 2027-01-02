@@ -1,4 +1,4 @@
-import { readOnlyCitationStyle } from "../../shared/read-only-citation-style";
+import { CITATION_STYLES } from "../work-template/model";
 import { createApi, type ApiOptions, type ApiResult } from "@/client/api";
 
 import { settleWrite } from "../../shared/actions/write-outcome";
@@ -55,7 +55,8 @@ export const isPersonalKey = (entry: CatalogueKey): boolean => entry.levels.incl
 /** The faculty's own keys this screen edits; the server's checks and the editor read them from this same level. */
 export const FACULTY_KEYS = ["citation.style", "lekta.profile"] as const;
 
-export const readOnlyDefault = (key: string, value: unknown) => key === "citation.style" && readOnlyCitationStyle(value);
+export const readOnlyDefault = (row: UserDefaultRow, value: unknown) => row.key === "citation.style" &&
+  (!CITATION_STYLES.some((id) => id === value) || !row.options?.some((option) => option === value));
 
 function rowFrom(entry: CatalogueKey, level: LevelValues): UserDefaultRow {
   const row = level.values.find((v) => v.key === entry.key);
@@ -66,7 +67,7 @@ function rowFrom(entry: CatalogueKey, level: LevelValues): UserDefaultRow {
     builtIn: entry.default,
     value: row?.value ?? null,
     locked: row !== undefined && isLocked(row.bound),
-    options: entry.values?.filter((value) => !readOnlyDefault(entry.key, value)) ?? null,
+    options: entry.values?.filter((value) => entry.key !== "citation.style" || CITATION_STYLES.some((id) => id === value)) ?? null,
     min: entry.min ?? null,
     max: entry.max ?? null,
     range: rangeOf(row?.bound),
@@ -119,7 +120,7 @@ export const readAgain = (before: UserDefaultsRead | null, after: UserDefaultsRe
 /** The check before sending; the server checks again. */
 export function checkDefault(row: UserDefaultRow, value: DefaultValue | null): boolean {
   if (value === null) return true;
-  if (readOnlyDefault(row.key, value)) return false;
+  if (readOnlyDefault(row, value)) return false;
   if (row.kind === "boolean") return typeof value === "boolean";
   if (row.kind === "enum") return typeof value === "string" && (row.options?.includes(value) ?? false);
   return typeof value === "number" && Number.isInteger(value) && (row.min === null || value >= row.min) && (row.max === null || value <= row.max);

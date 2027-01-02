@@ -19,6 +19,7 @@ const docxVersion = {
   versionId: "42",
   savedAt: "2026-11-21T08:10:00.000Z",
   title: "Ogledni rad",
+  owner: true,
 };
 
 function Fixture() {

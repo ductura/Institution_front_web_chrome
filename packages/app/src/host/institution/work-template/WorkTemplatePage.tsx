@@ -1,5 +1,6 @@
 "use client";
 
+import { useCitationChoices } from "../../shared/use-citation-choices";
 import { readOnlyCitationStyle } from "../../shared/read-only-citation-style";
 import { Button, Card, Checkbox, DataTable, Select, TextField, type DataTableColumn } from "@ductura/ui";
 import { useEffect, useState } from "react";
@@ -16,8 +17,8 @@ import { ActionResult } from "../../shared/actions/ActionResult";
 import { settleWrite, type Refusal } from "../../shared/actions/write-outcome";
 import { workTemplateMessages as t } from "./messages.hr";
 import {
-  CITATION_STYLES, MAX_SECTIONS, TITLE_FIELDS, WORK_TYPES, changed, checkDraft, draftOf, emptySection, isValid, isWorkType, move, styleOf, withField,
-  type CitationStyleId, type Draft, type DraftErrors, type DraftSection, type TemplateVersion, type WorkType,
+  CITATION_STYLES, MAX_SECTIONS, TITLE_FIELDS, WORK_TYPES, changed, checkDraft, draftOf, emptySection, isValid, isWorkType, move, rebase, styleOf, withField,
+  type CitationStyleId, type Draft, type DraftErrors, type DraftSection, type Editing, type TemplateVersion, type WorkType,
 } from "./model";
 import { readTemplate, saveTemplate, type Template } from "./read";
 import { useRegion } from "../../settings/region/use-region";
@@ -58,30 +59,34 @@ function Current({ version }: { version: TemplateVersion | null }) {
 const refused = ({ status }: Refusal) => (status === 409 ? t.stale : status === 422 ? t.invalid : undefined);
 
 /** The form for the next version, over the version in force. After a 409 it keeps the draft and saves over the new version. */
-function TemplateForm({ workType, current, actions }: { workType: WorkType; current: TemplateVersion | null; actions: ActionList<Template> }) {
-  const [draft, setDraft] = useState<Draft>(() => draftOf(current));
-  // A concurrent version may introduce a style we cannot post. Require a fresh choice over that version.
-  const [chosenOver, setChosenOver] = useState<number | null>(null);
-  const style = current && readOnlyCitationStyle(current.citationStyle) && chosenOver !== current.version
-    ? current.citationStyle : draft.citationStyle;
-  const readOnly = readOnlyCitationStyle(style);
+function TemplateForm({ workType, current, actions, available }: { workType: WorkType; available: readonly string[]; current: TemplateVersion | null; actions: ActionList<Template> }) {
+  const [editing, setEditing] = useState<Editing>(() => ({ base: current, draft: draftOf(current), conflicts: [] }));
+  const { draft, conflicts } = editing;
+  if (editing.base?.version !== current?.version) setEditing(rebase(editing, current));
+  const choices = STYLE_OPTIONS.filter(({ value }) => !readOnlyCitationStyle(value, available));
+  const style = draft.citationStyle;
+  const readOnly = style !== null && readOnlyCitationStyle(style, available);
   const [errors, setErrors] = useState<DraftErrors>({ rows: {} });
   const [hint, setHint] = useState<string | null>(null);
   const { base } = useHost();
   // A saved form starts over from the new version, so it is locked from the send to the reread list.
   const locked = actions.busy || actions.refreshing;
 
-  const edit = (next: Draft) => { setDraft(next); setErrors({ rows: {} }); setHint(null); };
+  const edit = (next: Draft, remaining = conflicts) => {
+    setEditing({ base: current, draft: next, conflicts: remaining });
+    setErrors({ rows: {} });
+    setHint(null);
+  };
   const patch = (key: number, part: Partial<DraftSection>) =>
     edit({ ...draft, sections: draft.sections.map((s) => (s.key === key ? { ...s, ...part } : s)) });
 
   const save = async () => {
-    if (readOnly) return;
+    if (locked || readOnly || conflicts.length > 0) return;
     const found = checkDraft(draft);
     setErrors(found);
     if (!isValid(found)) return;
     if (!changed(current, draft)) { setHint(t.noChange); return; }
-    const saved = await actions.act(() => settleWrite(() => saveTemplate(workType, current?.version ?? 0, draft)), {
+    const saved = await actions.act(() => settleWrite(() => saveTemplate(workType, current?.version ?? 0, draft, available)), {
       done: (r) => t.saved.replace("{n}", String(r.body.version)), unconfirmed: t.unconfirmed, refused,
     });
     if (saved?.kind === "refused" && saved.status === 401) goToSignIn(appHref(base, PATH));
@@ -139,17 +144,30 @@ function TemplateForm({ workType, current, actions }: { workType: WorkType; curr
           <div className={fields.fields}>
             <Select
               label={t.citationHeading} hint={readOnly ? t.citationReadOnly : t.citationHint} value={style ?? ""} disabled={locked}
-              options={readOnly ? [{ value: style, label: styleName(style), disabled: true }, ...STYLE_OPTIONS] : STYLE_OPTIONS}
+              options={readOnly ? [{ value: style, label: styleName(style), disabled: true }, ...choices] : choices}
               onChange={(e) => {
                 const value = e.target.value;
-                if (value !== "" && styleOf(value) === null) return;
-                setChosenOver(current?.version ?? null);
+                if (!choices.some((option) => option.value === value)) return;
                 edit({ ...draft, citationStyle: styleOf(value) });
               }}
             />
+            {conflicts.map((part) => {
+              const remaining = conflicts.filter((key) => key !== part);
+              const label = { titlePage: t.titlePageHeading, sections: t.sectionsHeading, citationStyle: t.citationHeading }[part];
+              return (
+                <fieldset key={part} disabled={locked} className={fields.group}>
+                  <legend>{label}</legend>
+                  <p>{t.conflict}</p>
+                  <div className={fields.actions}>
+                    <Button tone="quiet" onClick={() => edit(draft, remaining)}>{t.keepEdit}</Button>
+                    <Button tone="quiet" onClick={() => edit({ ...draft, [part]: draftOf(current)[part] }, remaining)}>{t.takeCurrent}</Button>
+                  </div>
+                </fieldset>
+              );
+            })}
             <div className={fields.actions}>
-              <Button disabled={readOnly} busy={locked} onClick={() => void save()}>{actions.busy ? t.saving : t.save}</Button>
-              <Button tone="quiet" disabled={locked} onClick={() => { setChosenOver(null); setDraft(draftOf(current)); setErrors({ rows: {} }); setHint(null); }}>{t.reset}</Button>
+              <Button disabled={readOnly || conflicts.length > 0} busy={locked} onClick={() => void save()}>{actions.busy ? t.saving : t.save}</Button>
+              <Button tone="quiet" disabled={locked} onClick={() => edit(draftOf(current), [])}>{t.reset}</Button>
             </div>
             {hint !== null && <p role="status" className={fields.message}>{hint}</p>}
           </div>
@@ -164,6 +182,7 @@ function TypeEditor({ workType, onBusy }: { workType: WorkType; onBusy: (busy: b
   const { base } = useHost();
   const actions = useActionList(() => readTemplate(workType));
   const { list, busy, formKey, refresh } = actions;
+  const available = useCitationChoices(list.kind === "ok" ? workType : null);
 
   useEffect(() => onBusy(busy), [busy, onBusy]);
 
@@ -185,6 +204,7 @@ function TypeEditor({ workType, onBusy }: { workType: WorkType; onBusy: (busy: b
         <TemplateForm
           key={formKey}
           workType={workType}
+          available={available}
           current={list.value.current}
           actions={actions}
         />

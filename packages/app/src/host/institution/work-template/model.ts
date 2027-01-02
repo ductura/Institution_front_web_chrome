@@ -1,14 +1,13 @@
 // The work template's rules as the page checks them before sending (the server checks again): a title page of up to five
 // fields from a closed list, at most 30 sections with a title of 1 to 120 characters and a hint of up to 400 characters,
-// and one of the six citation styles, or null: the works then follow the style of the institution. The draft keeps the
+// and one of the supported citation styles, or null: the works then follow the style of the institution. The draft keeps the
 // text as typed.
 export const WORK_TYPES = ["short_paper", "essay", "seminar_paper", "bachelor_thesis", "master_thesis", "specialist_thesis", "doctoral_thesis"] as const;
 export type WorkType = (typeof WORK_TYPES)[number];
 export const TITLE_FIELDS = ["title", "author", "mentor", "course", "date"] as const;
 export type TitleField = (typeof TITLE_FIELDS)[number];
-export const CITATION_STYLES = ["fpzg", "apa", "chicago", "ieee", "vancouver", "fusnote"] as const;
-type WritableStyle = (typeof CITATION_STYLES)[number];
-export type CitationStyleId = WritableStyle | "harvard" | "iso690";
+export const CITATION_STYLES = ["fpzg", "apa", "chicago", "ieee", "vancouver", "harvard", "iso690", "fusnote"] as const;
+export type CitationStyleId = (typeof CITATION_STYLES)[number];
 export const MAX_SECTIONS = 30;
 export const MAX_SECTION_TITLE = 120;
 export const MAX_HINT = 400;
@@ -30,7 +29,7 @@ export type DraftErrors = { form?: "tooMany"; rows: Readonly<Record<number, RowE
 
 export const isWorkType = (value: string | undefined): value is WorkType => WORK_TYPES.includes(value as WorkType);
 /** The value of the style field: an id of the list, anything else is "as the institution". */
-export const styleOf = (value: string): WritableStyle | null => CITATION_STYLES.find((id) => id === value) ?? null;
+export const styleOf = (value: string): CitationStyleId | null => CITATION_STYLES.find((id) => id === value) ?? null;
 
 let nextKey = 1;
 export const newKey = () => nextKey++;
@@ -65,11 +64,38 @@ export const isValid = (errors: DraftErrors) => errors.form === undefined && Obj
 /** The body's sections, in order; call only for a draft that passed checkDraft. */
 export const sectionsOf = (draft: Draft): SectionRow[] => draft.sections.map((s) => ({ title: s.title.trim(), hint: s.hint.trim() }));
 
-/** Whether the draft differs from the version in force (the order of sections counts). */
+const parts = ["titlePage", "sections", "citationStyle"] as const;
+type Part = (typeof parts)[number];
+export type Editing = { base: TemplateVersion | null; draft: Draft; conflicts: readonly Part[] };
+
+const values = (v: TemplateVersion | Draft | null) => ({
+  titlePage: JSON.stringify(v?.titlePage ?? []),
+  sections: JSON.stringify(v?.sections.map((s) => [s.title.trim(), s.hint.trim()]) ?? []),
+  citationStyle: v?.citationStyle ?? null,
+});
+
+/** Compare the values that would be sent, ignoring draft row keys. */
 export function changed(version: TemplateVersion | null, draft: Draft): boolean {
-  const before = JSON.stringify({ t: version?.titlePage ?? [], s: version?.sections.map((s) => [s.title, s.hint]) ?? [], c: version?.citationStyle ?? null });
-  const after = JSON.stringify({ t: draft.titlePage, s: draft.sections.map((s) => [s.title.trim(), s.hint.trim()]), c: draft.citationStyle });
-  return before !== after;
+  const before = values(version);
+  const after = values(draft);
+  return parts.some((part) => before[part] !== after[part]);
+}
+
+/** A PUT replaces all three parts. Rows have no persistent IDs, so concurrent edits to the list
+ * require a decision even if the labels of the edited rows appear different. */
+export function rebase(editing: Editing, current: TemplateVersion | null): Editing {
+  const before = values(editing.base);
+  const local = values(editing.draft);
+  const remote = values(current);
+  const fresh = draftOf(current);
+  let draft = editing.draft;
+  const conflicts: Part[] = [];
+  for (const part of parts) {
+    if (local[part] === remote[part]) continue;
+    if (local[part] === before[part]) draft = { ...draft, [part]: fresh[part] };
+    else if (remote[part] !== before[part] || editing.conflicts.includes(part)) conflicts.push(part);
+  }
+  return { base: current, draft, conflicts };
 }
 
 /** Moves a row one place; out-of-range moves leave the list as it is. */

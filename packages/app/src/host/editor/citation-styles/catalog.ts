@@ -10,12 +10,11 @@ import harvardFile from "../../../../../../config/citation-styles/harvard.json";
 import iso690File from "../../../../../../config/citation-styles/iso690.json";
 import { citationStyleText } from "./messages.hr";
 
-const ON_SERVER = ["fpzg", "apa", "chicago", "ieee", "vancouver"] as const;
-export const STYLE_IDS = [...ON_SERVER, "harvard", "iso690"] as const;
+export const STYLE_IDS = ["fpzg", "apa", "chicago", "ieee", "vancouver", "harvard", "iso690"] as const;
 export type StyleId = (typeof STYLE_IDS)[number];
 
 /** Styles this client may send, also used to build the student's choices. */
-export const SERVER_STYLE_IDS = [...ON_SERVER, "fusnote"] as const;
+export const SERVER_STYLE_IDS = [...STYLE_IDS, "fusnote"] as const;
 
 /** The server id of the footnote system: no style file of its own, notes are derived (deriveFootnoteNotes). */
 export const FOOTNOTE_STYLE_ID = "fusnote";

@@ -40,7 +40,8 @@ test("the preview can retry and DOCX downloads the file returned by the client",
   await page.route((url) => url.pathname + url.search === docxPath, (route) => ++downloads === 1
     ? route.fulfill({ contentType: "text/html", body: "<p>Ogledna pogreška</p>" })
     : route.fulfill({
-      contentType: docxType, headers: { "X-Export-Snapshot-Sha256": snapshotSha256 },
+      contentType: docxType, headers: { "X-Export-Snapshot-Sha256": snapshotSha256,
+        "Content-Disposition": "attachment; filename=\"Ana-Anic_2027_esej_Ogledni-rad.docx\"; filename*=UTF-8''Ana-Ani%C4%87_2027_esej_Ogledni-rad.docx" },
       body: "Ogledni seminarski rad",
     }));
 
@@ -63,7 +64,7 @@ test("the preview can retry and DOCX downloads the file returned by the client",
   const downloadPromise = page.waitForEvent("download");
   await word.click();
   const download = await downloadPromise;
-  expect(download.suggestedFilename()).toBe("Ogledni rad.docx");
+  expect(download.suggestedFilename()).toBe("Ana-Anić_2027_esej_Ogledni-rad.docx");
   expect(await readFile(await download.path(), "utf8")).toBe("Ogledni seminarski rad");
   await expect(dialog.getByRole("status")).toHaveText("Otisak izvoza: 1234567890ab…");
   const previewUrl = await preview.getAttribute("src");

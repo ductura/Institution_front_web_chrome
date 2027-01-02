@@ -94,6 +94,6 @@ it.each(["harvard", "iso690"] as const)("čita %s u povijesti bez tihog brisanja
   expect(read).toEqual({ kind: "ok", value: { current, versions: [current] } });
   const draft = draftOf(current);
   expect(draft.citationStyle).toBe(citationStyle);
-  expect(styleOf(citationStyle)).toBeNull();
+  expect(styleOf(citationStyle)).toBe(citationStyle);
   expect(await saveTemplate("essay", version.version, draft)).toEqual({ ok: false, status: 0, code: "client_rejected" });
 });

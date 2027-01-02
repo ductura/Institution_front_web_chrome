@@ -26,20 +26,21 @@ let root: Root | null = null;
 let host: HTMLElement | null = null;
 const settle = () => act(async () => { await new Promise((done) => setTimeout(done, 0)); });
 
-function expandedCatalogue() {
+function olderCatalogue() {
   const catalogue = structuredClone(CATALOGUE()) as { keys: { key: string; values: string[] }[] };
-  catalogue.keys.find((entry) => entry.key === "citation.style")!.values.push("harvard", "iso690");
+  const style = catalogue.keys.find((entry) => entry.key === "citation.style")!;
+  style.values = style.values.filter((value) => !["harvard", "iso690"].includes(value));
   return catalogue;
 }
 
-function stub(values: () => Response, put: () => Response = () => json(SAVED())) {
+function stub(values: () => Response, put: () => Response = () => json(SAVED()), catalogue: () => unknown = CATALOGUE) {
   const puts: unknown[] = [];
   const reads: string[] = [];
   vi.stubGlobal("fetch", async (input: RequestInfo | URL, init?: RequestInit) => {
     const request = new Request(new URL(input instanceof Request ? input.url : String(input), "http://localhost"), input instanceof Request ? input : init);
     if (request.method === "PUT") { puts.push(await request.json()); return put(); }
     reads.push(request.url);
-    return request.url.includes("catalogue") ? json(expandedCatalogue()) : values();
+    return request.url.includes("catalogue") ? json(catalogue()) : values();
   });
   return { puts, reads };
 }
@@ -150,8 +151,26 @@ describe("Zadane postavke fakulteta (ARH-E5)", () => {
     expect(text()).not.toContain(t.saved);
   });
 
+  it.each([["harvard", "Harvard"], ["iso690", "ISO 690"]])("sprema i ponovno čita %s iz novoga kataloga", async (value, label) => {
+    let stored = "apa";
+    const { puts, reads } = stub(() => json(level([{ key: "citation.style", value: stored, bound: null }])), () => {
+      stored = value;
+      return json({ key: "citation.style", value, bound: null, changed: true });
+    });
+    await mount();
+    await choose("citation.style", value);
+    expect(puts).toEqual([]);
+    await click(t.faculty.save, field("citation.style"));
+    expect(puts).toEqual([{ level: "institution", course: null, key: "citation.style", value, locked: false, min: null, max: null }]);
+    expect(reads.filter((url) => url.endsWith("?level=institution"))).toHaveLength(2);
+    const select = field("citation.style").querySelector("select")!;
+    expect(select.value).toBe(value);
+    expect(select.selectedOptions[0]).toMatchObject({ disabled: false, textContent: label });
+    expect(field("citation.style").textContent).not.toContain(t.faculty.readOnlyStyle);
+  });
+
   it.each([["harvard", "Harvard"], ["iso690", "ISO 690"]])("prikazuje samo zatečeni %s uz dostupne izbore", async (value, label) => {
-    const { puts } = stub(() => json(level([], [{ key: "citation.style", value, bound: null }])));
+    const { puts } = stub(() => json(level([], [{ key: "citation.style", value, bound: null }])), undefined, olderCatalogue);
     await mount();
     const select = field("citation.style").querySelector("select")!;
     expect(field("citation.style").textContent).toContain(t.faculty.readOnlyStyle);
