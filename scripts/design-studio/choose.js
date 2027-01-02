@@ -869,7 +869,12 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
    if(right-x<1||bottom-y<1)continue;
    const hit=app.elementFromPoint((x+right)/2,(y+bottom)/2);
    if(!hit||!(el.contains(hit)||hit.contains(el))||el.checkVisibility?.({opacityProperty:true,visibilityProperty:true})===false)continue;
-   holes.push([box.left+x*sx-pad,box.top+y*sy-pad,(right-x)*sx+2*pad,(bottom-y)*sy+2*pad]);
+   let top=y;
+   if(index===3||prop==='margin-top'){
+    const prev=el.previousElementSibling?.getBoundingClientRect();
+    if(prev&&prev.width&&prev.bottom<=y&&prev.right>x&&prev.left<right&&y-prev.bottom<80)top=Math.max(0,prev.bottom-8);
+   }
+   holes.push([box.left+x*sx-pad,box.top+top*sy-pad,(right-x)*sx+2*pad,(bottom-top)*sy+2*pad]);
   }
   if(!holes.length){
    if(!seen47&&!paused47&&!moved47&&first47){
@@ -891,7 +896,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
     if(filters){attempted=index;filters.click();scheduleFocus();return}
    }
    if(attempted!==index&&!modal&&!app.querySelector('dialog[open],[role=dialog],.appearancePanel')&&
-      (index===14||index>=16&&index<=22||/dialog/.test(sel)&&!sel.includes('main'))&&
+      (index===3||index===14||index>=16&&index<=22||/dialog/.test(sel)&&!sel.includes('main'))&&
       app.querySelector('#root button,#root main')){
     const open=host.getElementById('settings');
     if(open&&!open.disabled){attempted=index;open.click();scheduleFocus();return}
