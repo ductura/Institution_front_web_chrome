@@ -1,3 +1,4 @@
+import { teacherLiveHeaders } from "./submitted-work";
 // ARH-S8c: one assignment whose names are not shown, as the server answers it: the first route of every
 // read gives 503, the later one its form without names and times. Invented people, works and courses only.
 import { createHash } from "node:crypto";
@@ -146,8 +147,8 @@ export async function withheldWork(page: Page, { ungraded = 0, before = false }:
     return r.fulfill(unavailable);
   });
   await page.route(`${work}/versions-v2`, (r) => r.fulfill({ json: { versions: VERSIONS, nextBeforeRevision: null } }));
-  await page.route(`**/api/v1/live/${DOCUMENT}`, (r) => r.fulfill({
-    contentType: "application/json", body: TEXT, headers: { etag: `"${createHash("sha256").update(TEXT).digest("hex")}"`, "ductus-live-state": "submitted" },
+  await page.route(`**/api/v1/teacher/works/${DOCUMENT}/live`, (r) => !handedIn ? r.fulfill({ status: 204 }) : r.fulfill({
+    contentType: "application/json", body: TEXT, headers: teacherLiveHeaders(`"${createHash("sha256").update(TEXT).digest("hex")}"`, 3, 2),
   }));
   // What the other screens of this work ask for besides its versions.
   await page.route(`${work}/compare?*`, (r) => r.fulfill({ json: vector("work.compare.get", "diff") }));

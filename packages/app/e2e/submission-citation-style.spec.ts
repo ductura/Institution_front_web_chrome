@@ -29,7 +29,7 @@ const round = (n: number, revision: number) =>
 
 /** The "puno" scenario with the given answers in front of it; `null` lets the scenario answer. */
 async function serve(page: Page, role: "student" | "teacher", answer: (path: string, scenario: () => Record<string, unknown>) => unknown, live?: string) {
-  const server = generatedServer("puno");
+  const server = generatedServer("puno", { potvrdeniRad: role === "teacher" });
   const reads: string[] = [];
   await page.clock.setFixedTime(new Date(FIKSNI_DATUM));
   await page.route("**/api/v1/**", (route) => {
@@ -41,11 +41,11 @@ async function serve(page: Page, role: "student" | "teacher", answer: (path: str
       ? answer(path, () => JSON.parse(String((result as { body?: unknown }).body)) as Record<string, unknown>) : null;
     if (own !== null) return route.fulfill({ json: own });
     if (result === "hang") return undefined;
-    if (path === `/api/v1/live/${PREDANI_RAD}` && role === "teacher") {
+    if (path === `/api/v1/teacher/works/${PREDANI_RAD}/live` && role === "teacher") {
       // The live reader accepts only canonical bytes whose SHA-256 is the ETag.
       if (live !== undefined) return route.fulfill({ status: 200, contentType: "application/json", body: live, headers: {
-        etag: `"${createHash("sha256").update(live).digest("hex")}"`, "ductus-live-state": "submitted" } });
-      return route.fulfill({ ...result, headers: { ...result.headers, "ductus-live-state": "submitted" } });
+        ...result.headers, etag: `"${createHash("sha256").update(live).digest("hex")}"`, "ductus-live-state": "submitted" } });
+      return route.fulfill(result);
     }
     return route.fulfill(result);
   });

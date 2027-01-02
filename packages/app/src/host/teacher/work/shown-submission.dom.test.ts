@@ -128,6 +128,17 @@ describe("useShownSubmission", () => {
     await act(async () => { await seen.recheck(); });
     expect(seen.target).toEqual({ kind: "ready", id: "s1" });
   });
+  it("keeps a late P1 answer off the P2 view when both submissions have the same digest", async () => {
+    let finish!: (value: LiveSubmission) => void;
+    const read = vi.fn<LiveRead>().mockReturnValueOnce(new Promise((resolve) => { finish = resolve; }));
+    await render({ read, revision: 1, snapshot: "same-digest:1" });
+    await render({ read, revision: 1, snapshot: "same-digest:2", enabled: false });
+    await act(async () => { finish(live("p1")); });
+    expect(seen.target).toEqual({ kind: "checking" });
+    read.mockResolvedValueOnce(live("p2"));
+    await render({ read, revision: 1, snapshot: "same-digest:2" });
+    expect(seen.target).toEqual({ kind: "ready", id: "p2" });
+  });
   it("does not read while it is off", async () => {
     const read = vi.fn<LiveRead>();
     await render({ read, revision: 1, snapshot: "a", enabled: false });

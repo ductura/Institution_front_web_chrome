@@ -1,3 +1,4 @@
+import { teacherLiveHeaders } from "./fixtures/submitted-work";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 
@@ -44,7 +45,7 @@ manuscript.nodes[0].children = [{ type: "text", marks: [], text }];
 const snapshot = canonicalizeJcs(manuscript);
 const etag = `"${createHash("sha256").update(snapshot).digest("hex")}"`;
 
-async function fakeServer(page: Page, initial: 200 | 401 | 503 = 200) {
+async function fakeServer(page: Page, initial: 200 | 401 | 503 = 200, liveRevision = 1) {
   let access = initial;
   const seen: string[] = [];
   await page.route("**/api/v1/**", async (route) => {
@@ -59,8 +60,8 @@ async function fakeServer(page: Page, initial: 200 | 401 | 503 = 200) {
       // WEB-1804: the host reads the saved interface language once signed in; none is saved here.
       case "/api/v1/profile/interface-locale": return route.fulfill({ json: { locale: null } });
       case "/api/v1/auth/login": return route.fulfill({ contentType: "text/html", body: "<p>Lažni AAI@EduHr</p>" });
-      case `/api/v1/live/${documentId}`: return route.fulfill({
-        contentType: "application/json", body: snapshot, headers: { etag },
+      case `/api/v1/teacher/works/${documentId}/live`: return route.fulfill({
+        contentType: "application/json", body: snapshot, headers: teacherLiveHeaders(etag, liveRevision, liveRevision),
       });
       // WEB-2151: the work page also reads the revision requests; none exist for this work.
       case "/api/v1/revision-requests/list": return route.fulfill({ json: { requests: [] } });
@@ -126,7 +127,7 @@ test("mentor reads the work and its comments at 360 px without sideways scrollin
 // IDE-T7: the comment actions and the comparison of two sent versions work on the phone; grading stays with the teacher.
 test("mentor answers and resolves a comment and reads a comparison at 390 px", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 800 });
-  await fakeServer(page);
+  await fakeServer(page, 200, 2);
   const sent = (revision: number) => ({
     kind: "submission", revision, savedMinute: `2026-11-2${revision}T12:00:00.000Z`, afterDeadline: false,
   });

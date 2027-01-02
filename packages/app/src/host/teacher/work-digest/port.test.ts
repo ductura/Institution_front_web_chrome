@@ -1,7 +1,7 @@
 // NTE-RS-1: the reads of the work digest. The shared readers are replaced; the port's own mapping is what is tested.
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const live = vi.hoisted(() => ({ readLiveState: vi.fn() }));
+const live = vi.hoisted(() => ({ readTeacherLiveState: vi.fn() }));
 const frame = vi.hoisted(() => ({ readFrame: vi.fn() }));
 const assignment = vi.hoisted(() => ({ readAssignmentVersion: vi.fn() }));
 vi.mock("../../../../../../src/client/live-reader", () => live);
@@ -19,21 +19,21 @@ beforeEach(() => { vi.resetAllMocks(); });
 describe("readDigestDocument", () => {
   it("sends nothing once the session has ended", async () => {
     expect(await readDigestDocument("rad-a", () => false)).toEqual({ kind: "signedOut" });
-    expect(live.readLiveState).not.toHaveBeenCalled();
+    expect(live.readTeacherLiveState).not.toHaveBeenCalled();
   });
   it("gives the verified document of the shared live reader, asked without a held hash", async () => {
-    live.readLiveState.mockResolvedValue({ kind: "state", hash: "a".repeat(64), document: DOC, submitted: false });
+    live.readTeacherLiveState.mockResolvedValue({ kind: "state", hash: "a".repeat(64), document: DOC, submitted: false });
     expect(await readDigestDocument("rad-a", () => true)).toEqual({ kind: "ready", document: DOC });
-    expect(live.readLiveState).toHaveBeenCalledWith("rad-a", null);
+    expect(live.readTeacherLiveState).toHaveBeenCalledWith("rad-a", null);
   });
   it("keeps 404, 401, empty and failure apart; an 'unchanged' answer to no hash is not a document", async () => {
     for (const kind of ["notFound", "signedOut", "empty", "unavailable"] as const) {
-      live.readLiveState.mockResolvedValueOnce({ kind });
+      live.readTeacherLiveState.mockResolvedValueOnce({ kind });
       expect(await readDigestDocument("rad-a", () => true)).toEqual({ kind });
     }
-    live.readLiveState.mockResolvedValueOnce({ kind: "unchanged", submitted: false });
+    live.readTeacherLiveState.mockResolvedValueOnce({ kind: "unchanged", submitted: false });
     expect(await readDigestDocument("rad-a", () => true)).toEqual({ kind: "unavailable" });
-    live.readLiveState.mockRejectedValueOnce(new Error("pad"));
+    live.readTeacherLiveState.mockRejectedValueOnce(new Error("pad"));
     expect(await readDigestDocument("rad-a", () => true)).toEqual({ kind: "unavailable" });
   });
 });

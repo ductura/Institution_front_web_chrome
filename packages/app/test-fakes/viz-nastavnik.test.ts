@@ -75,4 +75,9 @@ describe("NZ-18, PG-15: the puno teacher", () => {
     expect(body(generatedServer("puno").answer("teacher", "GET", `/api/v1/works/${PREDANI_RAD}/interview`)).explanations).toHaveLength(1);
     expect(body(generatedServer("prazno").answer("teacher", "GET", `/api/v1/teacher/courses/${COURSE_A}/students`)).students).toEqual([]);
   });
+
+  it("serves no text, content type or validator before publication", () => {
+    const server = generatedServer("puno");
+    expect(server.answer("teacher", "GET", `/api/v1/teacher/works/${PREDANI_RAD}/live`)).toStrictEqual({ status: 204 });
+  });
 });

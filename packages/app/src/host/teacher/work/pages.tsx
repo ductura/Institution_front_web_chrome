@@ -278,11 +278,15 @@ export function LiveWork(props: LiveWorkProps) {
 function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkProps & { onAccessLost: (reason: WorkAccessLost) => void }) {
   const rubricCall = useMemo(() => createApi(), []);
   const { view, current, resumeReturnedWork } = useLiveView(documentId, session);
-  const denied = view.connection === "signedOut" || view.connection === "notFound" ? view.connection : null;
+  const readerDenial = view.connection === "signedOut" || view.connection === "notFound" ? view.connection : null;
+  const fallback = readerDenial === null && view.document === null && !view.empty && view.connection === "retrying";
+  const elementsState = useTextElements(documentId, fallback, current);
+  const denied = readerDenial ?? elementsState.accessLost ?? null;
   useEffect(() => {
     if (denied !== null) onAccessLost(denied);
   }, [denied, onAccessLost]);
-  const stopped = liveStopped(view);
+  const stopped = denied !== null;
+
   const [versions, setVersions] = useState<readonly N11Version[]>([]);
   const summary = useProcessSummary(documentId, current, !stopped);
   const briefPort = useMemo(() => n10Port(current), [current]);
@@ -293,8 +297,6 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
   useUnsentSource(forms.held);
   const textRef = useRef<HTMLDivElement>(null);
   // WEB-2153: use the older text-elements route only when the live reader has not shown text.
-  const fallback = !stopped && view.document === null && !view.empty && view.connection === "retrying";
-  const elementsState = useTextElements(documentId, fallback, current);
   const [draft, setDraft] = useState<TextAnchor | null>(null);
   // WEB-V17-BANK-INSERT: a bank text on its way into the new comment.
   const [insertion, setInsertion] = useState<BankInsertion | null>(null);
@@ -307,7 +309,8 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
     setChecked(null);
   }, [checked]);
   // INT-15: a new comment names the revision of the text on screen.
-  const { revision, commentState, refresh: refreshRevision } = useShownRevision(documentId, view.hash, view.submitted || !!view.awaitingPublication, current, !stopped && view.document !== null);
+  const { revision, commentState, refresh: refreshRevision } = useShownRevision(documentId, view.hash, view.submitted || !!view.awaitingPublication, current, !stopped && view.document !== null && (view.sharedRevision === undefined || view.connection === "live"),
+    undefined, undefined, view.submission, view.sharedRevision);
   const proposalSnapshot = useMemo(() => !revoked && comments.outcome?.kind === "ok" && !comments.outcome.stale
     ? shownSnapshot(documentId, view, revision, commentState) : undefined,
   [revoked, comments.outcome, documentId, view, revision, commentState]);
@@ -318,7 +321,8 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
   const showingDraft = !view.submitted && (view.awaitingPublication || view.document !== null || emptyStudioDraft(view));
   const receiptHref = `${workHref}${VIEWS.receipt.suffix}`;
   // ARH-C2: a grade and a level go to the submission on screen; the text of a draft changes all the time, its state does not.
-  const submission = useShownSubmission(documentId, { revision: showingSubmission ? revision : null, snapshot: view.submitted ? `${view.hash}` : "draft",
+  const submissionSnapshot = view.hash && view.submission ? `${view.hash}:${view.submission.attempt}` : view.hash ?? "";
+  const submission = useShownSubmission(documentId, { revision: showingSubmission ? revision : null, snapshot: view.submitted ? submissionSnapshot : "draft",
     href: workHref, enabled: !stopped });
   const style = useShownStyle(documentId, { submitted: view.submitted, returned: !!view.awaitingPublication, hash: view.hash, revision, target: submission.target });
   const formed = style.kind === "ready" ? style.style : undefined;
@@ -401,7 +405,7 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
             : shownElements !== null
             ? <>
               {liveElements !== null && <p><span className="sync-chip" data-tone={view.submitted ? "ok" : view.connection === "live" ? "ok" : "warn"} role="status">
-                <span className="sync-chip__dot" aria-hidden="true" />{view.submitted ? t.liveView.submitted : t.liveView.connection[view.connection]}</span></p>}
+                <span className="sync-chip__dot" aria-hidden="true" />{view.submitted ? t.liveView.submitted : view.sharedRevision !== undefined ? t.liveView.shared(view.sharedRevision) : t.liveView.connection[view.connection]}</span></p>}
               {view.awaitingPublication && <p className="note">{workText.awaitingPublication}</p>}
               <div ref={textRef} onMouseUp={select} onKeyUp={select} onTouchEnd={select}>
                 <TextElementsView elements={shownElements} marks={liveElements ? openMarks(placed) : []} />

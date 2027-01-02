@@ -260,11 +260,12 @@ function NewComment({ store, documentId, anchor: selection, locate, pick, revisi
 }) {
   const { dialogOpen, picked, block: chosen, body, proposal, kind, busy, error, inPlan, changed, source, write } = useComposer(store, revision, commentState);
   const anchor = selection ?? picked;
+  const proposalRequired = commentState?.shared === true;
   // A block is a comment's place of its own (ED-POB-57); a selection in the text wins over it.
   const block = anchor ? null : chosen;
   const needsParagraph = !anchor && proposal.trim() !== "";
   const misplaced = !!anchor && ((picked !== null && !isTextAnchorInput(picked)) || locate?.(anchor) === null);
-  const places = pick?.places ?? [];
+  const places = proposalRequired ? [] : pick?.places ?? [];
   const blockGone = !!block && !places.some((place) => place.nodeId === block.nodeId && place.quote === block.quote);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   // An insertion that was already there when the form opened is not applied again.
@@ -309,7 +310,7 @@ function NewComment({ store, documentId, anchor: selection, locate, pick, revisi
     // ED-D-PRIJEDLOG: a proposal alone is a comment too, with the prototype's text. Only blank text
     // counts as no proposal; any other text goes as written, spaces at its ends included.
     const withProposal = !!anchor && proposal.trim() !== "";
-    if (store.read().busy || changed || needsParagraph || misplaced || blockGone || (body.trim() === "" && !withProposal)) return;
+    if (store.read().busy || changed || needsParagraph || misplaced || blockGone || (proposalRequired ? !withProposal : body.trim() === "" && !withProposal)) return;
     if (revision === null) return store.set({ error: { outcome: "unavailable", withProposal } });
     store.set({ busy: true });
     const omit = pick && !inPlan ? plan?.omitCreated : undefined;
@@ -333,7 +334,7 @@ function NewComment({ store, documentId, anchor: selection, locate, pick, revisi
     if (outcome === "conflict" && commentState) refreshRevision?.();
   };
   if (pick && !visible) return null;
-  const empty = body.trim() === "" && (!anchor || proposal.trim() === "");
+  const empty = (proposalRequired || body.trim() === "") && (!anchor || proposal.trim() === "");
   const close = () => {
     if (store.read().busy) return;
     if (pick) store.set({ dialogOpen: false });
@@ -411,7 +412,8 @@ function NewComment({ store, documentId, anchor: selection, locate, pick, revisi
       <TextArea ref={inputRef} rows={pick ? 4 : 3} label={pick ? t.wholeLabel : t.newLabel} placeholder={t.newPlaceholder} value={body} busy={busy}
         onChange={(event) => write({ body: limitBody(event.target.value) })} />
       {pick && proposalField}
-      {needsParagraph && <p role="status">{t.proposalNeedsParagraph}</p>}
+      {proposalRequired && <p>{t.sharedProposal}</p>}
+      {needsParagraph && !proposalRequired && <p role="status">{t.proposalNeedsParagraph}</p>}
       {pick ? plan?.omitCreated && <label className={studio.inPlan}>
         <input type="checkbox" checked={inPlan} disabled={busy} onChange={(event) => write({ inPlan: event.target.checked })} />
         Uvrsti u plan dorade

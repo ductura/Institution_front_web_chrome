@@ -36,15 +36,15 @@ export function entryOf(openapi, operationId) {
       if (operation.operationId !== operationId) continue;
       const parameters = operation.parameters ?? [];
       const body = operation.requestBody?.content["application/json"]?.schema;
-      const supported = (method === "get" && !operation.requestBody) || ((method === "put" || method === "post") && body !== undefined);
+      const supported = ((method === "get" || method === "delete") && !operation.requestBody) || ((method === "put" || method === "post") && body !== undefined);
       if (!supported || parameters.some((p) => p.in !== "path")) {
-        throw new Error(`${operationId}: only a GET or a JSON PUT or POST with path parameters is supported`);
+        throw new Error(`${operationId}: only a GET, DELETE or a JSON PUT or POST with path parameters is supported`);
       }
       const params = parameters.length === 0 ? undefined : {
         type: "object", required: parameters.map((p) => p.name),
         properties: Object.fromEntries(parameters.map((p) => [p.name, p.schema])), additionalProperties: false,
       };
-      const responses = Object.fromEntries(Object.entries(operation.responses).filter(([status]) => status.startsWith("2")));
+      const responses = Object.fromEntries(Object.entries(operation.responses).filter(([status]) => status.startsWith("2") || status === "304"));
       const errors = {};
       for (const { status, code } of [...operation["x-errors"]].sort((a, b) => a.status - b.status)) (errors[status] ??= []).push(code);
       return { path, method: method.toUpperCase(), ...(params && { params }), ...(body && { body }), responses, errors };
@@ -54,15 +54,20 @@ export function entryOf(openapi, operationId) {
 }
 
 function typeEntry(operationId, entry) {
-  const [status, response] = Object.entries(entry.responses)[0];
-  const headers = Object.keys(response.headers ?? {}).map((name) => `${JSON.stringify(name)}?: string`).join("; ");
+  const success = Object.entries(entry.responses).map(([status, response]) => {
+    const headers = Object.keys(response.headers ?? {}).map((name) => `${JSON.stringify(name)}?: string`).join("; ");
+    const body = response.content === undefined && ["204", "304"].includes(status)
+      ? "undefined" : typeOf(response.content["application/json"].schema);
+    return `{ status: ${status}; body: ${body}; headers: { ${headers} } }`;
+  }).join(" | ");
+  if (!success) throw new Error(`${operationId}: no successful response`);
   const codes = [...new Set(Object.values(entry.errors).flat())].map((code) => JSON.stringify(code)).join(" | ");
   return [
     `  ${JSON.stringify(operationId)}: {`,
     `    params: ${entry.params ? typeOf(entry.params) : "undefined"};`,
     "    query: undefined;",
     `    body: ${entry.body ? typeOf(entry.body) : "undefined"};`,
-    `    success: { status: ${status}; body: ${typeOf(response.content["application/json"].schema)}; headers: { ${headers} } };`,
+    `    success: ${success};`,
     `    errorCode: ${codes};`,
     "  };",
   ].join("\n");

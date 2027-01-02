@@ -142,6 +142,20 @@ describe("the proposed text in the new comment (ED-D-PRIJEDLOG)", () => {
     expect(calls.revision).not.toHaveBeenCalled();
   });
 
+  it("requires a replacement on a shared revision and sends the proposal with its binding", async () => {
+    calls.suggestion.mockResolvedValue("ok");
+    const commentState = { documentId: "d1", revision: 3, hash: "a".repeat(64), submitted: false, shared: true } as const;
+    await render({ commentState });
+    await type(t.newLabel, "Pojasnite odabir.");
+    expect(submit().disabled).toBe(true);
+    await send();
+    expect(calls.revision).not.toHaveBeenCalled();
+    await type(t.suggestion.label, "Izmjena");
+    await send();
+    expect(calls.suggestion).toHaveBeenCalledExactlyOnceWith("d1", "Pojasnite odabir.", ANCHOR, 3,
+      "Izmjena", expect.any(Function), { commentState });
+  });
+
   it("a proposal alone may be sent; the comment then carries the prototype's text", async () => {
     calls.suggestion.mockResolvedValue("ok");
     await render();

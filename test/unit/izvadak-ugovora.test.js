@@ -51,3 +51,25 @@ test("refuses a second addition, an unknown operation and a schema it cannot typ
   assert.throws(() => addOperation(files, { ...source, operationId: "work.nema.get" }), /not in openapi/);
   assert.throws(() => typeOf({ type: "object" }), /unsupported schema/);
 });
+
+test("keeps all outcomes of a conditional read, including the 304 headers", async () => {
+  const { addOperation } = await load();
+  const copy = structuredClone(source);
+  const responses = Object.values(copy.openapi.paths)[0].get.responses;
+  responses[204] = {};
+  responses[304] = { headers: { etag: {} } };
+  const next = addOperation(files, copy);
+  assert.deepEqual(Object.keys(JSON.parse(next.routes)[source.operationId].responses), ["200", "204", "304"]);
+  assert.match(next.types, /status: 200;.* \| \{ status: 204; body: undefined;.* \| \{ status: 304; body: undefined; headers: \{ "etag"\?: string/);
+});
+
+test("supports a path-only DELETE without a response document", async () => {
+  const { addOperation } = await load();
+  const copy = structuredClone(source);
+  const path = Object.values(copy.openapi.paths)[0];
+  path.delete = { ...path.get, responses: { 204: {} } };
+  delete path.get;
+  const next = addOperation(files, copy);
+  assert.equal(JSON.parse(next.routes)[source.operationId].method, "DELETE");
+  assert.match(next.types, /status: 204; body: undefined/);
+});

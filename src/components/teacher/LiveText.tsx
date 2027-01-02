@@ -67,7 +67,7 @@ function useNow(tickMs = 5000): number {
 export function LiveTextStatus({ view, now, showAge = false }: { view: LiveView; now?: number; showAge?: boolean }) {
   const submitted = showsSubmission(view);
   const clock = useNow();
-  const age = showAge ? liveAge(view, now ?? clock) : null;
+  const age = showAge && view.sharedRevision === undefined ? liveAge(view, now ?? clock) : null;
   const words = age && ageWords(age.ageMs, { lessThanMinute: t.age.lessThanMinute, minutes: t.age.minutes, hours: t.age.hours });
   const ageLine = age && words
     ? [age.kind === "changed" ? withWhen(t.age.changed, words) : withWhen(t.age.sinceOpen, words), age.idle ? t.age.idle : null].filter(Boolean).join(" ")
@@ -75,7 +75,7 @@ export function LiveTextStatus({ view, now, showAge = false }: { view: LiveView;
   return h("p", { className: styles.status },
     h("span", { className: "sync-chip", "data-tone": submitted ? "ok" : TONE[view.connection], role: "status" },
       h("span", { className: "sync-chip__dot", "aria-hidden": "true" }),
-      submitted ? t.submitted : t.connection[view.connection]),
+      submitted ? t.submitted : view.sharedRevision !== undefined ? t.shared(view.sharedRevision) : t.connection[view.connection]),
     ageLine === null ? null : h("span", { "data-live-age": age?.kind, className: styles.note }, " ", ageLine));
 }
 
@@ -170,12 +170,16 @@ export function useLiveView(documentId: string, session: SessionMark | null) {
   }, [current]);
   useEffect(() => {
     if (ended) return;
-    return startLiveReader({ documentId, current, onChange(next) {
+    return startLiveReader({ documentId, audience: "teacher", current, onChange(next) {
       setReading((previous) => {
         if (previous.round !== round) return previous;
-        // A 204, pause or connection failure does not invalidate the prior verified text.
-        if (previous.view.awaitingPublication && !liveStopped(next) && next.document === null)
-          return { round, view: { ...previous.view, connection: next.connection } };
+        if (previous.view.awaitingPublication && !liveStopped(next) && !next.empty) {
+          const sameSubmission = next.submission
+            ? next.submission.attempt === previous.view.submission?.attempt && next.submission.revision === previous.view.submission?.revision
+            : next.hash === previous.view.hash;
+          if (next.document === null || (next.submitted && sameSubmission))
+            return { round, view: { ...previous.view, connection: next.connection } };
+        }
         return { round, view: next };
       });
     } });
@@ -249,6 +253,6 @@ export default function LiveText({ view, marks, heading, textRef, onSelect, rend
         }, text)),
     }),
     // The note speaks about a shown text, so it stands only beside one.
-    !stopped && view.document ? h("p", { className: styles.note }, submitted ? t.submittedNote : pendingReturnNote ?? t.note) : null,
+    !stopped && view.document ? h("p", { className: styles.note }, submitted ? t.submittedNote : view.sharedRevision !== undefined ? t.sharedNote : pendingReturnNote ?? t.note) : null,
   );
 }

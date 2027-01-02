@@ -28,6 +28,7 @@ export const teacherCommentsMessages = {
   bankDefault: "Komentar bez vrste sprema se u banku kao prijedlog.",
   newPlaceholder: "Što bi trebalo pojasniti?",
   wholeLabel: "Komentar za studenta",
+  sharedProposal: "Za prijedlog na podijeljenoj verziji odaberite odlomak ili označite tekst te upišite zamjenski tekst.",
   proposalNeedsParagraph: "Za slanje prijedloga odaberite odlomak. Za slanje samo komentara izbrišite prijedlog.",
   chooseParagraph: "Veži uz odlomak",
   blockKind: { image: "Slika", table: "Tablica", formula: "Formula", box: "Kutija", music: "Notni zapis" },

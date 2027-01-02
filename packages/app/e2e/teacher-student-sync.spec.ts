@@ -9,6 +9,7 @@ import { ZIVI_ETAG, ZIVI_TEKST } from "../test-fakes/viz-nastavnik";
 import { DOKUMENT_T1, REVIZIJA_T1 } from "../test-fakes/viz-predaja";
 import { FIKSNI_DATUM, T1 } from "../test-fakes/viz-scenariji";
 import { skipGuide } from "./fixtures/guide";
+import { teacherLiveHeaders } from "./fixtures/submitted-work";
 import { BLOCK_SHELL_WORKER } from "./fixtures/shell-worker";
 import { expect, test, type Page } from "./fixtures/test";
 import { generatedServer } from "./viz/server";
@@ -36,6 +37,18 @@ function institution(author: "teacher" | "student" = "teacher") {
     await page.route("**/api/v1/**", async (route) => {
       const req = route.request();
       const path = new URL(req.url()).pathname;
+      // The teacher reviews the returned P1 while the student edits a private working copy.
+      if (path === `/api/v1/teacher/works/${DOKUMENT_T1}/live`) {
+        if (role !== "teacher") return route.fulfill({ status: 404, json: { error: "not_found" } });
+        const headers = teacherLiveHeaders(ZIVI_ETAG, REVIZIJA_T1);
+        return req.headers()["if-none-match"] === ZIVI_ETAG ? route.fulfill({ status: 304, headers }) : route.fulfill({
+          contentType: "application/json", body: JSON.stringify(ZIVI_TEKST), headers,
+        });
+      }
+      if (role === "teacher" && path === `/api/v1/works/${DOKUMENT_T1}/versions`) return route.fulfill({ json: {
+        versions: [{ kind: "submission", revision: REVIZIJA_T1, savedMinute: FIKSNI_DATUM, afterDeadline: false }],
+        nextBeforeRevision: null,
+      } });
       if (req.method() === "POST" && path === "/api/v1/comments/create") {
         expect(role).toBe(author);
         expect(posted).toBeUndefined();
@@ -88,6 +101,9 @@ function institution(author: "teacher" | "student" = "teacher") {
       }
       const result = server.answer(role, req.method(), path, req.postData());
       if (result === "hang") return;
+      if (path === `/api/v1/teacher/works/${DOKUMENT_T1}` && result.status === 200) {
+        return route.fulfill({ json: { ...JSON.parse(result.body!), state: "nije_predano" } });
+      }
       // The current institution also includes these optional profile fields.
       // The teacher access check reads this response through the strict API client.
       if (path === "/api/v1/me") {

@@ -1,7 +1,7 @@
 import { shownVersionsApi, type ApiOptions } from "./api";
 import { readTimeMachineVersions, type VersionsResult } from "./time-machine";
 
-export type CommentState = { readonly documentId: string; readonly revision: number; readonly hash: string; readonly submitted: boolean };
+export type CommentState = { readonly documentId: string; readonly revision: number; readonly hash: string; readonly submitted: boolean; readonly shared?: true };
 export type ShownVersions = VersionsResult & { confirmedRevision?: number | null; commentState?: CommentState };
 
 // Only the teacher's first page requests this confirmation. Keep ordinary history

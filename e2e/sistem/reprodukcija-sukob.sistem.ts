@@ -1,3 +1,4 @@
+import { submitForReplay } from './priprema-predaje';
 import { createHash, randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
 
@@ -139,6 +140,7 @@ test('R-131: sukob na istoj reviziji, odluka studenta i isti potvrđeni slijed z
     await expect(editorOf(second)).not.toContainText(local.trim());
     const resumed = await accepted(second, end, 2);
     expect(resumed.documentId).toBe(documentId);
+    await submitForReplay(second, documentId, 3);
     const saved = [original, latest, resumed];
     expect(await history(teacher, saved)).toEqual(await history(second, saved));
 
