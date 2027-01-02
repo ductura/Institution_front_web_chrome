@@ -6,13 +6,19 @@ import chicagoFile from "../../../../../../config/citation-styles/chicago.json";
 import ieeeFile from "../../../../../../config/citation-styles/ieee.json";
 import vancouverFile from "../../../../../../config/citation-styles/vancouver.json";
 import fpzgFile from "../../../../../../config/faculties/fpzg/citation.json";
+import harvardFile from "../../../../../../config/citation-styles/harvard.json";
+import iso690File from "../../../../../../config/citation-styles/iso690.json";
 import { citationStyleText } from "./messages.hr";
 
-export const STYLE_IDS = ["fpzg", "apa", "chicago", "ieee", "vancouver"] as const;
+const ON_SERVER = ["fpzg", "apa", "chicago", "ieee", "vancouver"] as const;
+export const STYLE_IDS = [...ON_SERVER, "harvard", "iso690"] as const;
 export type StyleId = (typeof STYLE_IDS)[number];
 
-/** Every id the server may send, including the one without a style here. */
-export const SERVER_STYLE_IDS = [...STYLE_IDS, "fusnote"] as const;
+/**
+ * Every id the server may send and accept, including the one without a style here. It is what a student is offered,
+ * so `harvard` and `iso690`, which this build can already format, join it only with the server.
+ */
+export const SERVER_STYLE_IDS = [...ON_SERVER, "fusnote"] as const;
 
 /** The server id of the footnote system: no style file of its own, notes are derived (deriveFootnoteNotes). */
 export const FOOTNOTE_STYLE_ID = "fusnote";
@@ -28,6 +34,8 @@ const STYLES: Readonly<Record<StyleId, CitationStyle>> = Object.freeze({
   chicago: parseCitationStyle(chicagoFile),
   ieee: parseCitationStyle(ieeeFile),
   vancouver: parseCitationStyle(vancouverFile),
+  harvard: parseCitationStyle(harvardFile),
+  iso690: parseCitationStyle(iso690File),
 });
 
 export const isStyleId = (id: unknown): id is StyleId =>
