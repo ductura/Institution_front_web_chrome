@@ -26,9 +26,9 @@ window.check=async function(path,role){
   await wait(150);
   host=f.contentDocument;inner=host?.querySelector('main>iframe');app=inner?.contentDocument;q=f.contentWindow.qa;
   if(!q||q.d!==app||!app?.getElementById('design-next')?.sheet||!app.body.innerText.trim()||app.querySelector('#root [aria-busy=true]'))continue;
-  const skip=[...app.querySelectorAll('button')].find(x=>x.innerText==='Preskoči');
+  const skip=[...app.querySelectorAll('button')].find(x=>x.offsetWidth&&x.innerText==='Preskoči');
   if(skip){skip.click();await wait(250)}
-  await wait(220);if(inner.contentDocument===app)break;
+  await wait(420);if(inner.contentDocument===app&&app.defaultView&&app.body.innerText.trim())break;
  }
  if(!app?.getElementById('design-next')?.sheet||q?.d!==app)throw Error('load');
  const {extra,defs,targets}=q;
@@ -40,6 +40,7 @@ window.check=async function(path,role){
   const win=app.defaultView;
   for(let j=0;j<20&&win&&(win.innerWidth!==w||!app.body.innerText.trim());j++)await wait(150);
   if(!win||win.innerWidth!==w||!app.body.innerText.trim())throw Error('viewport '+w);
+  if(inner.contentDocument!==app||q.d!==app)throw Error('navigation during resize');
   const {keys,panelFields}=q,names=defs.map(d=>d[1]);
   let focusObserver48;
   /* inject */
@@ -67,8 +68,9 @@ window.check=async function(path,role){
    const b=[...app.querySelectorAll('button[aria-label="'+label+'"]')].find(b=>b.offsetWidth&&!b.disabled&&b.type!=='submit');
    if(!b||app.querySelector(':modal,[popover]:popover-open'))continue;
    b.click();await wait(500);
+   if(!app.defaultView||inner.contentDocument!==app)throw Error('navigation during '+key);
    const panel=app.querySelector(key==='filters'?'[popover]:popover-open':'dialog[open]');
-   if(panel){
+   if(panel&&panel.getClientRects().length){
     row[key]=scan();
     const close=panel.querySelector('button[aria-label^="Zatvori"]');
     if(close)close.click();else if(b.ariaExpanded==='true')b.click();

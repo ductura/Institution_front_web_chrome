@@ -17,7 +17,7 @@ export function extend(add, groups, {px,space,steps,tints,intensity,labels,shado
  field=section('Statusi i prioriteti',badge);
  field('Oblik oznake','border-radius',radius);
  field('Boja oznake','background-color',colors.map(c=>'color-mix(in srgb,'+c+' 16%,transparent)'),names);
- field('Naglasak prioriteta','font-weight',weights,null,'[data-card-detail=urgency],[data-priority],.priority');
+ field('Naglasak prioriteta','font-weight',weights,null,'[data-card-detail=urgency],[data-priority],.priority,[data-task-status][data-late=true][class*="_soon_"],[data-task-status]:is([class*="_soon_"],[class*="_late_"]) [data-card-detail=remaining]');
  const card='[data-view="Mreža"] li[data-kind],[data-card],section[class*="_card_"],.card,article,[class*="Card_"]';
  field=section('Kartice sadržaja',card);
  field('Obrub kartice','outline',widths.map(v=>v+' solid #80808055'),widths);
@@ -37,7 +37,7 @@ export function extend(add, groups, {px,space,steps,tints,intensity,labels,shado
  field('Položaj oznake','flex-direction',['column','row','row-reverse'],['Iznad','Lijevo','Desno'],'form label:has(input,select,textarea)');
  field('Pozadina polja','background-color',tints,intensity);
  field('Obrub kod pogreške','outline',widths.map(v=>v+' solid #ed6767'),widths,'[aria-invalid=true],form :user-invalid');
- field('Poruka pogreške','font-size',px([12,13,14,15,16,17,18,19,20]),null,'form [role=alert]');
+ field('Poruka pogreške','font-size',px([12,13,14,15,16,17,18,19,20]),null,'form [role=alert],[role=alert][data-live-special]:not([hidden])');
  // The task skeleton has a separate, visually hidden status label. Only style its loading bar.
  const loadingBar='[role=status][aria-busy=true]>[aria-hidden=true][class*="_controls_"]:empty';
  field=section('Učitavanje','[aria-busy=true]:empty:not(button,input),.skeleton,[class*="_skeleton_"],[data-loading-placeholder],'+loadingBar);
@@ -57,7 +57,7 @@ export function extend(add, groups, {px,space,steps,tints,intensity,labels,shado
  field('Nestajanje','@exit',time);
  field=section('Kalendari','button[data-slot][aria-pressed],[data-day],[data-date],.calendarDay,[role=grid] [role=gridcell]');
  field('Veličina datuma','font-size',px([12,13,14,15,16,17,18,19,20]));
- field('Odabrani datum','border-radius',radius,null,'button[data-slot][aria-pressed=true],button[data-day][aria-pressed=true],[data-date][aria-selected=true],[role=gridcell][aria-selected=true],.calendarDay[aria-pressed=true]');
+ field('Odabrani datum','border-radius',radius,null,'button[data-slot][aria-pressed=true],button[aria-controls="month-agenda"][aria-pressed=true],button[data-day][aria-pressed=true],[data-date][aria-selected=true],[role=gridcell][aria-selected=true],.calendarDay[aria-pressed=true]');
  field('Oznake događaja','background-color',colors,names,'[data-day][data-due] b,[data-event],.calendarEvent');
  field=section('Grafikoni','[data-chart],.recharts-wrapper');
  field('Paleta serija','@palette',colors,names);
@@ -68,7 +68,7 @@ export function extend(add, groups, {px,space,steps,tints,intensity,labels,shado
  field('Oblik avatara','border-radius',[...radius,'50%']);
  field('Veličina avatara','@size',px([24,28,32,36,40,44,48,56,64]));
  field('Inicijali','font-weight',weights);
- field('Indikator aktivnosti','background-color',colors,names,'[data-presence=online],.onlineDot');
+ field('Indikator aktivnosti','background-color',colors,names,'[data-presence=online],.onlineDot,[data-live-activity]');
  field=section('Pomicanje','main,[data-scroll],dialog,[role=dialog],.appearancePanel,[data-panel-scroll],[class*="_scroll_"],[class*="_items_"],[class*="_scroller_"],[class*="_list_"],[class*="_body_"]');
  field('Širina klizača','scrollbar-width',['auto','thin','none'],['Zadana','Tanka','Skrivena']);
  field('Boja klizača','scrollbar-color',colors.map(c=>c+' transparent'),names);
@@ -97,10 +97,10 @@ export function extend(add, groups, {px,space,steps,tints,intensity,labels,shado
  field('Ispuna odabira','background-color',tints,intensity);
  field('Debljina aktivnog teksta','font-weight',weights);
  field('Zaobljenje odabira','border-radius',radius);
- field=section('Povlačenje i premještanje','[draggable=true],[data-drag-handle],[data-dragging=true],[aria-grabbed=true]');
+ field=section('Povlačenje i premještanje','[data-nav-source40],[draggable=true],[data-drag-handle],[data-dragging=true],[aria-grabbed=true]');
  field('Pokazivač povlačenja','cursor',['grab','move','auto'],['Ruka','Pomicanje','Automatski']);
- field('Sjena tijekom povlačenja','box-shadow',shadows,labels,'[data-dragging=true],[aria-grabbed=true],[draggable=true]:active');
- field('Boja mjesta ispuštanja','background-color',tints,intensity,'[data-drop-target],[data-drag-over=true]');
+ field('Sjena tijekom povlačenja','box-shadow',shadows,labels,'[data-nav-moving40],[data-dragging=true],[aria-grabbed=true],[draggable=true]:active');
+ field('Boja mjesta ispuštanja','background-color',tints,intensity,'[data-nav-over40],[data-drop-target],[data-drag-over=true]');
  field=section('Klizači','input[type=range],[role=slider]');
  field('Boja klizača','accent-color',colors,names);
  field('Visina klizača','min-height',heights);
@@ -138,7 +138,8 @@ export function lightFilter(n){
 }
 
 const guard=':not(aside[data-here],aside[data-here] *,[class*="_taskDock_"] *,[data-rail-art],.ds21,.ds21 *,.ProseMirror,.ProseMirror *,[contenteditable],[contenteditable] *,aside[data-open] *,[data-sidebar],[data-sidebar] *,[data-side-shell-nav],[data-side-shell-nav] *)';
-export const match=s=>'#root :is('+s+')'+guard;
+// Navigation settings mount their dialog as a portal outside #root. Only its explicit actions opt in.
+export const match=s=>(/data-nav-(source|moving|over)40|Favorit |Uredi navigaciju/.test(s)?':is(#root,body>dialog[aria-label="Uredi navigaciju"])':'#root')+' :is('+s+')'+guard;
 export function renderRules(d,extra,values,stop){
  const special={},rules=[];
  const small='@media(max-width:700px),(pointer:coarse)';
@@ -193,6 +194,8 @@ export function renderRules(d,extra,values,stop){
     break;
    case '@life':case '@exit':case '@open':case '@swipe':break;
    default:
+    if(i===242-23)rule(s+':is(a[download],input[type=file])','background-color:color-mix(in srgb,var(--accent,#55acff) 12%,transparent)');
+    if(i===200-23)rule(s+':is(button)','background-color:color-mix(in srgb,var(--accent,#55acff) 18%,transparent)');
     if(p==='text-align'&&i===192-23)rule(s+':has(>form input[name=kod])>:is(h2,p)','justify-self:stretch;text-align:'+v);
     if(p==='color'&&selector.includes('[aria-busy=true]'))rule(s+':empty','background-color:currentColor');
     // CommandPalette sets the label weight on a span inside the option.

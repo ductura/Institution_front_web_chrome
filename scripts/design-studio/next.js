@@ -27,7 +27,300 @@ fields[1][1].push(...["DM Sans","Source Serif 4","Inter","Outfit","Sora","Montse
 fields[2][1].push('Linijske','Ispunjene','Zaobljene','Geometrijske','Pastelne','Minimalističke');
 const keys=['dsColor','dsFont','dsIcon','dsGap','dsDensity'];
 const equal=(a,b)=>a.every((v,i)=>v===b[i]);
+// Pointer reordering uses the same navigation actions as the accessible arrow controls.
+// It is confined to the open settings dialog, never the navigation rail.
+function installActions40(d){
+ const panel='dialog[open][aria-label="Uredi navigaciju"]';
+ const source='[data-nav-source40]';
+ const favorite='button[aria-label^="Favorit · "]';
+ const css=d.createElement('style');
+ css.textContent=panel+' '+source+'>div{touch-action:pan-x;user-select:none}'+panel+' [data-nav-moving40]{position:relative;z-index:1;opacity:.82}'+panel+' [data-nav-over40]{outline:1px dashed currentColor;outline-offset:-2px}';
+ d.head.append(css);
+ let drag=null,frame=0;
+ const name=row=>row.querySelector(favorite)?.getAttribute('aria-label');
+ const rows=box=>[...box.querySelectorAll(source)];
+ function install(){
+  const box=d.querySelector(panel);if(!box)return;
+  const done=box.querySelector(':scope>header>button:only-of-type');
+  if(done&&!done.hasAttribute('title')){
+   done.title='Dovrši uređivanje navigacije i zatvori';done.dataset.finish40='';
+  }
+  for(const fav of box.querySelectorAll(favorite)){
+   const row=fav.parentElement;
+   if(row.querySelector('button[aria-label^="Pomakni gore · "]')&&row.querySelector('button[aria-label^="Pomakni dolje · "]'))row.setAttribute('data-nav-source40','');
+  }
+ }
+ const observer=new MutationObserver(install);
+ observer.observe(d.body,{childList:true,subtree:true,attributes:true,attributeFilter:['open']});
+ install();
+ function down(e){
+  if(e.button!==0||!e.isPrimary||drag||frame||e.target.closest('button,a,input,select'))return;
+  const row=e.target.closest(source),box=row?.closest(panel);
+  if(!box||!row.firstElementChild||!name(row))return;
+  if(row.draggable&&e.pointerType==='mouse')return;
+  drag={id:e.pointerId,row,box,y:e.clientY,key:name(row)};
+  row.setPointerCapture?.(e.pointerId);
+ }
+ function move(e){
+  if(!drag||drag.id!==e.pointerId||Math.abs(e.clientY-drag.y)<5&&!drag.started)return;
+  const {row,box}=drag;
+  drag.started=true;row.setAttribute('data-nav-moving40','');
+  const target=d.elementFromPoint(e.clientX,e.clientY)?.closest(source);
+  if(drag.over===target)return;
+  drag.over?.removeAttribute('data-nav-over40');drag.over=null;
+  if(target&&target!==row&&target.closest(panel)===box){
+   drag.over=target;target.setAttribute('data-nav-over40','');
+  }
+ }
+ function finish(e){
+  if(!drag||e?.pointerId!=null&&drag.id!==e.pointerId)return;
+  const {row,box,key,over,id}=drag;drag=null;
+  over?.removeAttribute('data-nav-over40');row.removeAttribute('data-nav-moving40');
+  if(row.hasPointerCapture?.(id))row.releasePointerCapture(id);
+  if(e?.type!=='pointerup'||!over||!box.matches(panel))return;
+  const list=rows(box),dest=list.indexOf(over),start=list.indexOf(row);
+  if(dest<0||start<0||dest===start)return;
+  const step=Math.sign(dest-start);
+  let expected=start;
+  function reorder(){
+   frame=0;
+   if(!box.isConnected||!box.matches(panel)||expected===dest)return;
+   const sourceRow=rows(box)[expected];
+   if(!sourceRow||name(sourceRow)!==key)return;
+   const arrow=sourceRow.querySelector(step>0?'button[aria-label^="Pomakni dolje · "]':'button[aria-label^="Pomakni gore · "]');
+   if(!arrow||arrow.disabled)return;
+   arrow.click();expected+=step;
+   frame=d.defaultView.requestAnimationFrame(reorder);
+  }
+  reorder();
+ }
+ function key(e){if(e.key==='Escape')finish()}
+ // The current WEB build already reorders draggable rows. Let it own the
+ // operation and only mirror its drag state for the focus and style controls.
+ let nativeRow=null,nativeOver=null;
+ function clearNative(){
+  nativeRow?.removeAttribute('data-nav-moving40');nativeOver?.removeAttribute('data-nav-over40');
+  nativeRow=nativeOver=null;
+ }
+ function nativeStart(e){
+  const row=e.target.closest(source);
+  if(!row?.draggable||!row.closest(panel))return;
+  finish();clearNative();nativeRow=row;row.setAttribute('data-nav-moving40','');
+ }
+ function nativeMove(e){
+  if(!nativeRow)return;
+  const row=e.target.closest(source);
+  if(row===nativeOver)return;
+  nativeOver?.removeAttribute('data-nav-over40');nativeOver=null;
+  if(row&&row!==nativeRow&&row.closest(panel)===nativeRow.closest(panel)){
+   nativeOver=row;row.setAttribute('data-nav-over40','');
+  }
+ }
+ const events={dragstart:nativeStart,dragover:nativeMove,dragend:clearNative,drop:clearNative,pointerdown:down,pointermove:move,pointerup:finish,pointercancel:finish,lostpointercapture:finish,keydown:key};
+ for(const [event,fn] of Object.entries(events))d.addEventListener(event,fn,true);
+ return ()=>{
+  observer.disconnect();clearNative();finish();if(frame)d.defaultView?.cancelAnimationFrame(frame);
+  for(const [event,fn] of Object.entries(events))d.removeEventListener(event,fn,true);
+  for(const b of d.querySelectorAll('button[data-finish40]')){b.removeAttribute('title');delete b.dataset.finish40}
+  css.remove();for(const el of d.querySelectorAll(source))el.removeAttribute('data-nav-source40');
+ };
+}
+
+// Enhance the mounted WEB search. The native action, result order and keyboard handlers stay in React.
+function installPanels40(d){
+ const w=d.defaultView,root=d.getElementById('root');
+ if(!root)return ()=>{};
+ const style=d.createElement('style');
+ style.textContent=`
+ [data-design-variant=b] #root [data-live-search-key]{flex:none;font:500 11px/1.5 system-ui;align-self:center;border:1px solid color-mix(in srgb,currentColor 25%,transparent);padding-inline:5px;border-radius:4px;background:color-mix(in srgb,currentColor 7%,transparent)}
+ [data-design-variant=b] #root div:has(>[data-live-search-help]){position:relative}
+ [data-design-variant=b] #root [data-live-search-help]{position:absolute;z-index:5;inset:auto 0 auto auto;top:calc(100% + 6px);max-inline-size:min(260px,90%);padding:8px 12px;box-sizing:border-box;font:400 13px/1.4 system-ui;background:var(--card,Canvas);color:var(--ink,CanvasText);border:1px solid color-mix(in srgb,currentColor 20%,transparent);border-radius:8px;box-shadow:0 6px 24px #0003}
+ [data-design-variant=b] #root [data-live-search-icon]{display:inline-block;width:16px;height:16px;margin-inline-end:6px;vertical-align:middle}
+ [data-design-variant=b] #root mark[data-live-search-mark]{color:inherit;background:color-mix(in srgb,var(--accent,#55acff) 24%,transparent);border-radius:3px;font-weight:600}`;
+ d.head.append(style);
+ const marked=new WeakMap(),seeded=new WeakSet();
+ let field,dialog,close,key,help,pinned=false,show=false,raf=0;
+ function visible(){
+  if(!help)return;
+  const hide=!pinned&&!show;
+  if(help.hidden!==hide)help.hidden=hide;
+ }
+ function on(){show=true;visible()}
+ function off(){show=false;visible()}
+ function unmark(el){
+  if(el.querySelector(':scope>mark[data-live-search-mark]'))el.textContent=el.textContent;
+  marked.delete(el);
+ }
+ function dispose(){
+  if(!field)return;
+  close.removeEventListener('pointerenter',on);close.removeEventListener('focus',on);
+  close.removeEventListener('pointerleave',off);close.removeEventListener('blur',off);
+  if(close.getAttribute('aria-describedby')===help.id)close.removeAttribute('aria-describedby');
+  key.remove();help.remove();
+  for(const node of dialog.querySelectorAll('[data-live-search-icon]'))node.remove();
+  for(const el of dialog.querySelectorAll('[role=option]>:is(span,small)'))unmark(el);
+  field=dialog=close=key=help=null;show=false;
+ }
+ function highlight(el,query){
+  // Only modify a plain string leaf. Do not remove React-owned children, links or actions.
+  if(el.children.length&&!el.querySelector(':scope>mark[data-live-search-mark]'))return;
+  const text=el.textContent,old=marked.get(el);
+  if(old?.query===query&&old.text===text&&el.querySelector('mark[data-live-search-mark]'))return;
+  if(!query){unmark(el);return}
+  const index=text.toLocaleLowerCase('hr').indexOf(query);
+  if(index<0){unmark(el);return}
+  const mark=d.createElement('mark');
+  mark.dataset.searchMatch='';mark.dataset.liveSearchMark='';mark.textContent=text.slice(index,index+query.length);
+  el.replaceChildren(text.slice(0,index),mark,text.slice(index+query.length));marked.set(el,{text,query});
+ }
+ function sync(){
+  raf=0;
+  const input=root.querySelector('dialog[open] input[type=search][role=combobox]');
+  if(input!==field)dispose();
+  if(!input)return;
+  if(!field){
+   const box=input.closest('dialog'),button=box.querySelector('button[aria-label="Zatvori pretragu"]');
+   if(!button)return;
+   field=input;dialog=box;close=button;
+   key=d.createElement('kbd');key.dataset.liveSearchKey='';key.textContent='Esc';key.setAttribute('aria-hidden','true');
+   close.before(key);
+   help=d.createElement('div');help.dataset.liveSearchHelp='';help.id='design-search-help';help.setAttribute('role','tooltip');
+   help.textContent='Zatvori pretragu i vrati se na prethodni ekran. Možeš pritisnuti i tipku Esc.';
+   visible();close.parentElement.append(help);
+   if(!close.hasAttribute('aria-describedby'))close.setAttribute('aria-describedby',help.id);
+   close.addEventListener('pointerenter',on);close.addEventListener('focus',on);
+   close.addEventListener('pointerleave',off);close.addEventListener('blur',off);
+  }
+  const list=dialog.querySelector('[role=listbox][aria-label="Pretraga"]');
+  if(!list)return;
+  for(const group of list.querySelectorAll(':scope>[role=group][aria-label]')){
+   const heading=group.querySelector(':scope>div[aria-hidden=true]');
+   if(!heading||heading.querySelector('svg'))continue;
+   const name=({Zadaci:'tasks',Kolegiji:'courses',Stranice:'workspace',Obavijesti:'bell'})[group.getAttribute('aria-label')];
+   if(!name)continue;
+   const icon=root.querySelector('svg[data-art="'+name+'"]:not([data-live-search-icon])')?.cloneNode(true);
+   if(!icon||icon.querySelector('defs,[id],use'))continue;
+   icon.removeAttribute('id');icon.removeAttribute('class');icon.removeAttribute('data-rail-art');
+   icon.dataset.liveSearchIcon='';icon.setAttribute('aria-hidden','true');heading.prepend(icon);
+  }
+  const query=input.value.trim().toLocaleLowerCase('hr');
+  for(const el of list.querySelectorAll('[role=option]>:is(span,small)'))highlight(el,query);
+ }
+ function queue(){if(!raf)raf=w.requestAnimationFrame(sync)}
+ const observer=new w.MutationObserver(queue);
+ observer.observe(root,{childList:true,subtree:true,characterData:true,attributes:true,attributeFilter:['open']});
+ function preview(e){pinned=e.detail===true;visible()}
+ function seed(){
+  if(!trialFrame||!field||field.value||seeded.has(field))return;
+  const result=dialog.querySelector('[role=listbox] [role=option]>span');
+  const word=result?.textContent.match(/\p{L}{3,}/u)?.[0];
+  if(!word)return;
+  seeded.add(field);
+  Object.getOwnPropertyDescriptor(w.HTMLInputElement.prototype,'value').set.call(field,word);
+  field.dispatchEvent(new w.Event('input',{bubbles:true}));
+ }
+ d.addEventListener('input',queue,true);d.addEventListener('design-help-preview',preview);d.addEventListener('design-search-preview',seed);
+ sync();
+ return ()=>{observer.disconnect();w.cancelAnimationFrame(raf);d.removeEventListener('input',queue,true);d.removeEventListener('design-help-preview',preview);d.removeEventListener('design-search-preview',seed);dispose();style.remove()};
+}
+
+function installSpecial40(d){
+ const root=d.getElementById('root'),svgNS='http://www.w3.org/2000/svg';
+ if(!root||d.documentElement.dataset.designVariant!=='b')return ()=>{};
+ const add=(parent,tag,style,svg=false)=>{
+  const el=svg?d.createElementNS(svgNS,tag):d.createElement(tag);
+  el.setAttribute('data-live-special','');el.style.cssText=style;parent.append(el);return el;
+ };
+ const fields=new Map();
+ function refresh(){
+  for(const [field,clear] of fields)if(!field.isConnected){clear();fields.delete(field)}
+  for(const input of root.querySelectorAll('main form input[name=kod][maxlength]')){
+   if(fields.has(input)||input.closest('aside,[contenteditable]')||input.maxLength<=0)continue;
+   const form=input.form,card=form.parentElement;
+   if(!card.matches('[class*="_card_"]'))continue;
+   if(!card.querySelector('svg[data-live-special],img')){
+    const icon=add(card,'svg','width:80px;height:auto;justify-self:center;display:block;color:var(--accent,currentColor)',true);
+    icon.setAttribute('aria-hidden','true');icon.setAttribute('viewBox','0 0 80 46');
+    const page=add(icon,'path','stroke:currentColor;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round',true);
+    page.setAttribute('d','M40 11 Q27 2 6 6 V37 Q27 33 40 42 Q53 33 74 37 V6 Q53 2 40 11 V42 M14 16 Q21 14 31 17 M14 24 Q21 22 31 25 M49 17 Q59 14 66 16 M49 25 Q59 22 66 24');
+    card.prepend(icon);
+   }
+   const note=add(card,'div','display:flex;align-items:baseline;gap:8px;width:min(100%,440px);font-size:12px;margin-top:-5px');
+   form.after(note);
+   const warning=add(note,'span','color:var(--danger,#f17878);text-align:start');
+   warning.setAttribute('role','alert');warning.hidden=true;
+   const count=add(note,'output','margin-inline-start:auto;white-space:nowrap;font-variant-numeric:tabular-nums');
+   count.setAttribute('data-char-count','');count.setAttribute('aria-label','Znakovi u kodu kolegija');
+   const reset=()=>{
+    if(input.hasAttribute('data-live-invalid')){input.removeAttribute('aria-invalid');input.removeAttribute('data-live-invalid')}
+    warning.hidden=true;warning.textContent='';
+   };
+   const update=()=>{reset();count.textContent=input.value.length+' / '+input.maxLength};
+   const blur=()=>{
+    if(input.value.trim()||input.disabled||input.hasAttribute('aria-invalid'))return;
+    input.setAttribute('data-live-invalid','');input.setAttribute('aria-invalid','true');
+    warning.hidden=false;warning.textContent='Unesite kod kolegija.';
+   };
+   update();input.addEventListener('input',update);input.addEventListener('blur',blur);
+   fields.set(input,()=>{input.removeEventListener('input',update);input.removeEventListener('blur',blur);reset();note.remove()});
+  }
+  // Draw only boundaries between the existing non-empty segments, never invent a value.
+  for(const chart of root.querySelectorAll('main [data-chart="aggregate"]')){
+   const svg=chart.querySelector(':scope>svg');
+   if(!svg)continue;
+   const rects=[...svg.querySelectorAll('rect[data-stage]')].filter(r=>r.width.baseVal.value>0);
+   const stages=rects.map(r=>r.getAttribute('data-stage')+'@'+r.getAttribute('x')).join(',');
+   if(!stages||svg.getAttribute('data-live-boundaries')===stages)continue;
+   svg.setAttribute('data-live-boundaries',stages);
+   svg.querySelectorAll('path[data-live-special]').forEach(x=>x.remove());
+   chart.querySelector('[data-legend][data-live-special]')?.remove();
+   const labels=[];
+   for(const [n,rect] of rects.entries()){
+    const stage=rect.getAttribute('data-stage');
+    const label=[...chart.querySelectorAll('[data-measure]')].find(x=>x.dataset.measure===stage)?.querySelector('[class*="_title_"]')?.textContent;
+    if(label)labels.push(label);
+    if(!n)continue;
+    const x=rect.x.baseVal.value,dx=svg.viewBox.baseVal.width*.005;
+    const line=add(svg,'path','',true);
+    line.setAttribute('d','M'+(x-dx)+' 0 L'+(x+dx)+' 1');line.setAttribute('fill','none');
+    line.setAttribute('stroke','var(--card,Canvas)');line.setAttribute('stroke-width','2');
+    line.setAttribute('vector-effect','non-scaling-stroke');
+   }
+   if(labels.length>1){
+    const legend=add(chart,'div','font-size:12px;line-height:1.55;text-align:center;inline-size:100%;margin-block:-12px 12px;color:var(--ink-2,currentColor)');
+    legend.setAttribute('data-legend','');legend.textContent=labels.join('  ·  ');svg.after(legend);
+   }
+  }
+  // Reuse the account's live presence, without touching the navigation.
+  const heading=root.querySelector('main [data-student-layout]:has([aria-label="Prikaz rokova"]) header h1');
+  const status=root.querySelector('[data-center="account"] [class*="_status_"][data-tone],[class*="_face_"] [class*="_status_"][data-tone]');
+  if(heading){
+   let dot=heading.querySelector('[data-live-activity]');
+   const tone=status?.dataset.tone,label=({busy:'Zauzet(a)',online:'Dostupan(a)',away:'Odsutan(a)'})[tone];
+   if(!label)dot?.remove();
+   else if(!dot||dot.dataset.liveActivity!==tone){
+    if(!dot)dot=add(heading,'span','display:inline-block;width:11px;height:11px;margin-inline-start:10px;border-radius:50%;vertical-align:middle');
+    dot.dataset.liveActivity=tone;dot.title='Moj status · '+label;
+    dot.setAttribute('role','img');dot.setAttribute('aria-label',dot.title);dot.style.backgroundColor=d.defaultView.getComputedStyle(status).backgroundColor;
+   }
+  }
+ }
+ const observer=new MutationObserver(records=>{if(records.some(r=>r.type==='attributes'||r.addedNodes.length||r.removedNodes.length))refresh()});
+ observer.observe(root,{childList:true,subtree:true,attributes:true,attributeFilter:['data-tone','data-stage','x','width']});
+ refresh();
+ return ()=>{observer.disconnect();for(const clear of fields.values())clear();fields.clear();root.querySelectorAll('[data-live-special]').forEach(x=>x.remove());root.querySelectorAll('[data-live-boundaries]').forEach(x=>x.removeAttribute('data-live-boundaries'))};
+}
+
 export function mountNext(d){
+ // Exclude the introductory tour from the disposable preview. Never dismiss a saved tour.
+ const tourStyle=trialFrame?d.createElement('style'):null;
+ if(tourStyle){
+  tourStyle.textContent='body>[class*="_curtain_"]:has(>[role=dialog][aria-modal=true][data-placed] [class*="_dots_"]){display:none!important}';
+  d.head.append(tourStyle);
+ }
+ const releaseSpecial40=installSpecial40(d);
+ const releasePanels40=installPanels40(d);
+ const releaseActions40=installActions40(d);
  const root=d.documentElement;
  const quick=document.getElementById('styles21');
  const storageKey='ductura.design.2.1.'+root.dataset.previewProfileRole;
@@ -114,6 +407,9 @@ export function mountNext(d){
  observer.observe(d.body,{childList:true,subtree:true,attributes:true,attributeFilter:['hidden','data-study-target']});
  attach();
  return ()=>{
+  releaseActions40();
+  releasePanels40();
+  tourStyle?.remove();releaseSpecial40();
   disposeConfig();releasePanels();releaseMotion();observer.disconnect();panel.remove();
   for(const key of keys)delete root.dataset[key];
   quick.hidden=true;box.parentElement.hidePopover();box.replaceChildren();
@@ -375,14 +671,14 @@ for(const [n,s] of [['Redci','li[data-kind]+li[data-kind],.pfSetting+.pfSetting'
  add(9,n+' · linija',s,'border-'+side+'-style',['none','solid','dotted','dashed','double'],['Bez crte','Puna','Točkasta','Isprekidana','Dvostruka']);
  add(9,n+' · kontrast',s,'border-'+side+'-color',[5,8,10,12,15,18,22,28,36].map(x=>'color-mix(in srgb,currentColor '+x+'%,transparent)'),[5,8,10,12,15,18,22,28,36].map(x=>x+' %'));
 }
-for(const [n,s] of [['Radnje','button>svg:not([data-art])'],['Kategorije','svg[data-art]'],['Navigacija','nav svg'],['Naslovi','header button>svg']]){
+for(const [n,s] of [['Radnje','button>svg:not([data-art])'],['Kategorije','svg[data-art]:not([data-art=pin],[data-art=unpin])'],['Navigacija','nav svg'],['Naslovi','header button>svg']]){
  add(10,n+' · veličina',s,'scale',['0.85','0.9','0.95','1','1.05','1.1','1.15','1.2','1.25']);
- add(10,n+' · potez',s+'[stroke]:not([stroke=none])','stroke-width',['1','1.25','1.5','1.65','1.75','2','2.25','2.5','3']);
+ add(10,n+' · potez',(n==='Kategorije'?s+' [stroke]:not([stroke=none]),':'')+s+'[stroke]:not([stroke=none])','stroke-width',['1','1.25','1.5','1.65','1.75','2','2.25','2.5','3']);
 }
 for(const [n,s] of [['Sadržaj','main:not([contenteditable])'],['Alatna traka','[role=toolbar],dialog [role=group][aria-label="Prikaz stranica"]'],['Detalj','[data-sheet=text]'],['Grupa','[role=group]']]){
  add(11,n+' · bočni prostor',s,'padding-inline',px(space));
  add(11,n+' · okomiti prostor',s,'padding-block',px(space));
- add(11,n+' · razmak',s,'gap',px(space));
+ add(11,n+' · razmak',n==='Detalj'?s+',dialog [role=listbox][aria-label="Pretraga"] [role=option]:has(>span+small)':s,'gap',px(space));
 }
 for(const [n,s,start] of [['Naslov','h1',22],['Podnaslov','h2',18],['Odjeljak','h3',16],['Opis','small',13],['Datum','time',13],['Oznaka','label',14],['Pomoć','[role=tooltip]',13]]){
  add(12,n+' · veličina',s,'font-size',px(space.map(v=>start+v/2)));
@@ -390,7 +686,7 @@ for(const [n,s,start] of [['Naslov','h1',22],['Podnaslov','h2',18],['Odjeljak','
  add(12,n+' · prored',s,'line-height',['1.2','1.25','1.3','1.35','1.4','1.5','1.6','1.7','1.8']);
  add(12,n+' · slova',s,'letter-spacing',['0em','.005em','.01em','.015em','.02em','.025em','.03em','.04em','.05em']);
 }
-for(const [n,s] of [['Prikvači','button:is([aria-label^="Prikvači:" i],[aria-label^="Prikvači " i],[aria-label="Prikvači" i],[aria-label^="Otkvači:" i],[title="Prikvači" i],[title="Otkvači" i])'],['Kopiraj','button[aria-label*=kopir i]'],['Spremi','button[aria-label*=sprem i]'],['Favoriti','button[aria-label*=favor i]'],['Brisanje','button[aria-label*=obri i]'],['Dovrši','button[aria-label*=dovr i]'],['Detalji','summary'],['Promijeni prikaz','[role=tab]']]){
+for(const [n,s] of [['Prikvači','button:is([aria-label^="Prikvači:" i],[aria-label^="Prikvači " i],[aria-label="Prikvači" i],[aria-label^="Otkvači:" i],[title="Prikvači" i],[title="Otkvači" i])'],['Kopiraj','button:is([aria-label^="Kopiraj" i],[title^="Kopiraj" i],.lookLibrary .copyCode)'],['Spremi','button[aria-label*=sprem i]'],['Favoriti','button[aria-label^="Favorit " i][aria-pressed]'],['Brisanje','button[aria-label*=obri i]'],['Dovrši','button:is([aria-label^="Dovrši" i],dialog[aria-label="Uredi navigaciju"]>header>button:only-of-type)'],['Detalji','summary'],['Promijeni prikaz','[role=tab]']]){
  add(13,n+' · trajanje',s,'transition-duration',time);
  add(13,n+' · pritisak',s+':active','background-color',tints,intensity);
 }

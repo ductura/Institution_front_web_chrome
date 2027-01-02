@@ -694,6 +694,53 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
  const transient54=s=>/:(hover|active|focus-visible)\b/.test(s)&&!s.includes(',button:active')&&!s.includes(',[draggable=true]:active');
  // Keep interaction guidance distinct from a measured static style change.
  const motionTarget=new WeakMap();
+async function prepareActions40(app,i){
+ const nav=[154,155,158,159,229,230,231].includes(i),copy=[150,151].includes(i);
+ if(!nav&&!copy&&![232,233,234].includes(i))return false;
+ const pause=t=>new Promise(resolve=>setTimeout(resolve,t));
+ const visible=s=>[...app.querySelectorAll(s)].find(b=>!b.disabled&&b.getClientRects().length&&b.checkVisibility?.({visibilityProperty:true})!==false);
+ const lookup=async s=>{
+  for(let n=0;n<28&&app.defaultView;n++){const b=visible(s);if(b)return b;await pause(95)}
+ };
+ const opened='dialog[open][aria-label="Uredi navigaciju"]';
+ const looks='dialog.lookLibrary[open]';
+ const quick='.quickAppearance .lookPopover input[type=range]';
+ const modal=app.querySelector(':modal');
+ if(modal&&!modal.matches(nav?opened:copy?looks:'[data-no-quick-action]'))return false;
+ if(nav){
+  if(!visible(opened)){
+   const edit='button[type=button][aria-label="Uredi navigaciju"][aria-haspopup=dialog]';
+   // The docked layout keeps the settings launcher in a collapsed rail.
+   // Invoke only its explicit non-mutating dialog trigger on this disposable page.
+   for(let n=0;n<40&&app.defaultView&&!visible(opened);n++){
+    const b=app.querySelector('aside '+edit+':not(:disabled)');
+    if(b&&n%8===0)b.click();
+    if(!b&&n===4)visible('button[aria-controls="bocna-navigacija"][aria-expanded=false]')?.click();
+    await pause(125);
+   }
+  }
+  if(!await lookup(opened+' button[aria-label^="Favorit · "]'))return false;
+ }else{
+  if(!visible(looks)&&!visible(quick)){
+   const trigger=await lookup('button[aria-label="Izgled"]:is(.lookToggle,[data-quick-launch])');
+   if(!trigger)return false;
+   if(trigger.hasAttribute('data-quick-launch')){for(let n=0;n<16&&!app.querySelector('.quickAppearance .lookToggle');n++)await pause(95);await pause(180)}
+   trigger.click();
+  }
+  if(copy){
+   if(!visible(looks)){
+    const library=await lookup('button.lookName[aria-haspopup=dialog]');if(!library)return false;library.click();
+   }
+   if(!await lookup(looks))return false;
+   const control=app.querySelector(looks+' button.copyCode');if(!control)return false;
+   const details=control.closest('details');if(details&&!details.open)details.open=true;
+   control.scrollIntoView({block:'center',behavior:'instant'});
+  }else if(!await lookup(quick))return false;
+ }
+ await pause(320);
+ const selector=copy?looks+' button.copyCode':nav?(i>=229?opened+' [data-nav-source40]':i>=158?opened+' >header>button':opened+' button[aria-label^="Favorit · "]'):quick;
+ return !!visible(selector);
+}
  function interactionTargets(app,i,sel){
   const elements=s=>[...app.querySelectorAll(match(s))];
   const controls=':is(button,a[href],summary,[role=button],[role=tab],select):not(:disabled,[aria-disabled=true])';
@@ -734,14 +781,18 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   }
   if(i===197||i===198)return {nodes:elements(sel).filter(x=>!x.matches('[role=alert],[data-tone=error]')),hint:i===197?'Vrijeme prikaza privremene poruke.':'Nestajanje privremene poruke.'};
   if(i===212)return {nodes:elements(sel).filter(x=>{
+   if(!app.defaultView)return false;
    const style=app.defaultView.getComputedStyle(x);
    return (x.scrollHeight>x.clientHeight&&/auto|scroll/.test(style.overflowY))||(x.scrollWidth>x.clientWidth&&/auto|scroll/.test(style.overflowX));
   }),hint:'Područje pomicanja · prijeđi na povezani sadržaj.',one:true};
   if(i===213)return {nodes:elements(sel),hint:'Odgoda prikaza savjeta.'};
   if(i===178)return point(sel.replace(/:hover\b/g,''),'Prijeđi mišem preko kartice.');
   if(i===225||i===229)return point(sel,'Prijeđi mišem preko označenog elementa.');
-  if(i===230)return point('[data-dragging=true],[aria-grabbed=true],[draggable=true]','Započni povlačenje.', '[data-dragging=true],[aria-grabbed=true],:active');
-  if(i===231)return point(sel,'Povuci stavku do mjesta ispuštanja.','[data-drag-over=true]');
+  if(i===230)return point('[data-nav-source40],[data-dragging=true],[aria-grabbed=true],[draggable=true]','Povuci naslov retka.', '[data-nav-moving40],[data-dragging=true],[aria-grabbed=true],:active');
+  if(i===231){
+   const over=elements(sel),dest=elements('[data-nav-source40]:not([data-nav-moving40])');
+   return {nodes:over.length?over:dest,hint:over.length?'Mjesto ispuštanja.':'Povuci naslov drugog retka ovamo.',one:!over.length};
+  }
   return null;
  }
  // Clip to scroll containers too. A viewport-only rectangle can expose rows hidden
@@ -919,6 +970,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   back47.hidden=true;route.hidden=false;q('.inspect39').hidden=false;
  }
  function resetSearch(restore=true){
+  live?.contentDocument?.querySelector('main>iframe')?.contentDocument?.dispatchEvent(new CustomEvent('design-help-preview',{detail:false}));
   closeLocal();
   cancelProbe();seen47=moved47=paused47=false;tried47.clear();limit47=3;attempted=-1;
   if(home47){
@@ -983,10 +1035,48 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   back47.hidden=false;route.hidden=true;q('.inspect39').hidden=true;
   say('Otvaram · '+action);scheduleFocus();return true;
  }
+ function prepareSearch40(app,owned){
+  if(!app)return;
+  if(index>=144&&index<=147||index>=213&&index<=216)app.dispatchEvent(new CustomEvent('design-help-preview',{detail:true}));
+  if(owned&&index>=235&&index<=237)app.dispatchEvent(new CustomEvent('design-search-preview'));
+ }
  function subview(){
+  if([102,103,116,144,145,146,147,213,214,215,216,235,236,237,238,239,240].includes(index))return 'Pretraga';
   if([12,19,20,22,29,88,89,90].includes(index))return 'Filtri';
   if([5,6,14,16,17,18,21,30,53,54,55,56,57,73,74,75,76,77,78,91,92,93,94,95,96,111,112,113,170,171,172,182,183,184,217,218].includes(index))return 'Pretraga';
   return '';
+ }
+function prepareSpecial40(app,i){
+ if(i===188||i===189){
+  const field=app.querySelector('main form input[name=kod][maxlength]');
+  if(!field||field.value)return false;
+  if(!field.hasAttribute('aria-invalid'))field.dispatchEvent(new app.defaultView.FocusEvent('blur'));
+  return field.hasAttribute('data-live-invalid');
+ }
+ if(i===200){
+  if(app.querySelector('button[aria-controls="month-agenda"][aria-pressed=true]'))return true;
+  const month=[...app.querySelectorAll('main [role=group] button[type=button][aria-pressed]')].find(x=>/^(Kalendar|Mjesec)$/.test(x.textContent.trim()));
+  if(month?.getAttribute('aria-pressed')==='false')month.click();
+  return false;
+ }
+ return true;
+}
+
+ // Open only known non-mutating views in a disposable WEB preview, under the selected role.
+ function scenario40(i){
+  const role=document.getElementById('role').value;
+  const home='/student/moji-zadaci';
+  if(role==='student'){
+   if([150,151,154,155,158,159,229,230,231,232,233,234].includes(i))
+    return {value:home,state:'ready',text:i===150||i===151?'Dijeljenje izgleda':i>=232?'Izgled':'Uredi navigaciju',actions:true};
+   if([188,189,193,244,245,246].includes(i))return {value:home,state:'empty',text:'Upis kolegija'};
+   if(i===200||i===209)return {value:'/student/moj-tjedan',state:'full',text:'Moj tjedan'};
+   if(i===175)return {value:home,state:'ready',text:'Moji zadaci'};
+  }
+  if(role==='teacher'){
+   if(i===203||i===204)return {value:'/nastavnik/moji-kolegiji/[courseId]/zbirni-pregled',state:'full',text:'Zbirni pregled'};
+   if(i===242)return {value:'/nastavnik/zadatak/[assignmentId]/predaje',state:'full',text:'Predaje'};
+  }
  }
  function locate(sel){
   if(home47||paused47||seen47){
@@ -994,14 +1084,18 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
    more47.hidden=!!home47;return;
   }
   if(probe||delay47)return;
+  const scenario=scenario40(index);
+  if(scenario&&tried47.has('scenario')){
+   say('Ova vrijednost nema vidljiv učinak · '+scenario.text);return;
+  }
   const action=subview(),key='panel:'+route.value+':'+action;
   const grid=[31,220,221].includes(index)&&document.getElementById('role').value==='student';
   const pin=[148,149].includes(index)&&document.getElementById('role').value==='student'&&!tried47.has('pin');
   const gridPath='/student/moji-zadaci';
   const phase=index===190||index===191?'loading':index>=192&&index<=194?'empty':'';
   if(grid&&tried47.has('grid')){say('Mreža nema vidljivu promjenu pri ovoj širini.');return}
-  const local=(action||phase||grid||pin)&&!tried47.has(key);
-  const next=pin?{value:gridPath,text:'Moji zadaci · detalj zadatka'}:grid?{value:gridPath,text:'Moji zadaci · Mreža'}:local?{value:route.value,text:action||(phase==='loading'?'Učitavanje':'Prazno stanje')}:candidates(sel)[0];
+  const local=(scenario||action||phase||grid||pin)&&!tried47.has(key);
+  const next=scenario|| (pin?{value:gridPath,text:'Moji zadaci · detalj zadatka'}:grid?{value:gridPath,text:'Moji zadaci · Mreža'}:local?{value:route.value,text:action||(phase==='loading'?'Učitavanje':'Prazno stanje')}:candidates(sel)[0]);
   if(!next||tried47.size>=limit47){
    say(next?'Nema rezultata na '+tried47.size+' ekrana.':'Nema rezultata · pogledaj primjer ispod.');
    more47.hidden=!next;return;
@@ -1010,16 +1104,16 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   delay47=setTimeout(()=>{
    delay47=null;
    if(!focused||!loaded||detail||inspecting||!dialog.open||q('.work').hidden)return;
-   tried47.add(pin?'pin':grid?'grid':local?key:next.value);
+   tried47.add(scenario?'scenario':pin?'pin':grid?'grid':local?key:next.value);
    const preview=probe=document.createElement('iframe'),url=new URL(live.src);
-   if(phase||grid||pin)url.searchParams.set('state',phase||'ready');
+   if(phase||grid||pin||scenario)url.searchParams.set('state',scenario?.state||phase||'ready');
    url.searchParams.set('screen',next.value);url.searchParams.set('trial','1');url.searchParams.set('previewOnly','1');
    url.searchParams.delete('choose');url.searchParams.set('theme',tones[display]);
    url.searchParams.set('role',document.getElementById('role').value);
    preview.style.cssText=live.style.cssText;preview.style.opacity='0';preview.style.pointerEvents='none';
    preview.title='Traženje elementa';say('Tražim · '+next.text);
    const skip=()=>{if(probe!==preview)return;cancelProbe();scheduleFocus()};
-   expiry47=setTimeout(skip,local?20000:10500);
+   expiry47=setTimeout(skip,scenario?50000:local?20000:10500);
    preview.addEventListener('trial-ready',()=>{
     if(probe!==preview)return;
     const host=preview.contentDocument;
@@ -1028,6 +1122,27 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
     function read(){
      if(probe!==preview)return;
      const app=host.querySelector('main>iframe')?.contentDocument;
+     if(scenario&&!opened){
+      if(app?.getElementById('design-next')?.sheet&&app.querySelector('#root main')){
+       if(scenario.actions){
+        prepareActions40(app,index).then(ready=>{
+         if(probe!==preview)return;
+         if(!ready){
+          // The appearance launcher may be replaced during initial rendering.
+          // Reacquire it in the same disposable preview, never click Copy itself.
+          if((index===150||index===151)&&step++<2){read47=setTimeout(read,350);return}
+          return skip();
+         }
+         opened=true;tries=0;read47=setTimeout(read,180);
+        }).catch(skip);
+        return;
+       }
+       if(prepareSpecial40(app,index)){
+        opened=true;tries=0;read47=setTimeout(read,250);return;
+       }
+      }
+      if(++tries<75)read47=setTimeout(read,160);else skip();return;
+     }
      if(pin&&app?.getElementById('design-next')?.sheet&&!opened){
       // On narrow layouts the pin action belongs to the task detail, not the "Prikvačeni" filter.
       if(interactionTargets(app,index,sel).nodes.some(el=>visibleArea(app,el)))opened=true;
@@ -1061,11 +1176,22 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
       if(trigger){opened=true;trigger.click();read47=setTimeout(read,320);return}
       if(local){if(++tries<14)read47=setTimeout(read,120);else skip();return}
      }
+     // WEB selects its initial task asynchronously. Only in this disposable
+     // preview, select a neighbouring task if that selection hid the overdue label.
+     if(scenario&&index===175&&!step&&app){
+      const due=app.querySelector('li[data-kind]>button[id^="mz-"][aria-expanded=true] [data-task-status][data-late=true]');
+      if(due&&!due.getClientRects().length){
+       const other=[...app.querySelectorAll('li[data-kind]>button[type=button][id^="mz-"][aria-expanded=false]:not(:disabled)')].find(b=>b.offsetWidth);
+       if(other){step++;other.click();read47=setTimeout(read,350);return}
+      }
+     }
+     prepareSearch40(app,opened);
      const candidates=app?.getElementById('design-next')?.sheet&&(interactionTargets(app,index,sel)?.nodes??measure48(app,index,trial,sel)).filter(el=>el.getClientRects().length&&el.checkVisibility?.({visibilityProperty:true})!==false);
      const node=candidates&&(candidates.find(el=>visibleArea(app,el,index===218))||candidates[0]);
-     if(!node){if(++tries<(opened?7:25))read47=setTimeout(read,150);else skip();return}
+     // WEB can mount the shell before its lazy controls and styles are ready.
+     if(!node){if(++tries<(scenario?75:opened?7:25))read47=setTimeout(read,150);else skip();return}
      node.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
-     if(!visibleArea(app,node,index===218)){if(++tries<9)read47=setTimeout(read,150);else skip();return}
+     if(!visibleArea(app,node,index===218)){if(++tries<(scenario?75:9))read47=setTimeout(read,150);else skip();return}
      if(!local)cache47.set(device+'|'+document.getElementById('role').value+'|'+index+'|'+sel,next.value);
      probe=null;cancelProbe();detach();clearDetail();preferred=null;identity=null;
      home47=live;home47.style.visibility='hidden';home47.inert=true;
@@ -1101,6 +1227,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
    if(open)localPanel.wasOpen=true;
    else if(localPanel.wasOpen){clearTimeout(localPanel.timer);localPanel=null;back47.hidden=true;route.hidden=false;q('.inspect39').hidden=false;paused47=true;cancelProbe()}
   }
+  prepareSearch40(app,localPanel?.app===app);
   const interaction=interactionTargets(app,index,sel);
   if(!interaction&&transient54(sel)&&!app.querySelector(match(sel))){
    say(sel.includes(':focus-visible')?'Pritisni Tab u pregledu za prikaz fokusa.':sel.includes(':hover')?'Prijeđi mišem preko kartice u pregledu.':'Drži pritisnutu kontrolu u pregledu · '+names[index]);return;
@@ -1136,6 +1263,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
    holes.push([box.left+x*sx-pad,box.top+top*sy-pad,(right-x)*sx+2*pad,(bottom-top)*sy+2*pad]);
   }
   if(!holes.length){
+   if(index>=235&&index<=237&&!localPanel&&app.querySelector('dialog[open] input[type=search]')){say('Upiši dio naziva za isticanje pronađenog teksta.');return}
    if(index===219&&!win.matchMedia('(max-width:700px),(pointer:coarse)').matches){say('Ova postavka vrijedi na mobitelu ili dodirnom uređaju.');return}
    if(interaction&&seen47){say(interaction.hint);return}
    if(!seen47&&!paused47&&!moved47&&first47){
@@ -1151,6 +1279,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
    if([31,220,221].includes(index)&&app.querySelector('[data-view="Mreža"] ul:has(>li[data-kind])')){
     say('Odabrana vrijednost ne mijenja raspored pri ovoj širini.');return;
    }
+   if(scenario40(index)){locate(selector);return}
    if(subview()){
     if(index===217&&!win.matchMedia('(max-width:700px),(pointer:coarse)').matches){say('Donji panel vrijedi na mobitelu ili dodirnom uređaju.');return}
     if(openLocal(app))return;
@@ -1199,7 +1328,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   const ready48=()=>{scheduleFocus();queueDetail(120)};
   const css48=app.getElementById('design-next');css48?.addEventListener('load',ready48);
   const mo=focusObserver48=new MutationObserver(records=>{scheduleFocus();if(records.some(r=>r.type==='childList'&&r.target.closest?.('#root')))queueDetail(200)});
-  mo.observe(app.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','open','hidden','aria-expanded','data-theme','data-dragging','data-drag-over','aria-grabbed','aria-disabled','aria-selected']});
+  mo.observe(app.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','open','hidden','aria-expanded','data-theme','data-dragging','data-drag-over','data-nav-moving40','data-nav-over40','data-nav-source40','aria-grabbed','aria-disabled','aria-selected']});
   const ro=new ResizeObserver(scheduleFocus);ro.observe(app.documentElement);
   const events=['scroll','toggle','transitionend','animationend','input','resize'];
   for(const name of events)app.defaultView.addEventListener(name,scheduleFocus,true);
