@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { join, relative } from "node:path";
+import { join, relative, sep } from "node:path";
 import { describe, expect, it } from "vitest";
 
 // The interface is written with one scale: --fs-* sizes, three weights and the interface family. The letters on
@@ -81,12 +81,12 @@ function offScale(file: string, css: string): string[] {
 
 const cssFiles = DIRS.flatMap((dir) => readdirSync(join(root, dir), { recursive: true, encoding: "utf8" })
   .filter((name) => name.endsWith(".css")).map((name) => join(root, dir, name)))
-  .filter((file) => !SKIPPED.test(file));
+  .filter((file) => !SKIPPED.test(file.split(sep).join("/")));
 
 describe("the application's type scale", () => {
   it("has no size or weight off the scale outside the sheet", () => {
     expect(cssFiles.length).toBeGreaterThan(400);
-    expect(cssFiles.flatMap((file) => offScale(relative(root, file), readFileSync(file, "utf8")))).toEqual([]);
+    expect(cssFiles.flatMap((file) => offScale(relative(root, file).split(sep).join("/"), readFileSync(file, "utf8")))).toEqual([]);
   });
 
   it("catches a new size, weight or family, and leaves the sheet alone", () => {
