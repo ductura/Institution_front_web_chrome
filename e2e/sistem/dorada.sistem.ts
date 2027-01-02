@@ -137,6 +137,10 @@ test('Dorada: dvije predaje s obveznom izjavom, odgovor s mobitela i zasebno pri
     });
     const account = await signInUnenrolledStudent(student);
     const path = await enrolFirstCourseAndStartWork(student, code, assignmentId);
+    const submission = '/api/v1/student/assignments/' + assignmentId + '/submission';
+    const initialReceipt = await student.request.get(submission);
+    expect(initialReceipt.status()).toBe(200);
+    expect(await initialReceipt.json()).toEqual({ state: 'none' });
     // R-43: a whole middle insertion, long enough to omit without recreating a previous submission.
     const opening = 'Kišni vrt kratko zadržava vodu.';
     const offline = ' Tlo polako upija vlagu.';
@@ -156,7 +160,7 @@ test('Dorada: dvije predaje s obveznom izjavom, odgovor s mobitela i zasebno pri
           const actual = await action();
           flow.push(['AR0.2', stage, role, expected, actual, 'prolaz']);
         } catch (error) {
-          flow.push(['AR0.2', stage, role, expected, String(error).split('\n')[0], 'blokada']);
+          flow.push(['AR0.2', stage, role, expected, String(error).split('\n', 1)[0] ?? 'Nepoznata pogreška', 'blokada']);
           throw error;
         }
       };
@@ -171,11 +175,11 @@ test('Dorada: dvije predaje s obveznom izjavom, odgovor s mobitela i zasebno pri
           }
           if (stage === 'povrat') await expect(student.getByRole('button', { name: 'Nastavi pisati' }).first()).toBeVisible();
           else await expect(student.getByRole('heading', { name: /^Predano / })).toBeVisible();
-          const receipt = await student.request.get('/api/v1/student/assignments/' + assignmentId + '/submission');
+          const receipt = await student.request.get(submission);
           expect(receipt.status()).toBe(200);
           if (stage === 'povrat') {
             expect(await receipt.json()).toEqual({ state: 'none' });
-            const history = await student.request.get('/api/v1/student/assignments/' + assignmentId + '/submission/history');
+            const history = await student.request.get(submission + '/history');
             expect(history.status()).toBe(200);
             expect((await history.json()).events).toContainEqual(expect.objectContaining({
               kind: 'submission', attempt: 1, revision: first.revision, submissionId: firstId,
@@ -383,17 +387,20 @@ test('Dorada: dvije predaje s obveznom izjavom, odgovor s mobitela i zasebno pri
     expect(mine.plans).toMatchObject([{ revision: first.revision, items: [{ text: comment, steps: [
       { seq: 1, kind: 'response', state: 'revised', text }, { seq: 2, kind: 'decision', state: 'accepted' },
     ] }] }]);
-    const submission = '/api/v1/student/assignments/' + assignmentId + '/submission';
     const [current, history] = await Promise.all([student.request.get(submission), student.request.get(submission + '/history')]);
     await expect(current).toBeOK();
     await expect(history).toBeOK();
     expect((await current.json()).receipt.payload).toMatchObject({ ...second, submissionId: secondId });
     const { events } = await history.json();
-    expect(events).toHaveLength(2);
-    expect(events).toEqual(expect.arrayContaining([
-      expect.objectContaining({ kind: 'submission', attempt: 1, revision: first.revision, submissionId: firstId }),
-      expect.objectContaining({ kind: 'submission', attempt: 2, revision: second.revision, submissionId: secondId }),
-    ]));
+    const expectedEvents = [
+      { kind: 'submission', attempt: 1, revision: first.revision, submissionId: firstId },
+      { kind: 'submission', attempt: 2, revision: second.revision, submissionId: secondId },
+    ];
+    const matchHistory = (actual: unknown[]) => {
+      expect(actual).toHaveLength(expectedEvents.length);
+      expect(actual).toEqual(expect.arrayContaining(expectedEvents.map(event => expect.objectContaining(event))));
+    };
+    matchHistory(events);
 
     // A completed plan leaves the latest submission undecided for both readers.
     const receipt = app('/student/radni-prostor/' + assignmentId + '/predaja/potvrda');
@@ -512,27 +519,50 @@ test('Dorada: dvije predaje s obveznom izjavom, odgovor s mobitela i zasebno pri
       await Promise.all([checkLastPage(student, path), checkLastPage(teacher, teacherPath)]);
     });
 
-    await test.step('Nakon ponovne prijave autor provjerava obje verzije, a nastavnik važeću P2', async () => {
+    await test.step('Nakon ponovne prijave obje uloge provjeravaju predaje, ovlasti i radnje', async () => {
       const author = await browser.newPage({ baseURL: webOrigin });
       const reviewer = await browser.newPage({ baseURL: webOrigin });
       try {
         await Promise.all([signInDemoStudent(author, account), signInThroughPreloader(reviewer, 'demo-teacher')]);
         await expectDemoSession(reviewer, 'teacher');
         const headers = { 'ductus-protocol': '1' };
-        for (const saved of [first, second]) {
-          const version = await author.request.get(work + '/versions/' + saved.revision, { headers });
-          expect(version.status()).toBe(200);
-          const body = await version.json();
-          expect(body.revision).toBe(saved.revision);
-          expect(createHash('sha256').update(body.document).digest('hex')).toBe(saved.artifactSha256);
+        const teacherVersions = '/api/v1/teacher/works/' + encodeURIComponent(first.documentId) + '/submission-versions/';
+        for (const [saved, attempt] of [[first, 1], [second, 2]] as const) {
+          const teacherVersion = teacherVersions + saved.revision;
+          const [own, reviewed, denied] = await Promise.all([
+            author.request.get(work + '/versions/' + saved.revision, { headers }),
+            reviewer.request.get(teacherVersion, { headers }),
+            author.request.get(teacherVersion, { headers }),
+          ]);
+          expect([own.status(), reviewed.status(), denied.status()]).toEqual([200, 200, 404]);
+          const ownVersion = await own.json();
+          const reviewedVersion = await reviewed.json();
+          expect(ownVersion.revision).toBe(saved.revision);
+          expect(reviewedVersion).toMatchObject({ revision: saved.revision, round: attempt, current: attempt === 2 });
+          expect(createHash('sha256').update(ownVersion.document).digest('hex')).toBe(saved.artifactSha256);
+          expect(reviewedVersion.document).toBe(ownVersion.document);
         }
-        const latest = await author.request.get('/api/v1/student/assignments/' + assignmentId + '/submission');
-        expect(latest.status()).toBe(200);
+        const [latest, authorHistory] = await Promise.all([
+          author.request.get(submission, { headers }), author.request.get(submission + '/history', { headers }),
+        ]);
+        expect([latest.status(), authorHistory.status()]).toEqual([200, 200]);
         expect((await latest.json()).receipt.payload).toMatchObject({ ...second, submissionId: secondId });
+        matchHistory((await authorHistory.json()).events);
         await reviewer.goto(teacherPath);
         await expect(reviewer.locator('p[data-node-id]').filter({ hasText: original }).first()).toHaveText(original + addition, { timeout: 30_000 });
         await Promise.all([author.goto(receipt), openHistory(reviewer)]);
-        await Promise.all([check(author), check(reviewer)]);
+        const compareAfterSignIn = async (page: Page) => {
+          await check(page);
+          await expect(decision(page).getByRole('button', { name: 'Prihvati cijeli rad' })).toHaveCount(0);
+          const comparison = page.locator('details').filter({ has: page.getByText('Usporedi predaje', { exact: true }) });
+          await comparison.getByText('Usporedi predaje', { exact: true }).click();
+          await expect(comparison.getByLabel('Ranija predaja')).toHaveValue(firstId);
+          await expect(comparison.getByLabel('Kasnija predaja')).toHaveValue(secondId);
+          await comparison.getByRole('button', { name: 'Usporedi tekst' }).click();
+          await expect(comparison.getByText('Prije', { exact: true }).locator('..')).toHaveText('Prije' + original);
+          await expect(comparison.getByText('Poslije', { exact: true }).locator('..')).toHaveText('Poslije' + original + addition);
+        };
+        await Promise.all([compareAfterSignIn(author), compareAfterSignIn(reviewer)]);
       } finally {
         await Promise.all([author.close(), reviewer.close()]);
       }
