@@ -1,7 +1,8 @@
 import { afterEach, beforeAll, describe, expect, it } from "vitest";
 
-import { CODE_LANGUAGES as SCHEMA_LANGUAGES, OFFERED_CODE_LANGUAGES as SCHEMA_OFFERED } from "../../../../../editor-core/src/document/document/schema";
-import { CODE_LANGUAGES, OFFERED_CODE_LANGUAGES, isCodeLanguage, languageChoices, highlightRanges, lineCount, rangesFromHtml, loadHighlightEngine, setHighlightEngine } from "./highlight.ts";
+import { CODE_LANGUAGES as SCHEMA_LANGUAGES } from "../../../../../editor-core/src/document/document/schema";
+import { CODE_LANGUAGES, isCodeLanguage, highlightRanges, lineCount, rangesFromHtml, loadHighlightEngine, setHighlightEngine } from "./highlight.ts";
+import { codeBlockHr } from "./messages.hr.ts";
 
 afterEach(() => setHighlightEngine(null));
 
@@ -44,14 +45,12 @@ describe("highlightRanges", () => {
     expect(highlightRanges("int x;", "C++")).toBeNull();
     expect(highlightRanges("module m; endmodule", "systemverilog")).toBeNull();
   });
-  it("ED-POB-147: new languages are read and coloured but not offered; a block that has one keeps it", () => {
-    expect([...OFFERED_CODE_LANGUAGES]).toEqual([...SCHEMA_OFFERED]);
-    for (const language of ["assembly", "bash", "csharp", "go", "julia", "kotlin", "php", "rust", "swift", "typescript"] as const) {
-      expect(isCodeLanguage(language), language).toBe(true);
-      expect(languageChoices(null), language).not.toContain(language);
-      expect(languageChoices(language)).toEqual([...OFFERED_CODE_LANGUAGES, language]);
+  it("ED-POB-147: every language of the schema is offered and has its own grammar", () => {
+    expect([...CODE_LANGUAGES]).toEqual([...SCHEMA_LANGUAGES]);
+    for (const language of CODE_LANGUAGES) {
+      expect(codeBlockHr.languageNames[language], language).toBeTruthy();
+      expect(highlightRanges("x = 1", language), language).not.toBeNull();
     }
-    expect(languageChoices("c")).toEqual(OFFERED_CODE_LANGUAGES);
   });
   it("maps a keyword to the right characters", () => {
     const code = "const x = 1;";

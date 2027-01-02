@@ -70,6 +70,7 @@ const forksOnly = [
   // The sheet's blocks go through the same plain-object document check.
   "src/host/editor/export/field-readers.test.ts",
   "src/host/editor/export/music-readers.test.ts",
+  "src/host/editor/export/horizontal-rule-readers.test.ts",
   "src/host/shared/work-paper/paper-formula-numbers.test.ts",
   "src/host/slides/editor/SlideEditor.test.ts",
   "src/host/slides/editor/editor-model.test.ts",

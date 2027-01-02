@@ -352,7 +352,7 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
             startContent={startContentFor(readTemplate)}
             statusExtra={<StatusExtras />} statusZoom={<><StatusZoom /><StatusTools /></>} statusProfile={institutionSlug ? institutionSlug.toUpperCase() : null} statusTrailing={<SelfNoteStatus workId={assignmentId} bare />} footnoteDialog={FootnoteDialogHost}
             toolbar={(ctx) => <><StudentToolbar {...ctx} openStyle={openStyleDialog} /><CodeRunMount assignmentId={assignmentId} />
-              <SelectionBubbleHost replayHref={studentReplay} workId={assignmentId} confirmedWorkSchemaVersion={ctx.confirmedWorkSchemaVersion} underlineAvailable={ctx.underlineAvailable} />
+              <SelectionBubbleHost replayHref={studentReplay} workId={assignmentId} workType={read.workType} confirmedWorkSchemaVersion={ctx.confirmedWorkSchemaVersion} underlineAvailable={ctx.underlineAvailable} />
               <PasteOffers>
                 {/* ED-76: a paste that holds a quote from the source notebook offers its citation. */}
                 <PasteSourceHost documentId={ctx.documentId} />

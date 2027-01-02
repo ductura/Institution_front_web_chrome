@@ -128,6 +128,7 @@ export async function buildPrintHtml(input: DocxInput, title: string): Promise<P
         return `<div class="box">${node.children.map((p, i) => `<p>${i === 0 ? `<b>${name}</b> ` : ""}${inline(p.children)}</p>`).join("")}</div>`;
       }
       case "pageBreak": return '<div class="break"></div>';
+      case "horizontalRule": return "<hr>";
       case "table": {
         const alignment = tableAlignment(node);
         const rows = node.rows.map((row, r) => `<tr${(node.rowHeights?.[r] ?? 0) > 0 ? ` style="height:${node.rowHeights![r]}pt"` : ""}>${row.map((cell, c) => {

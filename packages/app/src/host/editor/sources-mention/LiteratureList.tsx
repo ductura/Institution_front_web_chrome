@@ -78,11 +78,17 @@ function useDoc(): Doc | null {
 
 /** The sample's `row citationStyle`: the style in use, read from the institution's setting of the assignment. */
 function StyleRow({ assignmentId }: { assignmentId: string }) {
-  const shown = effectiveStyle(useInstitutionStyle(assignmentId));
+  const read = useInstitutionStyle(assignmentId);
+  const shown = effectiveStyle(read);
+  const known = read.kind === "style" || read.kind === "footnote" ? read : null;
+  // A faculty style nobody confirmed is not selected for the student (ED-POB-107); the student's own choice is.
+  const value = known === null || (known.unconfirmed && known.faculty !== undefined) ? "" : shown.footnote ? FOOTNOTE_STYLE_ID : shown.id;
   const name = shown.footnote ? citationStyleText.footnoteName : shown.label === null && shown.note !== null ? shown.note : styleNameOf(shown.id);
   return <>
     <Row icon="Quote" title={t.citationStyle} small={shown.unconfirmed && shown.label !== null ? `${name}. ${citationStyleText.unconfirmed}` : name} />
-    {shown.unconfirmed ? <StyleChoice assignmentId={assignmentId} value={shown.label === null ? "" : shown.footnote ? FOOTNOTE_STYLE_ID : shown.id} /> : null}
+    {known !== null || read.kind === "unknown"
+      ? <StyleChoice assignmentId={assignmentId} value={value} confirmed={known !== null && !known.unconfirmed} faculty={known?.faculty} />
+      : null}
   </>;
 }
 

@@ -39,7 +39,7 @@ const TEXT_BLOCKS: ReadonlyMap<unknown, TextNode["type"]> = new Map([
   ["paragraph", "paragraph"], ["heading", "heading"], ["bulletItem", "bulletItem"], ["orderedItem", "paragraph"], ["quote", "quote"],
 ]);
 /** Blocks of document v4 and v5 whose words the server does not count. */
-const OTHER_BLOCKS: ReadonlySet<unknown> = new Set(["codeBlock", "table", "image", "formula", "pageBreak", "music"]);
+const OTHER_BLOCKS: ReadonlySet<unknown> = new Set(["codeBlock", "table", "image", "formula", "pageBreak", "horizontalRule", "music"]);
 /** Inline nodes without a text of their own: a source cited as a node, and the others of document v3 to v5. */
 const ATOMS: ReadonlySet<unknown> = new Set(["citation", "footnote", "crossReference", "inlineFormula", "field"]);
 /** An atom adds no word but separates the text on its two sides, as in documentWordCount. */

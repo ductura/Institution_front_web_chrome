@@ -1,6 +1,7 @@
 import type { RingItem } from "@ductura/ui";
 import { BLOCK_TOOL_IDS } from "./block-tools";
 import type { RingTools } from "./ring-tools";
+import { inWorkOrder } from "./work-order";
 import { ringHr as t } from "./messages.hr";
 
 const KEY = "ductura.editor.ring-tools.v1";
@@ -68,7 +69,9 @@ export function defaultTools(tools: RingTools): readonly RingItem[] {
   const offer = tools.items.filter(item => item.id !== "table-grid");
   const profile: readonly string[] | undefined = tools.profileTools;
   const formula = profile && offer.find(item => item.id === "formula");
-  const rest = formula ? offer.filter(item => item !== formula) : offer;
+  // Only the empty line is ordered by the kind of work; the text's and the cell's tools keep one order.
+  const ordered = ringContext(tools) === "line" ? inWorkOrder(offer, tools.workType) : offer;
+  const rest = formula ? ordered.filter(item => item !== formula) : ordered;
   const led = formula && profile.includes("formula") ? [formula, ...rest] : rest;
   const own = (item: RingItem) => !!tools.block && (BLOCK_TOOL_IDS as readonly string[]).includes(item.id);
   return [...led.filter(own), ...led.filter(item => !own(item))].slice(0, MAX_FAVOURITES);
