@@ -30,7 +30,11 @@ export function CommentChange({ thread, expand }: { thread: CommentThread; expan
   const review = useContext(TextContext);
   const { anchor, revision } = thread;
   if (!review || !anchor || revision === null || thread.comments[0]?.role !== "teacher" ||
-      !thread.comments[0].body || (review.edition !== "live" && review.edition <= revision)) return null;
+      !thread.comments[0].body || (review.edition !== "live" && review.edition < revision)) return null;
+  // OC-51: the comment's own version is shown, so there is no later change to open: say so.
+  if (review.edition === revision) return <div className={s.change} data-comment-change="">
+    <p role="note">Komentar je na prikazanoj verziji, pa nema izmjena za usporedbu.</p>
+  </div>;
   // A rewritten quote may no longer resolve. Only the original block id can link the paragraphs.
   const block = review.blocks.get(anchor.nodeId);
   // A submitted comparison belongs to exactly the text we asked about. Live

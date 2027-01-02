@@ -41,6 +41,13 @@ it("never matches identical text in a different block or compares backwards", as
   expect(readEarlierPlace).not.toHaveBeenCalled();
 });
 
+it("says that there is no change to open on the comment's own version (OC-51)", () => {
+  render(quote, id, 3);
+  expect(host.querySelector("button")).toBeNull();
+  expect(host.textContent).toBe("Komentar je na prikazanoj verziji, pa nema izmjena za usporedbu.");
+  expect(readEarlierPlace).not.toHaveBeenCalled();
+});
+
 it("retries an unavailable read and updates the comparison with the displayed text", async () => {
   vi.mocked(readEarlierPlace).mockResolvedValueOnce({ kind: "unavailable" }).mockResolvedValueOnce(found);
   render();
