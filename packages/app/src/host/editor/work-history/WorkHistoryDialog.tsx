@@ -22,7 +22,8 @@ import { workHistoryHr as t } from "./messages.hr";
 import { versionChange, type VersionChange } from "./version-change";
 import { DeviceCopyRows, DeviceCopyView, type DeviceCopies, type DeviceCopy } from "./DeviceCopies";
 import { ChangePaper, TextPaper } from "./VersionPaper";
-import { historyRows, refreshed, versionAt, withOlder, type HistoryRow, type VersionPages } from "./work-history";
+import { VersionNoteField, VersionPair, type VersionNotesPort } from "./VersionExtras";
+import { historyRows, refreshed, versionAt, withOlder, type HistoryRow, type NamedVersion, type VersionPages } from "./work-history";
 import styles from "./WorkHistory.module.css";
 import { OglEntry, OglIcon, OglNote, OglScope, oglStyles as o } from "../../../../../../src/components/editor/ogl-dialog/parts";
 import { keepFocusRef } from "../keep-focus";
@@ -59,6 +60,8 @@ export type WorkHistoryDialogProps = {
   readonly deviceCopies?: DeviceCopies;
   /** What else belongs to the work's history, under its lists (imports). */
   readonly children?: ReactNode;
+  /** The student's own notes on named versions; a teacher's history has none. */
+  readonly notes?: VersionNotesPort;
 };
 
 /** A list read again keeps the older pages already asked for; a read that failed hides the list and says so. */
@@ -67,7 +70,7 @@ const again = (now: List, next: Exclude<List, null>): List =>
 
 type Compared = { readonly row: HistoryRow; readonly result: Unread | VersionChange };
 
-export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, replayHref, canSave = false, readers = "unknown", saveCheckpoint = postTimeMachineCheckpoint, readCurrent, format, restore, paragraphs, deviceCopies = [], children }: WorkHistoryDialogProps) {
+export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, replayHref, canSave = false, readers = "unknown", saveCheckpoint = postTimeMachineCheckpoint, readCurrent, format, restore, paragraphs, notes, deviceCopies = [], children }: WorkHistoryDialogProps) {
   const { region, date } = useRegion("hr");
   const [selectedDevice, setDevice] = useState<DeviceCopy | null>(null);
   // Local ids can repeat in another person's journal. Only show the very object from this read.
@@ -253,6 +256,10 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, 
     </ul>
   );
   const viewed = shown?.row ?? compared?.row ?? null;
+  // A note belongs to a version the student named; the server refuses one anywhere else.
+  const noteField = notes !== undefined && viewed !== null && list !== null && typeof list !== "string"
+    && list.versions.some((v: NamedVersion) => v.kind === "checkpoint" && v.revision === viewed.revision && v.name !== undefined)
+    ? <VersionNoteField key={`note-${viewed.revision}`} documentId={documentId} revision={viewed.revision} port={notes} /> : null;
   // An answer already read in the view goes with it; one that comes after leaving, or about another version, stands on the list.
   const leave = () => { setShown(null); setCompared(null); if (restore?.busy !== true && restore?.refusal?.from === viewed?.revision) restore?.dismiss(); };
   // Only an earlier version can be restored; the newest one is already the text of the work.
@@ -299,27 +306,35 @@ export function WorkHistoryDialog({ open, onClose, documentId, port, onCompare, 
           : list === "signedOut" ? <OglNote role="alert">{t.signedOut}</OglNote>
           : shown !== null ? (
             <>
+              <VersionPair key={`pair-${shown.row.revision}`} row={shown.row} rows={rows} documentId={documentId} version={port.version} format={format}>{(tool) => (<>
               <div className={styles.head}>
                 <div className={`${o.flex} ${o.wrap}`}>
                   {readCurrent === undefined ? null
                     : <button type="button" className={o.soft} onClick={() => { const { row } = shown; setShown(null); void compare(row); }}><OglIcon name="Columns2" />{t.showChanges}</button>}
                   {typeof shown.text !== "string" && replayVersion(shown.row)}
+                  {tool}
                 </div>
               </div>
               <VersionTextView shown={shown} format={format} />
+              </>)}</VersionPair>
               {paragraphRows}
+              {noteField}
               {foot}
             </>
           )
           : compared !== null ? (
             <>
+              <VersionPair key={`pair-${compared.row.revision}`} row={compared.row} rows={rows} documentId={documentId} version={port.version} format={format}>{(tool) => (
               <CurrentComparisonView compared={compared} restorable={restorable} format={format} tools={(
                 <div className={`${o.flex} ${o.wrap}`}>
                   <button type="button" className={o.soft} onClick={() => void show(compared.row)}><OglIcon name="FileText" />{t.showText}</button>
                   {typeof compared.result !== "string" && replayVersion(compared.row)}
+                  {tool}
                 </div>
               )} />
+              )}</VersionPair>
               {paragraphRows}
+              {noteField}
               {foot}
             </>
           )

@@ -6821,4 +6821,19 @@ export type MigrationOperations = {
     success: { status: 200; body: { "receipt": { "payload": { "receiptSchema": "ductus-submission-receipt-v4"; "submissionId": string; "evidenceDomainId": string; "principalId": string; "assignmentId": string; "assignmentVersion": number; "documentId": string; "evidencePackageId": string; "revision": number; "artifactSha256": string; "evidenceRecord": "continuity_not_confirmed"; "requestedAt": string; "dueAt": string; "afterDeadline": boolean; "signedAt": string }; "payloadDigestSha256": string; "signature": { "algorithm": "Ed25519"; "keyId": string; "keyVersion": string; "signatureEncoding": "raw"; "signatureBase64Url": string } } | null }; headers: {  } };
     errorCode: "unauthorized" | "not_found" | "unavailable";
   };
+// ED-POB-54: work.version-notes.get and work.version-note.put from Institution_server 04410df9 (API 1.669.0).
+  "work.version-notes.get": {
+    params: { "documentId": string };
+    query: { "beforeRevision"?: string };
+    body: undefined;
+    success: { status: 200; body: { "notes": ({ "revision": number; "note": string })[]; "nextBeforeRevision": number | null }; headers: {  } };
+    errorCode: "unauthorized" | "not_found" | "invalid_input" | "unavailable";
+  };
+  "work.version-note.put": {
+    params: { "documentId": string; "revision": string };
+    query: undefined;
+    body: { "note": string | null };
+    success: { status: 200; body: { "revision": number; "note": string | null }; headers: {  } };
+    errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "not_found" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "unavailable";
+  };
 };
