@@ -315,8 +315,10 @@ function mountPanels(d,panel,el){
 // Private Design Live only. Preferences cascade from standard to the current screen.
 const groups=['2.1 Izgled','2.2 Kretanje','2.3 Dijalozi','2.4 Kontrole','2.5 Pretraživanje i filtri','2.6 Raspored','2.7 Navigacija','2.8 Povratne informacije'];
 const steps=[0,4,6,8,10,12,16,20,24],space=[0,2,4,6,8,10,12,14,16];
+// A row, tab, date or disclosure has its own styling even when implemented as a button.
+const actions48=':is(button,[role=button],a[class*="_btn_"],a[class*="_button_"],a[class*="_primary_"],a.btn):not([role=switch],[role=tab],[role=checkbox],[role=option],[role=menuitem],[role=gridcell],[aria-expanded],[aria-label^="Zatvori"],[data-day],[data-date],[data-slot],li[data-kind]>button,nav button,.pfSetting,.sectionLink,button:has(time),button:has([datetime]),button[aria-pressed]:not([class*="_btn_"]))';
 const extra=[
- [3,'Kutovi gumba','button:not([role=switch])','border-radius',steps],
+ [3,'Kutovi gumba',actions48,'border-radius',steps],
  [3,'Kutovi polja','input:not([type=checkbox],[type=radio],[type=range]),textarea,select','border-radius',steps],
  [3,'Visina unosa','input:is([type=text],[type=email],[type=number]),select','min-height',[44,46,48,50,52,54,56,60,64]],
  [3,'Naglasak kontrola','input:is([type=range],[type=checkbox],[type=radio])','accent-color',['var(--accent)','#55acff','#46d4bf','#bea4ff','#f2bb64','#ff998b','#69c48a','#e987cf','#aab8ca']],
@@ -347,7 +349,7 @@ const input='input:is([type=text],[type=email],[type=number]),textarea,select',r
 const labels=['Bez','Vrlo blago','Blago','Meko','Umjereno','Srednje','Jače','Duboko','Izraženo'];
 const intensity=['0 %','3 %','5 %','8 %','10 %','12 %','15 %','20 %','25 %'];
 const widths=px([0,0.5,1,1.5,2,2.5,3,3.5,4]);
-for(const [g,n,s] of [[3,'Gumb','button:not([role=switch])'],[3,'Polje',input],[4,'Pretraga',search],[4,'Opcija','[role=option],[role=menuitem]'],[5,'Redak',row],[6,'Kartica',tab],[7,'Poruka','[role=alert],[role=status]:not(:empty)']]){
+for(const [g,n,s] of [[3,'Gumb',actions48],[3,'Polje',input],[4,'Pretraga',search],[4,'Opcija','[role=option],[role=menuitem]'],[5,'Redak',row],[6,'Kartica',tab],[7,'Poruka','[role=alert],[role=status]:not(:empty)']]){
  add(g,n+' · tekst',s,'font-weight',weights);
  add(g,n+' · rub',s,'border-width',widths);
  add(g,n+' · sjena',s,'box-shadow',shadows,labels);
