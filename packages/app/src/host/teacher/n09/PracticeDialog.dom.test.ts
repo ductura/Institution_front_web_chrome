@@ -16,6 +16,7 @@ import { n09Messages as m, panelMessages as pm, trackMessages as tm } from "./me
 import { practiceMessages as t } from "./practice.messages.hr";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+vi.mock("@/client/record-state", () => ({ readRecordState: async () => ({ state: "complete" }) }));
 vi.mock("@/components/replay/receipt-read", () => ({ readReceiptReplay: vi.fn() }));
 vi.mock("./usePasteThreshold", () => ({ usePasteThreshold: () => null }));
 vi.mock("../../editor/page-format/use-page-shape", () => ({ usePageShape: () => undefined }));

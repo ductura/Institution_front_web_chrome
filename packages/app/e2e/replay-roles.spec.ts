@@ -37,6 +37,9 @@ for (const role of ["student", "teacher"] as const) {
       ...vectors.find(v => v.route === "teacher.work.get" && v.name === "middle-work")!.response.body,
       documentId: workId, assignmentId, prevDocumentId: null, nextDocumentId: null,
     } }));
+    await page.route(`**/api/v1/works/${workId}/record-state`, r => r.fulfill({
+      headers: { "cache-control": "no-store" }, json: { state: "not_submitted", affected: null },
+    }));
     await page.route("**/api/v1/evidence/replay", r => {
       expect(r.request().postDataJSON()).toEqual({ documentId: workId, from: 0 });
       return r.fulfill({ json: {
