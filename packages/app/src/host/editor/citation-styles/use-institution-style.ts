@@ -21,8 +21,8 @@ import type { ApiCall } from "../../shared/api-call.ts";
 import { rulesChanged, useRulesVersion } from "../rules/work-rules/rules-changed";
 
 export type InstitutionStyle =
-  | { readonly kind: "style"; readonly id: StyleId; readonly style: CitationStyle; readonly unconfirmed?: true; readonly faculty?: string }
-  | { readonly kind: "footnote"; readonly style: CitationStyle; readonly unconfirmed?: true; readonly faculty?: string }
+  | { readonly kind: "style"; readonly id: StyleId; readonly style: CitationStyle; readonly unconfirmed?: true; readonly faculty?: string; readonly assignment?: true }
+  | { readonly kind: "footnote"; readonly style: CitationStyle; readonly unconfirmed?: true; readonly faculty?: string; readonly assignment?: true }
   | { readonly kind: "unknown" }
   | { readonly kind: "fallback"; readonly id: StyleId; readonly style: CitationStyle }
   | { readonly kind: "error" };
@@ -108,7 +108,10 @@ export async function chooseAssignmentStyle(assignmentId: string, style: string)
 export async function liveInstitutionStyle(assignmentId: string): Promise<InstitutionStyle> {
   const documentId = workDocuments.get(assignmentId);
   const own = documentId === undefined ? null : await readWorkStyle(createApi(), documentId);
-  return own ?? readInstitutionStyle(createApi(), assignmentId);
+  if (own !== null) return own;
+  const read = await readInstitutionStyle(createApi(), assignmentId);
+  // The assignment's field does not say whether anyone chose its style: marked, so nothing calls it prescribed.
+  return read.kind === "style" || read.kind === "footnote" ? { ...read, assignment: true } : read;
 }
 
 export function useInstitutionStyle(assignmentId: string): InstitutionStyleRead {

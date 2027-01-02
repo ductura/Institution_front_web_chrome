@@ -39,14 +39,19 @@ async function readCourse(call: Call, documentId: string): Promise<Course | null
   }
 }
 
-function statement(read: TeacherDeclarationRead | null): string {
-  if (read === null) return t.unknown;
+/** What the declaration states; null when it cannot be read. */
+function statement(read: TeacherDeclarationRead | null): string | null {
+  if (read === null) return null;
   if (read.kind === "no_use") return t.notUsed;
   if (read.kind === "pending") return t.none;
   if (read.kind === "withheld" && !read.used) return t.notUsed;
-  if (read.kind !== "ready" && read.kind !== "withheld") return t.unknown;
+  if (read.kind !== "ready" && read.kind !== "withheld") return null;
   return read.uses.length === 0 ? t.used : t.usedFor(read.uses.map((u) => u.purpose).join(", "));
 }
+
+/** OC-49: the same words for the digest beside the rubric; null when the declaration cannot be read. */
+export const readStatement = (call: Call, documentId: string): Promise<string | null> =>
+  createTeacherDeclarationPort(call).readTeacher(documentId).then(statement, () => null);
 
 /** OC-53: beside the criteria, the course's AI rule and level and the student's statement. No points and no verdict. */
 export function AiContext({ documentId, call }: { documentId: string; call: Call }) {
@@ -70,7 +75,7 @@ export function AiContext({ documentId, call }: { documentId: string; call: Call
       <h3>{t.heading}</h3>
       <p>{`${t.policyLabel}: ${shown.course === null ? t.policyUnknown : t.policy[shown.course.policy]}`}</p>
       <p>{`${t.levelLabel}: ${shown.course?.level ?? t.levelUnknown}`}</p>
-      <p>{`${t.statementLabel}: ${statement(shown.read)}`}</p>
+      <p>{`${t.statementLabel}: ${statement(shown.read) ?? t.unknown}`}</p>
     </section>
     </>
   );

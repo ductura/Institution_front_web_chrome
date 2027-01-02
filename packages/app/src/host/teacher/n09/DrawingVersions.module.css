@@ -1,0 +1,8 @@
+.body { display: grid; gap: 16px; }
+.list { display: grid; gap: 12px; padding: 0; list-style: none; }
+.list li { overflow-wrap: anywhere; }
+.list .row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 24px; }
+.now { flex: none; max-height: 45%; overflow: auto; border-top: 1px solid var(--rp-line, var(--line2)); padding-inline: 16px; font-size: 0.875rem; }
+.now summary { padding-block: 12px; cursor: pointer; }
+.now p { margin: 0 0 8px; }
+.now ul { margin: 0; }

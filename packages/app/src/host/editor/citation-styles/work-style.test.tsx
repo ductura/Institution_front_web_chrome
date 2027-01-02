@@ -5,15 +5,17 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { effectiveStyle } from "../bibliography/student/styled-entries";
 import { stubCall } from "../../shared/api-call-stub";
+import { StyleRow } from "../sources-mention/LiteratureList";
 import { StyleChoice } from "./StyleChoice";
 import { chooseWorkStyle, liveInstitutionStyle, noteWorkDocument, readWorkStyle, type ChooseStyleCall, type WorkStyleCall } from "./use-institution-style";
 
 // The field of the assignment says one style and the work another, as a fake server did in the browser specs.
-const server = vi.hoisted(() => ({ work: "apa" }));
-vi.mock("../../../../../../src/client/api.ts", () => ({
-  createApi: () => async (route: string) => ({
+const server = vi.hoisted(() => ({ work: "apa", id: null as string | null, confirmed: true, route: true }));
+vi.mock("../../../../../../src/client/api.ts", async (original) => ({
+  ...(await original<object>()),
+  createApi: () => async (route: string) => route === "work.citation-style.get" && !server.route ? { ok: false, status: 404 } : ({
     ok: true, status: 200,
-    body: route === "work.citation-style.get" ? { id: null, family: server.work, confirmed: true }
+    body: route === "work.citation-style.get" ? { id: server.id, family: server.work, confirmed: server.confirmed }
       : { enabledCheckIds: [], lektaProfileId: null, citationStyle: "fusnote" },
   }),
 }));
@@ -117,6 +119,27 @@ describe("the style menu (ED-POB-107)", () => {
     const { root, select } = await draw(<StyleChoice assignmentId="ogledni-zadatak" value="" />);
     expect([select.value, select.disabled, select.options.length]).toEqual(["", false, 7]);
     await act(async () => root.unmount());
+  });
+
+  it("links the note to the menu", async () => {
+    const { root, select } = await draw(<StyleChoice assignmentId="ogledni-zadatak" value="" />);
+    expect(document.getElementById(select.getAttribute("aria-describedby")!)!.tagName).toBe("SMALL");
+    await act(async () => root.unmount());
+  });
+
+  it("draws the row's menu empty for a faculty style nobody confirmed, and none from the assignment's field", async () => {
+    Object.assign(server, { work: "apa", id: "hr:efri", confirmed: false, route: true });
+    noteWorkDocument("ogledni-zadatak-3", WORK);
+    const own = await draw(<StyleRow assignmentId="ogledni-zadatak-3" />);
+    expect([own.select.value, own.select.disabled]).toEqual(["", false]);
+    await act(async () => own.root.unmount());
+    document.body.innerHTML = "";
+
+    server.route = false;
+    const older = await draw(<StyleRow assignmentId="ogledni-zadatak-3" />);
+    expect(older.select).toBeNull();
+    expect(document.body.textContent).not.toBe("");
+    await act(async () => older.root.unmount());
   });
 
   it("tells a faculty's unconfirmed style from the student's own choice", async () => {

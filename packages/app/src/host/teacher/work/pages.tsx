@@ -93,6 +93,7 @@ import { commentBankPort, draftCommentsPort } from "../comment-bank/port";
 import TeacherDirectEdit from "../direct-edit/TeacherDirectEdit";
 import { TEACHER_EDIT_WRITABLE, teacherEditPort } from "../direct-edit/port";
 import { WorkMilestones } from "../work-milestones/WorkMilestones";
+import { readStatement } from "./rubric/AiContext";
 import { RubricMarks } from "./rubric/RubricMarks";
 import { WorkGrade } from "./rubric/WorkGrade";
 import { ExerciseRubricPublication } from "./rubric/ExerciseRubricPublication";
@@ -284,6 +285,7 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
   const [versions, setVersions] = useState<readonly N11Version[]>([]);
   const summary = useProcessSummary(documentId, current, !stopped);
   const briefPort = useMemo(() => n10Port(current), [current]);
+  const briefStatement = useCallback((id: string) => readStatement(rubricCall, id), [rubricCall]);
   const comments = useComments(documentId, current, !stopped);
   const revoked = stopped || comments.outcome?.kind === "forbidden" || comments.outcome?.kind === "signedOut";
   const forms = useMemo(() => commentDrafts(documentId), [documentId, session.tag, revoked]);
@@ -443,7 +445,8 @@ function LiveReader({ documentId, workHref, session, onAccessLost }: LiveWorkPro
               {showingSubmission && <Suspense fallback={null}><ProcessBrief key={`brief:${documentId}`} documentId={documentId} port={briefPort} assignmentId={facts?.assignmentId ?? null}
                 summaryHref={`${workHref}${VIEWS.summary.suffix}`} receiptHref={receiptHref}
                 replayHref={revoked || view.awaitingPublication ? null : `${workHref}${VIEWS.replay.suffix}`}
-                comments={comments.outcome?.kind === "ok" ? comments.outcome.threads.length : null} /></Suspense>}
+                statement={briefStatement}
+                comments={comments.outcome == null ? undefined : comments.outcome.kind === "ok" ? comments.outcome.threads.length : null} /></Suspense>}
               <RubricMarks replayFacts={revoked || view.awaitingPublication ? null : facts} key={`rubric:${documentId}`} documentId={documentId} call={rubricCall} submission={submission} />
               <WorkGrade key={`grade:${documentId}`} documentId={documentId} call={rubricCall} submission={submission} />
               <ExerciseRubricPublication key={`publication:${documentId}:${session.tag}`}
