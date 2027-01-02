@@ -129,7 +129,7 @@ function ThreadCard({ store, placed, replayHref, chapter, visible, active, onAct
       state={undefined} chapter={chapter || (thread.anchor ? c.state[thread.state] : t.wholeWork)} active={active}
       resolved={thread.state === "resolved"} moreLabel={t.history} headExtra={<>{revision && <span className={studio.version} title={revision}>{revision}</span>}{pin}</>}
       quote={thread.anchor ? cut : place?.quote.slice(0, quoteLength)} quoteTitle={thread.anchor ? threadTitle(thread.anchor.quote) : place ? t.showBlock : undefined}
-      onShowQuote={thread.anchor && range ? () => onShow(range) : place ? () => onShow({ nodeId: place.nodeId, start: 0, end: 0 }) : undefined}
+      onShowQuote={thread.anchor && range ? () => onShow(range) : place ? () => onShow({ nodeId: place.nodeId as TextRange["nodeId"], start: 0, end: 0 }) : undefined}
       rootProps={{
         tabIndex: 0, "data-thread-number": thread.number, "data-kind": kind ?? undefined, "data-state": thread.state, "data-active": active,
         // The name a screen reader says for the card carries who wrote the comment (ED-POB-07).
@@ -138,14 +138,14 @@ function ThreadCard({ store, placed, replayHref, chapter, visible, active, onAct
         onClick: (event) => {
           onActivate();
           if (range && !(event.target as Element).closest("a, button, form, input, textarea, select, [data-comment-change]")) onShow(range);
-          else if (place && !(event.target as Element).closest("a, button, form, input, textarea, select, [data-comment-change]")) onShow({ nodeId: place.nodeId, start: 0, end: 0 });
+          else if (place && !(event.target as Element).closest("a, button, form, input, textarea, select, [data-comment-change]")) onShow({ nodeId: place.nodeId as TextRange["nodeId"], start: 0, end: 0 });
         },
         onKeyDown: (event) => {
           if (event.target !== event.currentTarget || (event.key !== "Enter" && event.key !== " ")) return;
           event.preventDefault();
           onActivate();
           if (range) onShow(range);
-          else if (place) onShow({ nodeId: place.nodeId, start: 0, end: 0 });
+          else if (place) onShow({ nodeId: place.nodeId as TextRange["nodeId"], start: 0, end: 0 });
         },
       }}
       menu={<p className={studio.info}>{c.state[thread.state]}{thread.comments[0] && <>, {entryWho(thread.comments[0], region)}</>}</p>}

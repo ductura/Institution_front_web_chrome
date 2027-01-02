@@ -314,7 +314,7 @@ export async function createPlacedComment(
   const transport = creationTransport(documentId, revision, options);
   if (!transport) return "invalid";
   const result = await createApi(transport)("collaboration.placed-comment.post", {
-    params: {}, query: undefined,
+    params: undefined, query: undefined,
     body: { documentId, body: body.normalize("NFC"), place, revision, ...(kind === undefined ? {} : { kind }) },
   });
   const outcome = createdThread(result, onCreated);

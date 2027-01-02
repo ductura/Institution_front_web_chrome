@@ -250,6 +250,30 @@ test("access and receipt errors show a retry and recover after a fresh read", as
   await expect(page.getByText(/\bPredano\b/)).toBeVisible();
 });
 
+test("ED-POB-57: a comment on a whole formula is written with its place and leads back to it", async ({ page }, info) => {
+  await fakeServer(page);
+  const block = { type: "formula", id: "00000000-0000-4000-8000-0000000000f1", tex: "a+b=c" };
+  const withFormula = canonicalizeJcs({ ...manuscript, schemaVersion: 4, sources: [], nodes: [...manuscript.nodes, block] });
+  await page.route(`**/api/v1/live/${documentId}`, (route) => route.fulfill({
+    contentType: "application/json", body: withFormula,
+    headers: { etag: `"${createHash("sha256").update(withFormula).digest("hex")}"`, "ductus-live-state": "submitted" },
+  }));
+  let sent: unknown = null;
+  await page.route("**/api/v1/placed-comments", (route) => {
+    sent = route.request().postDataJSON();
+    return route.fulfill({ json: { id: "00000000-0000-4000-8000-000000000002" } });
+  });
+  await page.goto(work);
+  const region = page.getByRole("region", { name: comments.title, exact: true });
+  await page.locator("[data-new-comment]").click();
+  const form = page.getByRole("form", { name: comments.newTitle });
+  await form.getByRole("combobox").first().selectOption(`block:${block.id}`);
+  await form.getByRole("textbox").fill("Objasnite oznake u formuli.");
+  await page.screenshot({ path: info.outputPath("komentar-na-formulu.png") });
+  await form.getByRole("button", { name: comments.newSubmit }).click();
+  await expect.poll(() => sent).toMatchObject({ documentId, place: { type: "node", nodeId: block.id, quote: "a+b=c" } });
+});
+
 test("the anchored comment is shown after the server confirms and returns it", async ({ page }) => {
   await fakeServer(page);
   const comment = "Pojasnite kako ste odabrali primjere vrtova.";
