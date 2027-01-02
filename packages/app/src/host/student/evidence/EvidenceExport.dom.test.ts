@@ -79,6 +79,9 @@ describe("EvidenceExport", () => {
     expect(el.textContent).toContain("Potpisi potvrda odnose se na odsječke.");
     expect(el.textContent).toContain("Dopune i prigovori provjeravaju se prema popisu datoteka u izvozu.");
     expect(el.textContent).toContain("nije dokaz autorstva");
+    const limits = el.querySelector("[data-record-limits]");
+    expect(limits?.textContent).toContain("promjena jednog znaka");
+    expect(limits?.textContent).toContain("je li tekst generirala umjetna inteligencija. Diktiranje samo po sebi to ne dokazuje");
     expect(transport).not.toHaveBeenCalled();
     // The same section stands on a submitted work's page: it claims no state of the submission (review thread on #2124).
     expect(t.notSubmission).not.toMatch(/nepredan|nije predan/u);

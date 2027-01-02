@@ -5,7 +5,7 @@ export const recordLimitsEn: RecordLimitsWords = {
   title: "What the record does not see or show",
   notSeen: "Not part of the record",
   notSeenItems: [
-    "which key was pressed or how long it was held",
+    "which key was pressed or how long it was held. The record can show a change to a single character",
     "other tabs, applications and the screen, or whether the window is full screen",
     "the clipboard, except what the student pastes",
     "the IP address and information about the device",
@@ -16,6 +16,7 @@ export const recordLimitsEn: RecordLimitsWords = {
   notShownItems: [
     "who was at the device. Ductura does not recognise a person by voice or handwriting",
     "why something was changed or how much effort went into it",
+    "whether AI generated the text. Dictation alone does not prove that it did",
     "what a pause, typing speed or a large insertion means. A pause and a burst of text are not a sign that something is wrong",
     "whether a paste, an import or a missing part of the history was anything not permitted. Pasted or imported text can be the student's own",
   ],
