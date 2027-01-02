@@ -72,6 +72,7 @@ export default function OutcomePanel({ line, workHref, declarationHref, onBack, 
         )}
         {line.offer === "back" && <Button onClick={onBack}>{t.back}</Button>}
         {gaveUp && <ProblemReportHelp triggerClass={main} />}
+        {page && line.offer === "receipt" && <StepLink href={`${workHref}/predaja/potvrda`}>{t.openReceipt}</StepLink>}
         {onlyWork && work}
         {line.offer === "declaration" && <StepLink className={main} href={declarationHref}>{t.openDeclaration}</StepLink>}
       </StepActions>

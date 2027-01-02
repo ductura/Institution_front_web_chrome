@@ -5,6 +5,14 @@
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createRequire } from "node:module";
+import { resolve } from "node:path";
+
+import vectors from "../../../../../../../src/client/migration-contract-vectors.generated.json" with { type: "json" };
+import type { SubmissionReceipt, SubmitInput } from "../../../../../../../src/client/submission";
+import { emptyDocument, newNodeId, paragraphNode, textNode } from "../../../../../../editor-core/src/document/document";
+import { AtomicDexieJournal } from "../../../../../../editor-core/src/journal/atomic-dexie-journal";
+import type { readReceiptDraft } from "./receipt-draft";
 
 import { ASSIGNMENT, CONFIRMED, DRAFT, gateServer } from "../summary/declaration-gate.fixture";
 import { submitText as t } from "./messages.hr";
@@ -15,6 +23,9 @@ import { rehearsalMessagesHr as r } from "../../../../../../../src/components/ed
 const push = vi.fn();
 const submitWork = vi.fn();
 const readSubmissionState = vi.fn();
+const draftMark = vi.fn<typeof readReceiptDraft>();
+const initialWork = { kind: "ready", documentId: "izmisljeni-dokument-1", revision: 2, nodes: [{ type: "paragraph", children: [{ text: "Ogledni tekst rada.", marks: [] }] }] };
+let work = initialWork;
 const hasNewer = vi.fn(async (_documentId: string) => false);
 const router = { push };
 const hostContext = { base: "" };
@@ -23,9 +34,12 @@ vi.mock("../../../context", () => ({ useHost: () => hostContext }));
 vi.mock("../../../../../../../src/client/online-status", () => ({ useOnline: () => true }));
 vi.mock("../../../ProblemReportHelp", () => ({ default: () => h("button", { type: "button" }, "Prijavi problem") }));
 vi.mock("./local-hold", () => ({ deviceHasNewer: (id: string) => hasNewer(id), deviceText: async (id: string) => ({ kind: await hasNewer(id) ? "pending" : "clear" }), sendLatestFromDevice: async () => null }));
+vi.mock("./receipt-draft", async (actual) => ({
+  ...await actual<object>(), readReceiptDraft: (id: string) => draftMark(id),
+}));
 vi.mock("../../../../../../../src/components/student/Submission", async (actual) => ({
   ...(await actual<object>()),
-  readWork: async () => ({ kind: "ready", documentId: "izmisljeni-dokument-1", revision: 2, nodes: [{ type: "paragraph", children: [{ text: "Ogledni tekst rada.", marks: [] }] }] }),
+  readWork: async () => work,
 }));
 vi.mock("../../../../../../../src/client/submission", async (actual) => ({
   ...(await actual<object>()),
@@ -40,7 +54,9 @@ const DUE = "2026-11-12T22:59:00.000Z";
 const NOT_REQUIRED = { ...DRAFT, state: "none", currentForm: null, draft: null, payload: null };
 
 let root: Root | null = null;
-beforeEach(() => { push.mockReset(); submitWork.mockReset(); readSubmissionState.mockReset(); hasNewer.mockReset(); hasNewer.mockResolvedValue(false); });
+beforeEach(() => { work = initialWork; push.mockReset(); submitWork.mockReset(); readSubmissionState.mockReset(); hasNewer.mockReset(); hasNewer.mockResolvedValue(false);
+  draftMark.mockReset().mockResolvedValue({ scope: "a".repeat(64), session: "test-session", held: false, sequence: null });
+});
 afterEach(() => { act(() => root?.unmount()); root = null; document.body.innerHTML = ""; vi.useRealTimers(); });
 
 const settle = () => act(async () => { for (let i = 0; i < 6; i++) await new Promise((r) => setTimeout(r, 0)); });
@@ -244,4 +260,126 @@ describe("PR-9 an unknown outcome", () => {
     expect(host.textContent).toContain(t.notRecorded);
     expect(pageSubmit(host)).toBeDefined();
   });
+});
+
+// AR2.1-13: the server's receipt is valid for R1 even when this device has moved to an unsent R2.
+it.each([
+  { channel: "POST", beforePost: false },
+  { channel: "GET", beforePost: false },
+  { channel: "POST", beforePost: true },
+] as const)("AR2.1-13 keeps the newer draft on $channel (written before POST: $beforePost)", async ({ channel, beforePost }) => {
+  const recorded = (vectors as readonly { route: string; name: string; response: { body: unknown } }[])
+    .find((vector) => vector.route === "submission.submit-fourth.post" && vector.name === "submitted");
+  const { receipt } = recorded!.response.body as { receipt: SubmissionReceipt };
+  const { documentId, revision } = receipt.payload;
+  expect(receipt.payload.assignmentId).toBe(ASSIGNMENT);
+  work = { ...initialWork, documentId, revision };
+
+  const actual = await vi.importActual<typeof import("../../../../../../../src/client/submission")>("../../../../../../../src/client/submission");
+  const require = createRequire(resolve(process.cwd(), "../editor-core/package.json"));
+  const { IDBFactory, IDBKeyRange } = require("fake-indexeddb") as {
+    IDBFactory: typeof globalThis.IDBFactory; IDBKeyRange: typeof globalThis.IDBKeyRange;
+  };
+  const options = { indexedDB: new IDBFactory(), IDBKeyRange };
+  const scope = "a".repeat(64);
+  const writer = new AtomicDexieJournal(scope, options);
+  let releaseResponse!: (value: void) => void;
+  const release = new Promise<void>((resolve) => { releaseResponse = resolve; });
+  const outcome = vi.fn();
+  const request = vi.fn(async () => {
+    if (channel === "GET") throw new TypeError("response lost after recording");
+    await release;
+    return Response.json(recorded!.response.body);
+  });
+  submitWork.mockImplementation(async (input: SubmitInput) => {
+    const answer = await actual.submitWork(input, { api: { fetchImpl: request } });
+    outcome(answer);
+    return answer;
+  });
+  const replyToGet = vi.fn(async () => {
+    await release;
+    return { ok: true as const, status: 200, body: { state: "potvrdeno", receipt } };
+  });
+  readSubmissionState.mockImplementation(async (_local: unknown, assignmentId: string) => {
+    const answer = await actual.readSubmissionState(replyToGet, assignmentId);
+    outcome(answer);
+    return answer;
+  });
+
+  const nodeId = "aaaaaaaa-0000-4000-8000-000000000001";
+  const text = "Noviji neposlani nacrt R2.";
+  const document = { ...emptyDocument(() => nodeId), nodes: [paragraphNode(newNodeId(() => nodeId), [textNode(text)])] };
+  const createdAt = "2026-12-20T21:15:00.000Z";
+  const writeR2 = () => writer.saveLocal(documentId, {
+    kind: "REPLACE_DOCUMENT", clientTransactionId: "ar2-1-13-r2",
+    baseRevision: revision, createdAt, document,
+  }, createdAt, 0);
+  draftMark.mockImplementation(async (id) => {
+    const { pending, meta } = await writer.read(id);
+    return { scope, session: "test-session", held: pending.length !== 0, sequence: meta?.localSeq ?? null };
+  });
+
+  try {
+    expect((await writer.read(documentId)).pending).toEqual([]);
+    const host = await mount();
+    await openDialog(host);
+    await vi.waitFor(async () => {
+      await act(async () => {});
+      expect(dialogSubmit()).toBeDefined();
+    });
+    let lateWrite: ReturnType<typeof writeR2> | undefined;
+    if (beforePost) {
+      // The confirmation's hold read saw no R2. Queue R2 before it returns,
+      // which leaves the later pre-POST window exposed in the old code.
+      hasNewer.mockImplementationOnce(async (id) => {
+        const { pending } = await writer.read(id);
+        lateWrite = writeR2();
+        await lateWrite;
+        return pending.length > 0;
+      });
+    }
+    await act(async () => { dialogSubmit()?.click(); });
+    await vi.waitFor(async () => {
+      await act(async () => {});
+      expect(submitWork).toHaveBeenCalledTimes(1);
+    });
+    await settle();
+    expect(submitWork.mock.calls[0]?.[0]).toEqual({ assignmentId: ASSIGNMENT, documentId, revision });
+    expect(request).toHaveBeenCalledTimes(1);
+    if (channel === "GET") expect(host.textContent).toContain(t.unknown);
+    expect(push).not.toHaveBeenCalled();
+
+    if (beforePost) expect(lateWrite).toBeDefined();
+    const save = await (lateWrite ?? writeR2());
+    expect((await writer.read(documentId)).pending).toEqual([save.pending]);
+    if (channel === "GET") {
+      const check = byText(host, t.check);
+      expect(check).toBeDefined();
+      await act(async () => { check!.click(); });
+      expect(replyToGet).toHaveBeenCalledTimes(1);
+    }
+    await act(async () => { releaseResponse(); });
+    await settle();
+    expect(outcome).toHaveBeenLastCalledWith({
+      kind: channel === "POST" ? "predano" : "potvrdeno", receipt,
+    });
+
+    const reopened = new AtomicDexieJournal(scope, options);
+    try {
+      expect(await reopened.read(documentId)).toMatchObject({
+        snapshot: save.snapshot, pending: [save.pending], meta: save.meta,
+      });
+    } finally {
+      reopened.close();
+    }
+    expect(request).toHaveBeenCalledTimes(1);
+    expect(push).not.toHaveBeenCalledWith(expect.stringContaining("/predaja/potvrda"));
+    expect(host.textContent).toContain(t.earlierReceipt(revision));
+    expect(pageSubmit(host)).toBeUndefined();
+    expect([...host.querySelectorAll("a")].find((link) => link.textContent === t.openReceipt)?.href)
+      .toContain("/predaja/potvrda");
+  } finally {
+    releaseResponse();
+    writer.close();
+  }
 });

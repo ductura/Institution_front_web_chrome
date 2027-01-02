@@ -7,6 +7,6 @@ import type { Answer } from "./model";
  * The check of the state then leads to it instead of asking the student to check again.
  */
 export async function checkAnswer(assignmentId: string, state: SubmissionRead, read = readUnconfirmedReceipt): Promise<Answer> {
-  const hasReceipt = state.kind === "ceka" && await read(assignmentId, state.revision).catch(() => null) !== null;
-  return { kind: "check", state, hasReceipt };
+  const unconfirmed = state.kind === "ceka" ? await read(assignmentId, state.revision).catch(() => null) : null;
+  return { kind: "check", state, unconfirmed };
 }

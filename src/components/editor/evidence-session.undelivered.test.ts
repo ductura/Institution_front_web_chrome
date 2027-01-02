@@ -232,6 +232,69 @@ it("OPORAVAK-SLANJA: once the author deletes the changes of a submitted work, th
   expect(await told()).toEqual([ALL]);
 });
 
+describe("F-154: discard only the text covered by the explicit confirmation", () => {
+  async function localChanges() {
+    const journal = openJournal();
+    const net = server(0, accept);
+    let online = true;
+    const session = sessionFor(journal, net, () => ZERO, () => online);
+    const page = await sheet(session);
+    await page.type("Predani prvi tekst.");
+    await vi.waitFor(() => expect(session.snapshot().state).toBe("SYNCED"));
+    const submitted = { ...holding(sent(net)[0]!, 1), submitted: true };
+    online = false;
+    await page.type(" Lokalni drugi tekst.");
+    return { journal, net, session, page, submitted };
+  }
+
+  it("only the shown author's changes are discarded and the submitted text still opens", async () => {
+    const { journal, net, session, submitted } = await localChanges();
+    session.close();
+    const opening = sessionFor(journal, net, () => submitted);
+    const page = await sheet(opening);
+    expect(opening.snapshot().closedBy).toBe("submission");
+    const shown = await journal.prepareSubmissionDiscard(DOC);
+    expect(shown?.count).toBe(1);
+    expect(page.text()).toContain("Lokalni drugi tekst.");
+
+    await expect(journal.destroyForLogout()).rejects.toMatchObject({ code: "unsynced_work" });
+    await expect(shown!.discard(() => false)).rejects.toMatchObject({ code: "confirmation_required" });
+    expect((await journal.readEvidence(DOC)).pending).toHaveLength(1);
+    const other = openJournal();
+    const otherSession = sessionFor(other, server(0), () => ZERO, () => false);
+    await (await sheet(otherSession)).type("Tekst drugog računa.");
+    const otherBefore = await other.readEvidence(DOC);
+
+    let active = true;
+    await expect(shown!.discard(() => {
+      const wasActive = active;
+      active = false;
+      return wasActive;
+    })).rejects.toMatchObject({ code: "confirmation_required" });
+    expect((await journal.readEvidence(DOC)).pending).toHaveLength(1);
+    await shown!.discard(() => true);
+    expect(await other.readEvidence(DOC)).toEqual(otherBefore);
+    expect(net.calls).toHaveLength(1);
+    opening.close();
+    const reread = sessionFor(journal, net, () => submitted);
+    expect((await sheet(reread)).text()).toBe("Predani prvi tekst.");
+    expect(await journal.prepareSubmissionDiscard(DOC)).toBeNull();
+    await journal.destroyForLogout();
+  });
+
+  it("keeps a newer edit when a confirmation still refers to the previous view", async () => {
+    const { journal, session, page } = await localChanges();
+    const shown = await journal.prepareSubmissionDiscard(DOC);
+    expect(shown?.count).toBe(1);
+    await page.type(" Još noviji tekst.");
+    const before = await journal.readEvidence(DOC);
+    expect(documentText(before.snapshot!.document as SheetDocument)).toContain("Još noviji tekst.");
+    await expect(shown!.discard(() => true)).rejects.toMatchObject({ code: "confirmation_required" });
+    expect(await journal.readEvidence(DOC)).toEqual(before);
+    session.close();
+  });
+});
+
 describe.each([["the server refused a change for good", refusedAfterOne], ["the recorder stopped", stoppedAfterOne]] as const)(
   "OPORAVAK-SLANJA: %s", (_name, start) => {
     it("the server's version: writing goes on from it and the text of this device stays as a copy", async () => {

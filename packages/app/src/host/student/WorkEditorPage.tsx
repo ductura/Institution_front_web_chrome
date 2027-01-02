@@ -28,6 +28,7 @@ import { SubmitRow } from "../editor/work/review/SubmitRow";
 import { workKindLabel, workspaceContext, workspaceDueAt, workspaceSubtitle } from "../../../../../src/components/editor/workspace-subtitle.ts";
 import { openingView, type StudentView } from "../editor/opening/opening-view";
 import { browserTransport, createApi, goToSignIn } from "../../../../../src/client/api.ts";
+import { readJournalScope } from "../../../../../src/components/editor/EditorPage.scope";
 import { WorksDialog } from "./works-dialog/WorksDialog";
 import { editorFrame, frameSource } from "./work/frame-source";
 import { messagesHr as t } from "../../../../../src/lib/i18n/messages.hr.ts";
@@ -126,6 +127,7 @@ import { SubmitDialogHost } from "./submission/editor-dialog/SubmitDialogHost";
 import { lazyPart } from "../lazy-part";
 import { lateNoteFor } from "./submission/submit/late-note";
 import { readAfterSubmission, type AfterSubmission } from "./submission/after/read";
+import type { DraftOwner } from "./submission/after/RecoveredDraft";
 import { SharedPlan } from "../shared/revision-plan/SharedPlan";
 import { readWordRange } from "./work/requirements";
 import { workText } from "./work/messages.hr";
@@ -311,10 +313,10 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
       // WEB-V14-SHEET-PAGE: a spreadsheet work (`workKind ?? documentKind`) opens the grid; the slides branch below is unchanged.
       // ED-PREDANO-STUDENT: a returned work opens with what the teacher asked for; "Otvori editor" leads on to writing.
       const returned = afterReturn?.kind === "ready" && afterReturn.work.standing === "rework" ? afterReturn.work : null;
-      const showSubmitted = (after: AfterSubmission) => {
+      const showSubmitted = (after: AfterSubmission, localDraft?: Promise<DraftOwner | null>) => {
         const { documentId } = after.submitted;
         const replayPage = appHref(base, `/student/radni-prostor/${encodeURIComponent(assignmentId)}/reprodukcija`);
-        setShown({ kind: "page", plain: true, node: <StudentSubmitted key={after.submitted.submissionId} assignmentId={assignmentId} work={after} title={title ?? t.workspace.title}
+        setShown({ kind: "page", plain: true, node: <StudentSubmitted key={after.submitted.submissionId} assignmentId={assignmentId} work={after} title={title ?? t.workspace.title} localDraft={localDraft}
           byline={{ kind: read.kind === "ready" ? workKindLabel(read.workType) : undefined, institution, author: kept === null ? displayName : null }}
           replayHref={replayLink(replayPage, "work", { kind: "step", index: 0 }) + "&predano=" + after.submitted.revision}
           worksHref={appHref(base, "/student/moji-radovi")} onSignedOut={() => goToSignIn(here)}
@@ -505,6 +507,8 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
           header={topBar} headerNote={practiceNote} onOpened={() => setAttempt((n) => n + 1)}
           range={frame.range} profile={institutionSlug ? institutionSlug.toUpperCase() : null} /> });
       }
+      const textSubmission = frame.view === "submission" && kind === "text" && !spreadsheet;
+      const owner = textSubmission && typeof indexedDB !== "undefined" ? readJournalScope().catch(() => null) : null;
       const submission = frame.view === "submission"
         ? await readSubmittedWork(assignmentId, { baseUrl: window.location.origin, fetchImpl: browserTransport })
         : null;
@@ -515,13 +519,20 @@ export function WorkEditorPage({ assignmentId }: { assignmentId: string }) {
       }
       const receipt = submission?.kind === "potvrdeno" ? submission.receipt.payload : undefined;
       const submittedAt = receipt?.requestedAt === undefined ? null : momentHr(receipt.requestedAt);
-      if (frame.view === "submission" && kind === "text" && !spreadsheet) {
+      if (textSubmission) {
         const signed = receipt === undefined ? undefined
           : { submissionId: receipt.submissionId, documentId: receipt.documentId, revision: receipt.revision, at: receipt.requestedAt };
         const after = await readAfterSubmission(assignmentId, {}, signed);
         if (!live) return;
         if (after.kind === "signedOut") return goToSignIn(here);
-        if (after.kind === "ready") return showSubmitted(after.work);
+        if (after.kind === "ready") {
+          const localDraft = owner !== null && receipt !== undefined && receipt.documentId === after.work.submitted.documentId
+            ? owner.then((who) => who?.kind === "scope"
+              ? { scope: who.scope, session: who.session, artifactSha256: receipt.artifactSha256 }
+              : null)
+            : undefined;
+          return showSubmitted(after.work, localDraft);
+        }
       }
       setShown({
         kind: "page",

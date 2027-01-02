@@ -91,7 +91,9 @@ describe("POKRET-M08 step 4: one request per attempt, the receipt only after a c
     // The second press neither ends the attempt nor says anything of its outcome.
     expect(document.querySelector("dialog")?.hasAttribute("open")).toBe(true);
     expect(receipt()).toBe(0);
-    await act(async () => answer({ kind: "predano", receipt: {} as never }));
+    await act(async () => answer({ kind: "predano", receipt: {
+      payload: { assignmentId: ASSIGNMENT, documentId: "izmisljeni-dokument-1", revision: 2 },
+    } as never }));
     await settle();
     expect(receipt()).toBe(1);
   });

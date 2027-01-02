@@ -28,6 +28,7 @@ import { receiptPdf } from "../receipt/pdf";
 import { readSubmittedBlocks, SubmittedWork, type StyleOutcome } from "../SubmittedWork";
 import type { SubmittedBlock } from "../submitted-text";
 import styles from "./beside.module.css";
+import { RecoveredDraft, type DraftOwner } from "./RecoveredDraft";
 import { readerDataOf, studentScreenOf, type Byline, type Texts } from "./data";
 import { paragraphFor, readPlace, savePlace } from "./place";
 import { readAfterSubmission, type AfterSubmission } from "./read";
@@ -47,6 +48,7 @@ export type StudentSubmittedProps = {
   readonly assignmentId: string;
   readonly work: AfterSubmission;
   readonly title: string;
+  readonly localDraft?: Promise<DraftOwner | null>;
   readonly byline: Byline;
   readonly replayHref: string | null;
   readonly onSignedOut: () => void;
@@ -259,6 +261,9 @@ export default function StudentSubmitted(props: StudentSubmittedProps) {
         <SubmittedWork key={attempt} documentId={submitted.documentId} revision={submitted.revision} assignmentId={assignmentId} submissionId={submitted.submissionId}
           showToolbar={false} onEditor={onEditor} onBlocks={onBlocks} onStyle={onStyle} />
       </div>
+      {props.localDraft !== undefined && (
+        <RecoveredDraft owner={props.localDraft} documentId={submitted.documentId} title={title} />
+      )}
       {viewKey !== null ? <SubmittedView key={viewKey} data={data} ports={ports} parts={parts} /> : <LoadingCard />}
       {place && createPortal(<button type="button" className={"fr-option " + styles.open} onClick={() => setMore(true)}>Povlačenje, prilozi, ocjena i upute</button>, place)}
       {/* Before the windows: the look is there when they open. */}
