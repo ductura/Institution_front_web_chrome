@@ -1,4 +1,4 @@
-// ED-POB-123: head and foot of a section set in the dialog are seen on the drawn pages. Invented text.
+// ED-POB-123: head and foot of a section set in the dialog are seen on the drawn pages. Sample text.
 import { createHash } from "node:crypto";
 import { canonicalizeJcs } from "../../editor-core/src/document/forensics/jcs";
 import { REVISION_ZERO_V5_SHA256 } from "../../editor-core/src/document/document/revision-zero";
@@ -19,7 +19,7 @@ const node = (n: number, type: "heading" | "paragraph", text: string) =>
 async function openWork(page: Page) {
   const jcs = canonicalizeJcs({ schemaVersion: 5, sources: [], nodes: [
     node(1, "heading", "Uvod"),
-    ...Array.from({ length: 30 }, (_, i) => node(i + 2, "paragraph", `Ogledni odlomak ${i + 1} o izmišljenoj temi.`)),
+    ...Array.from({ length: 30 }, (_, i) => node(i + 2, "paragraph", `Ogledni odlomak ${i + 1} o oglednoj temi.`)),
     node(40, "heading", "Rezultati"),
     node(41, "paragraph", "Zadnji ogledni redak."),
   ] });
