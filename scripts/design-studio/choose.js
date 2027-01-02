@@ -782,7 +782,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
    /day|date|calendar/.test(sel)?/kalendar|raspored/:
    /input|textarea|form|label|switch/.test(sel)?/profil|postav|uredi|novi|zadac/:/zadac|kolegij|naslovnica/;
   const rank=o=>o.value===cache47.get(key)?3:pattern.test(norm(o.text))?2:1;
-  return [...route.options].filter(o=>o.value&&o.value!==route.value&&!o.hidden&&!o.disabled&&!tried47.has(o.value))
+  return [...outerRoute.options].filter(o=>o.value&&o.value!==route.value&&!o.hidden&&!o.disabled&&!tried47.has(o.value))
    .sort((a,b)=>rank(b)-rank(a));
  }
  function locate(sel){
@@ -852,6 +852,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   if(!app?.querySelector('#root')||!app.getElementById('design-next')?.sheet){say('Učitavam stilove…');return}
   const rule=extra[index-23],prop=rule?.[3]||'',sel=rule?.[2]||targets[index];
   if(index>=5&&index<=15||/:(hover|active|focus-visible)/.test(sel)||prop.startsWith('@')&&!['@size','@touch','@bottom','@sticky','@anchor','@hex','@brightness'].includes(prop)){say('Interakcija · pogledaj primjer ispod.');return}
+  if(prop==='transition-duration'){say('Promjena je vidljiva tijekom interakcije.');return}
   if(!sel||prop==='@brightness'){say('Ova promjena vrijedi za cijeli ekran.');return}
   const modal=[...app.querySelectorAll(':modal')].at(-1);
   const selector=sel.replace(/:(hover|active|focus-visible)\b/g,'')||'button,input,a,textarea,select';
@@ -876,6 +877,11 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
     say('Prikazujem element…');scheduleFocus();return;
    }
    if(seen47||paused47){locate(selector);return}
+   // On smaller layouts the main action is inside the task detail.
+   if(attempted!==index&&!modal&&sel.includes('_btn_')&&host.getElementById('route')?.value==='/student/moji-zadaci'){
+    const task=[...app.querySelectorAll('button[type=button][id^="mz-"][aria-expanded=false]')].find(el=>el.querySelector('[data-card-detail]')&&el.getClientRects().length);
+    if(task){attempted=index;cancelProbe();task.click();scheduleFocus();return}
+   }
    // Only open known read-only UI in the isolated preview, never arbitrary application actions.
    if(attempted!==index&&!modal&&!app.querySelector('dialog[open],[role=dialog],.appearancePanel')&&
       /search|listbox|role=menu|role=switch|checkbox/.test(sel)){
