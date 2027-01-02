@@ -38,7 +38,6 @@ import { AddMarkStep, AddNodeMarkStep, RemoveMarkStep, RemoveNodeMarkStep, type 
 import {
   BOX_KINDS,
   CODE_LANGUAGES,
-  OFFERED_CODE_LANGUAGES,
   DOCUMENT_SCHEMA_VERSION_V4,
   DOCUMENT_SCHEMA_VERSION_V5,
   isSourceId,
@@ -287,8 +286,7 @@ export const CodeBlock = Node.create({
         default: null,
         parseHTML: (element: HTMLElement) => {
           const language = element.getAttribute("data-language");
-          // Zalijepljeni HTML donosi samo ponuđene jezike (ED-POB-147).
-          return (OFFERED_CODE_LANGUAGES as readonly (string | null)[]).includes(language) ? language : null;
+          return (CODE_LANGUAGES as readonly (string | null)[]).includes(language) ? language : null;
         },
         renderHTML: (attributes: Record<string, unknown>) =>
           attributes.language ? { "data-language": attributes.language } : {},

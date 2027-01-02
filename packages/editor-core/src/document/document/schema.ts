@@ -591,8 +591,6 @@ export const CODE_LANGUAGES = [
   "swift", "typescript", "verilog", "vhdl",
 ] as const;
 export type CodeLanguage = (typeof CODE_LANGUAGES)[number];
-/** Jezici koje sučelje nudi i koje web sam upisuje. Ostali se čitaju i boje; nude se kad ih poslužitelj primi (ED-POB-147). */
-export const OFFERED_CODE_LANGUAGES = ["c", "cpp", "html", "java", "javascript", "matlab", "python", "r", "sql", "verilog", "vhdl"] as const satisfies readonly CodeLanguage[];
 
 export const BOX_KINDS = [
   "definition",
