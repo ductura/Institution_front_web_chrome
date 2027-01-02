@@ -25,7 +25,13 @@ function unpack(value: unknown): unknown {
   if (!Array.isArray(value)) return value;
   const [kind, data] = value;
   if (kind === "u") return undefined;
-  if (kind === "b") return Uint8Array.from(atob(data), c => c.charCodeAt(0));
+  if (kind === "b") {
+    // atob emits one code unit per byte. Avoid expanding large snapshots into an iterable of characters.
+    const binary = atob(data);
+    const bytes = new Uint8Array(binary.length);
+    for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+    return bytes;
+  }
   if (kind === "a") return data.map(unpack);
   if (kind === "o") return Object.fromEntries(data.map(([k, v]: [string, unknown]) => [k, unpack(v)]));
   throw new Error("invalid journal value");

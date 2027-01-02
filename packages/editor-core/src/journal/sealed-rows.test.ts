@@ -92,3 +92,28 @@ it("keeps parallel reads and the subsequent write in the same live transaction",
   expect(await db.table("snapshots").count()).toBe(2);
   db.close();
 });
+
+it("reopens nested byte arrays intact across chunk and base64 boundaries in a large snapshot", async () => {
+  await login();
+  const segments = [0, 1, 2, 8191, 8192, 8193, 524289].map(length => {
+    const bytes = new Uint8Array(length);
+    for (let i = 0; i < length; i++) bytes[i] = (i * 37 + 130) & 255;
+    return { bytes };
+  });
+  const first = open();
+  await first.table("snapshots").put({ documentId: "large", segments });
+  first.close();
+  const second = open();
+  try {
+    const restored = await second.table("snapshots").get("large");
+    expect(restored.segments).toHaveLength(segments.length);
+    for (const [i, expected] of segments.entries()) {
+      const actual = restored.segments[i].bytes;
+      expect(actual).toBeInstanceOf(Uint8Array);
+      expect(actual.length).toBe(expected.bytes.length);
+      expect(expected.bytes.every((byte, j) => actual[j] === byte)).toBe(true);
+    }
+  } finally {
+    second.close();
+  }
+});
