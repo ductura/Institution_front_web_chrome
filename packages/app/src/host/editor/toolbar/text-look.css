@@ -1,0 +1,12 @@
+/* ED-POB-113: a line "as the text" takes the color of the colored letters. The editor nests the color inside the line
+   (the canonical order of the marks), so the colored run draws the same line again, in its own color. */
+.ProseMirror u [data-text-color] { text-decoration: underline; }
+.ProseMirror [data-underline-style="double"]:not([data-underline-color]) [data-text-color] { text-decoration: underline double; }
+.ProseMirror [data-underline-style="dotted"]:not([data-underline-color]) [data-text-color] { text-decoration: underline dotted; }
+.ProseMirror [data-underline-style="dashed"]:not([data-underline-color]) [data-text-color] { text-decoration: underline dashed; }
+.ProseMirror [data-underline-style="wavy"]:not([data-underline-color]) [data-text-color] { text-decoration: underline wavy; }
+
+.text-look-swatch { width: 32px; height: 32px; }
+@media (pointer: coarse), (max-width: 899.98px) {
+  .text-look-swatch { width: 44px; height: 44px; }
+}

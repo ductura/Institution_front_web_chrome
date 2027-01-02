@@ -45,7 +45,7 @@ describe("the purpose of a citation in the window (R-190)", () => {
     const { select, submit, onInsert } = await show("1.524.0");
     expect(select()!.value).toBe("");
     await submit();
-    expect(onInsert).toHaveBeenCalledWith(expect.anything(), "", "", undefined);
+    expect(onInsert).toHaveBeenCalledWith(expect.anything(), "", "", undefined, undefined);
   });
 
   it("hands on the chosen purpose", async () => {
@@ -55,7 +55,7 @@ describe("the purpose of a citation in the window (R-190)", () => {
       select()!.dispatchEvent(new Event("change", { bubbles: true }));
     });
     await submit();
-    expect(onInsert).toHaveBeenCalledWith(expect.anything(), "", "", "dispute");
+    expect(onInsert).toHaveBeenCalledWith(expect.anything(), "", "", "dispute", undefined);
   });
 
   it.each(["1.523.9", null])("is not offered by a server that would refuse it (%s)", async (apiVersion) => {

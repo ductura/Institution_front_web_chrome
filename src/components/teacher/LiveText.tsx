@@ -88,6 +88,8 @@ export function openMarks(placed: readonly PlacedThread[]): TextRange[] {
 function sourceName(sources: readonly DocumentSourceV5[], sourceId: string): string {
   const source = sources.find((s) => s.id === sourceId);
   if (!source) return t.citationUnknown;
+  // TEH-18: a standard is named by its designation.
+  if (source.type === "standard") return source.standardNumber || source.title;
   if (!source.authors?.length || source.year === undefined) return source.title;
   const names = source.authors.map((a) => (a.kind === "person" ? a.family : a.name)).filter(Boolean).join(", ");
   return [names, String(source.year)].filter(Boolean).join(" ");

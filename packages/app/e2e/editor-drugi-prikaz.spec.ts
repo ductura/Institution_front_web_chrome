@@ -95,6 +95,8 @@ async function undoFrom(page: Page, places: readonly ((pane: Locator) => Promise
   await page.keyboard.type(" Prva dopuna.");
   await expect.poll(async () => JSON.stringify(await kept(page))).toContain("Prva dopuna.");
   await openSecond(page);
+  // ED-POB-10.b: the place of that sentence goes to the server once the writing rests; it is not part of what follows.
+  await expect.poll(() => records.some((r) => r.endsWith("/editing-place")), { timeout: 10_000 }).toBe(true);
   await page.waitForTimeout(2500); // the save after the last letter is over
   const [before, sent, written] = [await kept(page), records.length, await editor.innerHTML()];
   for (const go of places) {
@@ -132,6 +134,8 @@ test.describe("on a computer", () => {
     const pick = pane.getByLabel("Dio rada", { exact: true });
     await expect(pick).toBeFocused();
     await expect(text).toContainText("Prva dopuna.");
+    // ED-POB-10.b: the place of that sentence goes to the server once the writing rests; it is not part of what follows.
+    await expect.poll(() => records.some((r) => r.endsWith("/editing-place")), { timeout: 10_000 }).toBe(true);
     await page.waitForTimeout(2500); // the save after the last letter is over
     const before = await kept(page);
     const sent = records.length;

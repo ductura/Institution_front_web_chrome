@@ -627,6 +627,7 @@ export type MarkV4 =
   | "sub"
   | "imported"
   | TextColorMark
+  | UnderlineStyleMark
   | HighlightMark
   | LangMark
   | LinkMark
@@ -662,6 +663,18 @@ export type TextColorMark = { type: "textColor"; color: DocumentColor };
 export const textColorCss = (color: DocumentColor) =>
   `color-mix(in srgb, ${DOCUMENT_COLOR_HEX[color].text} 60%, currentColor)`;
 
+/** v5 only: a line under the text other than the plain one, which stays `underline` (§3). */
+export const UNDERLINE_STYLES = ["single", "double", "dotted", "dashed", "wavy"] as const;
+export type UnderlineStyle = (typeof UNDERLINE_STYLES)[number];
+export type UnderlineStyleMark = { type: "underlineStyle"; style: UnderlineStyle; color?: DocumentColor };
+export const isUnderlineStyle = (value: unknown): value is UnderlineStyle => (UNDERLINE_STYLES as readonly unknown[]).includes(value);
+/** `single` is `solid` in CSS; without a color the line takes that of the text. */
+export const underlineCss = (style: UnderlineStyle, color?: DocumentColor | null) => ({
+  textDecorationLine: "underline",
+  textDecorationStyle: style === "single" ? "solid" : style,
+  ...(color ? { textDecorationColor: textColorCss(color) } : {}),
+} as const);
+
 /** v5 only: an entry of the index of terms and names; without `term` it is the marked text itself. */
 export type IndexTermMark = { type: "indexTerm"; term?: string; sub?: string; see?: string; seeAlso?: string };
 export const MAX_INDEX_TERM_CODE_POINTS = 200;
@@ -684,6 +697,7 @@ export const MARK_V5_ORDER = [
   "bold",
   "italic",
   "underline",
+  "underlineStyle",
   "strike",
   "smallCaps",
   "sup",
