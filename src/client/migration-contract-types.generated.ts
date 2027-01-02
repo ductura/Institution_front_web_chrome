@@ -1,3 +1,4 @@
+// OC-53: teacher.courses.get from Institution_server eb4c7b6e (API 1.672.0).
 // ED-POB-57: collaboration.placed-comment.post from Institution_server c61c55df (API 1.668.0).
 // OC-4: request body of teacher.assignment-rubric.put from Institution_server c3535ad3 (API 1.664.0).
 // OC-4: student.assignment-rubric-scale.get from Institution_server c3535ad3 (API 1.664.0).
@@ -1365,7 +1366,7 @@ export type MigrationOperations = {
     params: undefined;
     query: undefined;
     body: undefined;
-    success: { status: 200; body: { "courses": ({ "id": string; "name": string; "academicYear": string; "aiPolicy": "prohibited" | "partially_allowed" | "encouraged"; "aiLevelKey"?: string; "assignments": ({ "id": string; "title": string; "workType": "short_paper" | "essay" | "seminar_paper" | "bachelor_thesis" | "master_thesis" | "specialist_thesis" | "doctoral_thesis"; "opensAt": string; "dueAt": string; "currentVersion": number; "enrolledStudents": number; "requestKey"?: string | null })[] })[] }; headers: {  } };
+    success: { status: 200; body: { "courses": ({ "id": string; "name": string; "academicYear": string; "aiPolicy": "prohibited" | "partially_allowed" | "encouraged"; "aiLevelKey"?: string; "assignments": ({ "id": string; "title": string; "workType": "short_paper" | "essay" | "seminar_paper" | "bachelor_thesis" | "master_thesis" | "specialist_thesis" | "doctoral_thesis"; "opensAt": string; "dueAt": string; "currentVersion": number; "enrolledStudents": number; "requestKey"?: string | null; "aiPolicy"?: "prohibited" | "partially_allowed" | "encouraged"; "aiLevelKey"?: string })[] })[] }; headers: {  } };
     errorCode: "unauthorized" | "forbidden" | "not_found" | "unavailable";
   };
   "teacher.declaration.get": {
