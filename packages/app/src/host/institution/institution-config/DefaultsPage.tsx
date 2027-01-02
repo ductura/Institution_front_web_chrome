@@ -9,7 +9,7 @@ import { settingName, valueName } from "../../setting-names";
 import { SettingRow, type RowNote } from "../../setting-rows/SettingRow";
 import rowStyles from "../../setting-rows/setting-rows.module.css";
 import { defaultsMessages as t } from "./messages.defaults.hr";
-import { readAgain, readUserDefaults, saveUserDefault, withSavedDefault, type DefaultValue, type FacultyRow, type SaveDefaultResult, type UserDefaultRow, type UserDefaultsRead } from "./user-defaults";
+import { readOnlyDefault, readAgain, readUserDefaults, saveUserDefault, withSavedDefault, type DefaultValue, type FacultyRow, type SaveDefaultResult, type UserDefaultRow, type UserDefaultsRead } from "./user-defaults";
 
 type Change = { onSaved: (key: string, value: DefaultValue | null, locked: boolean) => void; onRefused: () => void };
 
@@ -42,12 +42,14 @@ function FacultyField({ row, onSaved, onRefused }: { row: FacultyRow } & Change)
     onSaved(row.key, value, locked);
   };
   const source = row.lockedAbove ? t.faculty.lockedAbove : row.value === null ? t.faculty.inherited : t.faculty.own;
+  const meta = !row.lockedAbove && readOnlyDefault(row.key, row.effective) ? `${source} ${t.faculty.readOnlyStyle}` : source;
   return (
-    <SettingRow settingKey={row.key} meta={source} wide="names" fixed={row.lockedAbove} busy={busy} busyText={t.faculty.saving} note={note}
+    <SettingRow settingKey={row.key} meta={meta} wide="names" fixed={row.lockedAbove} busy={busy} busyText={t.faculty.saving} note={note}
       reset={!row.lockedAbove && row.value !== null ? { label: t.faculty.reset, onPress: () => void save(null) } : undefined}
       save={!row.lockedAbove && choice !== String(row.effective) ? { label: t.faculty.save, onPress: () => void save(choice) } : undefined}
       control={(props) => (
         <select {...props} value={choice} disabled={busy || row.lockedAbove} onChange={(event) => { setDraft(event.currentTarget.value); setNote(null); }}>
+          {readOnlyDefault(row.key, choice) && <option disabled value={choice}>{valueName(row.key, choice)}</option>}
           {(row.options ?? []).map((value) => <option key={value} value={value}>{valueName(row.key, value)}</option>)}
         </select>
       )} />

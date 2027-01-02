@@ -160,5 +160,5 @@ export const VALUE_NAMES: Readonly<Record<string, Readonly<Record<string, string
   "teacher.default_late": teaching.lates,
   "teacher.review_start": { prvi_neprocitani: "Prvim nepročitanim radom", popis: "Popisom radova" },
   "teacher.submission_notify": { svaka: "Za svaku predaju", sazetak: "Sažetak predaja" },
-  "citation.style": { fpzg: "FPZG", apa: "APA", chicago: "Chicago", ieee: "IEEE", vancouver: "Vancouver", fusnote: "Fusnote" },
+  "citation.style": { harvard: "Harvard", iso690: "ISO 690", fpzg: "FPZG", apa: "APA", chicago: "Chicago", ieee: "IEEE", vancouver: "Vancouver", fusnote: "Fusnote" },
 };

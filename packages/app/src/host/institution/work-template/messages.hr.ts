@@ -24,6 +24,7 @@ export const workTemplateMessages = {
   noHint: "bez napomene",
   citationHeading: "Stil navođenja",
   citationStyles: { fpzg: "FPZG", apa: "APA", chicago: "Chicago", ieee: "IEEE", vancouver: "Vancouver", harvard: "Harvard", iso690: "ISO 690", fusnote: "Fusnote" },
+  citationReadOnly: "Ova verzija aplikacije još ne može objaviti predložak s prikazanim stilom. Za objavu odaberite drugi stil ili postavku ustanove.",
   citationFromInstitution: "Prema postavci ustanove",
   citationHint: "Vrijedi za zadatke koji se objave nakon spremanja ove verzije. Objavljeni zadaci zadržavaju svoj stil.",
   formHeading: "Nova verzija predloška",
