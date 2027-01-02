@@ -2,6 +2,8 @@ import { createHash, createPublicKey, randomUUID, verify } from 'node:crypto';
 
 import { expect, test, type Response } from '@playwright/test';
 
+import { createTextAnchor } from '../../packages/editor-core/src/document/collaboration/anchor';
+import { isNodeId } from '../../packages/editor-core/src/document/document/schema';
 import { canonicalizeJcs } from '../../packages/editor-core/src/document/forensics/jcs';
 import { webOrigin } from './stog';
 import { UNCONFIRMED_V2, journalHolds, describePageOnFailure, dismissGuide, openStudentPanel, signInDemoStudent, signInThroughPreloader } from './student';
@@ -130,7 +132,7 @@ test('ZLATNI PUT student (INT-03): prijava, rad, pisanje, spremanje, predaja i p
   });
   const { revision } = savedWork;
 
-  await test.step('Prije predaje student u editoru odgovara na komentar mentora uz spremljenu reviziju', async () => {
+  await test.step('Student dijeli spremljenu reviziju s nastavnikom i odgovara na njegov prijedlog', async () => {
     const teacher = await browser.newContext({ baseURL: webOrigin });
     try {
       const teacherPage = await teacher.newPage();
@@ -138,10 +140,58 @@ test('ZLATNI PUT student (INT-03): prijava, rad, pisanje, spremanje, predaja i p
       const { documentId } = savedWork;
       const question = `Koje ste lišće koristili za kompost (${runId})?`;
       const answer = `Koristili smo lišće jabuke (${runId}).`;
-      const created = await postFromPage(teacherPage, '/api/v1/comments/create', {
+      const replacement = `U oglednom vrtu kompostiramo lišće jabuke (${runId}).`;
+      const livePath = `/api/v1/teacher/works/${encodeURIComponent(documentId)}/live`;
+      const readLive = () => teacherPage.request.get(livePath, { headers: { 'ductus-protocol': '1' } });
+      expect((await readLive()).status()).toBe(204);
+      const refused = await postFromPage(teacherPage, '/api/v1/comments/create', {
         documentId, revision, body: question, anchor: null,
       });
-      expect(created.status).toBe(200);
+      expect(refused.status, JSON.stringify(refused.body)).toBe(422);
+      const privateComments = await postFromPage(teacherPage, '/api/v1/comments/list', { documentId });
+      expect(privateComments.status).toBe(200);
+      expect(privateComments.body.comments).toEqual([]);
+
+      await page.locator('[data-rail-open="history"]').click();
+      const history = page.getByRole('dialog', { name: 'Povijest rada', exact: true });
+      await history.getByRole('button').filter({ has: page.getByText(`Verzija ${revision}`, { exact: true }) }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Tekst verzije', exact: true }).click();
+      const sharing = page.getByRole('region', { name: 'Dijeljenje s nastavnikom' });
+      const recipients = sharing.getByRole('combobox');
+      await expect(recipients.locator('option')).toHaveCount(2);
+      const [teacherId] = await recipients.selectOption({ index: 1 });
+      expect(teacherId).toBeTruthy();
+      const [shared] = await Promise.all([
+        page.waitForResponse(response => isPost(response, `${webOrigin}/api/v1/student/works/${encodeURIComponent(documentId)}/revision-shares`)),
+        sharing.getByRole('button', { name: /^Podijeli verziju/ }).click(),
+      ]);
+      expect(shared.status(), await shared.text()).toBe(201);
+      expect(shared.request().postDataJSON()).toMatchObject({ teacherId, revision, requestKey: expect.any(String) });
+      expect(await shared.json()).toMatchObject({ teacherId, revision, shareId: expect.any(String) });
+      await expect(sharing.getByRole('status')).toContainText(`Verzija ${revision} podijeljena`);
+      await page.keyboard.press('Escape');
+      await expect(sharing).toHaveCount(0);
+      await expect.poll(async () => {
+        const live = await readLive();
+        return {
+          status: live.status(),
+          state: live.headers()['ductus-live-state'],
+          revision: live.headers()['ductus-live-revision'],
+          hash: createHash('sha256').update(await live.body()).digest('hex'),
+        };
+      }, { timeout: 30_000 }).toEqual({
+        status: 200, state: 'shared', revision: String(revision), hash: savedWork.documentHash,
+      });
+
+      const paragraph = editor.locator('p[data-node-id]').filter({ hasText: paragraphs[0] });
+      const nodeId = await paragraph.getAttribute('data-node-id');
+      if (!isNodeId(nodeId)) throw new Error('Spremljeni odlomak nema valjan identifikator.');
+      await expect(paragraph).toHaveText(paragraphs[0]);
+      const anchor = createTextAnchor({ nodeId, nodeText: paragraphs[0], start: 0, end: paragraphs[0].length });
+      const created = await postFromPage(teacherPage, '/api/v1/comments/create', {
+        documentId, revision, body: question, kind: 'sugg', anchor, suggestion: replacement,
+      }, `shared:${savedWork.documentHash}`);
+      expect(created.status, JSON.stringify(created.body)).toBe(200);
       expect(created.body).toMatchObject({ id: expect.any(String) });
       const threadId = created.body.id as string;
 
@@ -154,6 +204,9 @@ test('ZLATNI PUT student (INT-03): prijava, rad, pisanje, spremanje, predaja i p
       const card = page.locator('[data-comments-root] [data-cid]').filter({ hasText: question });
       await expect(card).toBeVisible({ timeout: 15_000 });
       await expect(card).toHaveAttribute('data-cid', threadId);
+      await expect(card.locator('[data-suggestion="pending"]')).toBeVisible();
+      await expect(card.getByText(replacement, { exact: true })).toBeVisible();
+      await expect(editor).not.toContainText(replacement);
       await card.locator('[data-act="reply"]').click();
       await card.getByRole('textbox').fill(answer);
       const [reply] = await Promise.all([
@@ -167,7 +220,10 @@ test('ZLATNI PUT student (INT-03): prijava, rad, pisanje, spremanje, predaja i p
       const listed = await postFromPage(teacherPage, '/api/v1/comments/list', { documentId });
       expect(listed.status).toBe(200);
       expect(listed.body.comments).toEqual(expect.arrayContaining([
-        expect.objectContaining({ threadId, position: 1, authorRole: 'teacher', body: question, revision }),
+        expect.objectContaining({
+          threadId, position: 1, authorRole: 'teacher', body: question, revision, anchor,
+          suggestion: { suggestionId: expect.any(String), text: replacement, state: 'pending' },
+        }),
         expect.objectContaining({ threadId, position: 2, authorRole: 'student', body: answer, revision }),
       ]));
     } finally {
