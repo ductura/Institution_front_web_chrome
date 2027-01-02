@@ -7,7 +7,10 @@ for (const path of ["/student/moji-zadaci", "/nastavnik/moji-kolegiji", "/ustano
     await page.setViewportSize({ width: 390, height: 844 });
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await otvori(page, SCREENS.find(screen => screen.path === path)!, "puno");
-    const menu = page.getByRole("button", { name: /izbornik$/i });
+    const menu = path.startsWith("/operater/")
+      ? page.getByRole("button", { name: /izbornik$/i })
+      : page.getByRole("navigation", { name: /^(Studentska|Nastavnička|Administratorska) navigacija$/ })
+          .getByRole("button", { name: "Profil", exact: true });
     const dialog = page.getByRole("dialog", { name: "Pretraga" });
     const input = dialog.getByRole("combobox");
     // Inspect the configured transitions, independent of how fast the CI browser renders.

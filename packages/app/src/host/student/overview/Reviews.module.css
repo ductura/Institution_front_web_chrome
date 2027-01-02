@@ -2,7 +2,7 @@
 [data-task-desk]:has(> :is(.screen,.writing))>:not(.screen,.writing) {display:none!important}
 /* The way in from "Moji zadaci": the art of messages and how many wait. */
 .open.open {gap:7px;padding:6px 10px;border-radius:12px}
-.open.open svg {width:23px;height:23px;stroke:none}
+button.open.open svg {width:23px;height:23px;stroke:none}
 .open[data-count]::after {content:attr(data-count);color:var(--accent);font-size:var(--fs-ui);font-weight:600}
 @media(max-width:899px) {
   .open.open {position:relative;padding:6px 3px}

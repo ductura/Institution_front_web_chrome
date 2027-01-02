@@ -79,7 +79,7 @@ test("a state the server gave no usable answer for is shown as unconfirmed", asy
   await page.goto("/aplikacija/profil");
   await page.getByLabel("Moj status").selectOption("away");
   await page.getByRole("button", { name: "Spremi status" }).click();
-  await expect(page.getByRole("main").getByRole("alert").filter({ hasText: /\S/ })).toHaveText("Nije potvrđeno je li stanje spremljeno na poslužitelju. Osvježite stranicu i provjerite.");
+  await expect(page.getByRole("main").getByRole("alert").filter({ hasText: /\S/ })).toHaveText("Nije potvrđeno je li status spremljen na poslužitelju. Osvježite stranicu i provjerite.");
   await expect(page.getByText("Status je spremljen na poslužitelju.")).toHaveCount(0);
 });
 

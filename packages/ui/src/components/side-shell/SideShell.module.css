@@ -1448,10 +1448,14 @@ button.brand {
   :global(:root:not([data-editor-look])) .main > * {
     animation: page-in 0.2s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
   }
+  /* Keep the light primary label and fill opaque throughout the entrance. */
+  :global(:root[data-theme="light"]:not([data-editor-look])) .main > :is([data-tone="primary"], :has([data-tone="primary"])) {
+    --page-entry-opacity: 1;
+  }
 }
 
 @keyframes page-in {
-  from { opacity: 0; translate: 0 6px; }
+  from { opacity: var(--page-entry-opacity, 0); translate: 0 6px; }
 }
 
 /*
@@ -2077,6 +2081,8 @@ button.brand {
 .taskDock[data-role="teacher"] { grid-template-columns: 1fr 1.24fr 1fr 1.12fr .84fr; }
 .taskDock[data-role="admin"] { grid-template-columns: 1fr 1.08fr 1fr 1.12fr .84fr; }
 @media (prefers-reduced-transparency: reduce) { .taskDock { background: var(--card); backdrop-filter: none; } }
+/* A backdrop filter would constrain the fixed notification sheet to the dock. */
+.taskDock:has([role="dialog"][data-open="true"]) { backdrop-filter: none; }
 .taskDock :is(a, button):not([data-rail-art="search"], [role="dialog"] *, [popover] *) {
   position: relative;
   display: flex;
@@ -2100,7 +2106,7 @@ button.brand {
 }
 .taskDock :is(a, button):not([data-rail-art="search"], [role="dialog"] *, [popover] *) > svg:first-child { flex: none; width: 23px; height: 23px; }
 .taskDock [data-rail-art="bell"] > span:last-child { display: block; max-width: 100%; opacity: 1; font: inherit; }
-.taskDock :is([aria-current], [aria-expanded="true"]):not([role="dialog"] *, [popover] *) { color: var(--accent, var(--ink)); }
+.taskDock :is([aria-current], [aria-expanded="true"]):not([role="dialog"] *, [popover] *) { color: color-mix(in srgb, var(--accent, var(--ink)) 60%, var(--ink)); }
 @media (max-height: 500px) and (orientation: landscape) {
   .taskDock { padding: 3px; }
   .taskDock :is(a, button):not([data-rail-art="search"], [role="dialog"] *, [popover] *) { min-height: calc(44px / var(--shell-zoom, 1)); gap: 2px; }

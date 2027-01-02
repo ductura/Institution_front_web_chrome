@@ -71,9 +71,9 @@ for (const width of [390, 1280]) {
       const late = page.locator(`#mz-${LATE}`);
       const extended = page.locator(`#mz-${EXTENDED}`);
       const task = page.getByRole("region", { name: "Odabrani zadatak" });
-      await expect(late).toContainText("rok je prošao");
+      await expect(late).toContainText(/Prije \d+ dana/);
       await setTheme(page, colorScheme);
-      await expect(extended).not.toContainText("rok je prošao");
+      await expect(extended).not.toContainText(/Prije \d+ dana/);
       await expect(page.getByRole("heading", { level: 3, name: "Rok prošao" })).toBeVisible();
       if (await late.getAttribute("aria-expanded") === "false") await late.click();
       await expect(task).toContainText("Rok je prošao");

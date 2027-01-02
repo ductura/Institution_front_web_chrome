@@ -6,6 +6,7 @@ for (const path of ["/student/moji-zadaci", "/nastavnik/moji-kolegiji", "/ustano
   test("shell search opens and closes at phone width on " + path, async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 720 });
     await otvori(page, SCREENS.find(screen => screen.path === path)!, "puno");
+    if (path === "/student/moji-zadaci") await expect(page.getByRole("navigation", { name: "Studentska navigacija" })).toBeVisible();
     await page.keyboard.press("Control+k");
     const dialog = page.getByRole("dialog", { name: "Pretraga" });
     await expect(dialog).toBeVisible();
@@ -143,8 +144,9 @@ test("an unbroken course query fits on a narrow phone and Escape clears it", asy
 test("keyboard users can leave the phone menu and clear an empty search", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await otvori(page, SCREENS.find(s => s.path === "/student/moji-zadaci")!, "puno");
-  const menu = page.getByRole("button", { name: /izbornik$/i });
+  const menu = page.getByRole("navigation", { name: "Studentska navigacija" }).getByRole("button", { name: "Profil", exact: true });
   await menu.press("Enter");
+  await expect(page.getByRole("link", { name: "Moj profil", exact: true })).toBeFocused();
   await expect(page.locator("aside a[href]:focus")).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(menu).toBeFocused();
@@ -161,6 +163,7 @@ test("keyboard users can leave the phone menu and clear an empty search", async 
 test("global search stays inside the visible area above the phone keyboard", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 720 });
   await otvori(page, SCREENS.find(s => s.path === "/student/moji-zadaci")!, "puno");
+  await expect(page.getByRole("navigation", { name: "Studentska navigacija" })).toBeVisible();
   await page.keyboard.press("Control+k");
   const dialog = page.getByRole("dialog", { name: "Pretraga" });
   const input = dialog.locator("input");

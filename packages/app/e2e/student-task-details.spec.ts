@@ -74,10 +74,14 @@ for (const width of [320, 390, 1280]) {
         await expect(panel).toBeVisible();
         await expect(row).toBeFocused();
       }
-      const menu = page.getByRole("button", { name: /izbornik$/i });
-      if (width <= 640) await menu.click();
-      const nav = page.getByRole("navigation", { name: "Glavna navigacija" });
-      await expect(nav.getByRole("link", { name: "Moji zadaci" })).toHaveAttribute("aria-current", "page");
+      const phone = width <= 640;
+      const nav = page.getByRole("navigation", { name: phone ? "Studentska navigacija" : "Glavna navigacija" });
+      await expect(nav.getByRole("link", { name: phone ? "Zadaci" : "Moji zadaci", exact: true })).toHaveAttribute("aria-current", "page");
+      if (phone) {
+        const writing = nav.getByRole("button", { name: "Radni prostor", exact: true });
+        await writing.click();
+        await expect(writing).toHaveAttribute("aria-expanded", "true");
+      }
       await nav.getByRole("link", { name: "Nastavi pisati" }).click();
       await expect(page.getByRole("heading", { name: "Radni prostor", exact: true })).toBeVisible({ timeout: 20_000 });
       const returned = page.getByRole("listitem").filter({ hasText: "Vraćeno na doradu" });

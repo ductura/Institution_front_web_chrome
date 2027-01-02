@@ -92,7 +92,7 @@ test("submissions: keyboard-only selection, dialog with the names, outcome per s
   expect(sent[0]!.body.documentIds).toEqual(["izmisljeni-rad-ana", "izmisljeni-rad-sime"]);
   expect(sent[0]!.body.expectedSubmissionIds).toEqual([ANA_SUBMISSION, SIME_SUBMISSION]);
   await axeClean(page);
-  await dialog.getByRole("button", { name: "Zatvori" }).click();
+  await dialog.locator(":scope > header").getByRole("button", { name: "Zatvori", exact: true }).click();
   await expect(count).toHaveText("Nitko nije odabran.");
 });
 

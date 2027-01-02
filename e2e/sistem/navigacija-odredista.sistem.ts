@@ -40,8 +40,8 @@ const ROLES: readonly { readonly name: string; readonly sessionRole: 'student' |
       { link: 'Moji zadaci', path: demoStudentHome, heading: 'Moji zadaci' },
       { link: 'Moji kolegiji', path: app('/student/moji-kolegiji'), heading: 'Moji kolegiji' },
       { link: 'Moji radovi', path: app('/student/moji-radovi'), heading: 'Moji radovi' },
-      // "Radni prostor" opens the student's current work (DIZ-IZBORNIK-ULAZI; the page keeps "Radni prostor").
-      { link: 'Radni prostor', path: new RegExp(`^${appBase}/student/nastavi-pisati(/[^/]+)?$`), heading: /\S/ },
+      // "Radni prostor" groups the actions. "Nastavi pisati" opens the student's current work.
+      { link: 'Nastavi pisati', path: new RegExp(`^${appBase}/student/nastavi-pisati(/[^/]+)?$`), heading: /\S/ },
       { link: 'Upis u kolegij', path: app('/student/upis-u-kolegij'), heading: 'Upiši kolegij', more: true },
       { link: 'Upitnici', path: app('/student/upitnici'), heading: 'Upitnici', more: true },
       { link: 'Gradivo za kodiranje', path: app('/student/gradivo-za-kodiranje'), heading: 'Gradivo za kodiranje', more: true },
@@ -100,25 +100,39 @@ for (const [width, viewport] of [['računalo', DESKTOP], ['mobitel', PHONE]] as 
         for (const row of role.rows) {
           await test.step(row.link, async () => {
             await page.goto(role.home);
-            // On a phone the side navigation is a drawer behind "Izbornik".
-            const menu = page.getByRole('button', { name: 'Izbornik', exact: true });
+            // The phone dock opens the account sheet. "Sve stranice" switches it to the full drawer.
+            const dock = page.getByRole('navigation', { name: role.sessionRole === 'student' ? 'Studentska navigacija' : 'Nastavnička navigacija' });
+            const profile = dock.getByRole('button', { name: 'Profil', exact: true });
+            const allPages = page.getByRole('button', { name: 'Sve stranice', exact: true });
+            const nav = page.getByRole('navigation', { name: 'Glavna navigacija' });
             const link = page.locator('aside').getByRole('link', { name: row.link, exact: true });
             // Opening and following are retried together: a click before hydration is lost, and the
             // drawer can close again while the page settles.
             await expect(async () => {
-              if (await menu.isVisible() && (await menu.getAttribute('aria-expanded')) !== 'true') await menu.click();
+              if (viewport === PHONE) {
+                const drawer = page.locator('aside[data-open="true"]').filter({ has: nav });
+                if (!(await allPages.isVisible()) && (row.account || !(await drawer.count()))) {
+                  await profile.click({ timeout: 2_000 });
+                }
+                if (!row.account && await allPages.isVisible()) await allPages.click({ timeout: 2_000 });
+              }
               // VIZ-TRAKA-VAL-A: the footer links sit in the avatar menu. Daniel 3. 12. (O3): "Ostalo" swaps the
               // main places for its own and becomes "Natrag", so each place is reached from its own view.
               const group = page.locator('aside').getByRole('button', { name: 'Ostalo', exact: true });
               const back = page.locator('aside').getByRole('button', { name: 'Natrag', exact: true });
               if (row.more && await group.isVisible()) await group.click();
-              if (!row.more && await back.isVisible()) await back.click();
+              if (!row.account && !row.more && await back.isVisible()) await back.click();
               // Only the account's own places open its menu: on a phone the open menu rises over the drawer's
               // places, so it is closed again for every other place.
               const avatar = page.locator('aside button:has(+ [role="group"])');
-              if (await avatar.isVisible() && ((await avatar.getAttribute('aria-expanded')) === 'true') !== Boolean(row.account)) await avatar.click();
+              if (viewport === DESKTOP && await avatar.isVisible() && ((await avatar.getAttribute('aria-expanded')) === 'true') !== Boolean(row.account)) await avatar.click();
               const help = page.locator('aside').getByRole('button', { name: 'Pomoć i informacije', exact: true });
               if (row.account && await help.isVisible() && (await help.getAttribute('aria-expanded')) === 'false') await help.click();
+              if (row.link === 'Nastavi pisati') {
+                const workspace = nav.getByRole('button', { name: 'Radni prostor', exact: true });
+                if ((await workspace.getAttribute('aria-expanded', { timeout: 2_000 })) === 'false') await workspace.click();
+                await expect(workspace).toHaveAttribute('aria-expanded', 'true');
+              }
               await link.click({ timeout: 2_000 });
             }).toPass({ timeout: OPEN_MS });
             await landsOn(page, row);

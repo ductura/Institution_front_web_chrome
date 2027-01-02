@@ -1,6 +1,5 @@
 import { expect, test } from "@playwright/test";
 import { SCREENS } from "./a11y/screens";
-import { openAccountMenu } from "./rail-izbornik";
 import { otvori } from "./viz/otvori";
 
 for (const [path, grouping] of [
@@ -25,8 +24,8 @@ for (const [path, grouping] of [
       await groups.first().click();
       await expect(groups.first()).toHaveAttribute("aria-expanded", "false");
     }
-    await page.getByRole("button", { name: /izbornik$/i }).click();
-    await openAccountMenu(page);
+    const dock = page.getByRole("navigation", { name: /^(Studentska|Nastavnička|Administratorska) navigacija$/ });
+    await dock.getByRole("button", { name: "Profil", exact: true }).click();
     await page.locator("aside [role='group']").getByRole("button", { name: "Izgled", exact: true }).click();
     const panel = page.getByRole("complementary", { name: "Postavke izgleda" });
     await panel.getByRole("button", {name:/^Tipografija/}).click();

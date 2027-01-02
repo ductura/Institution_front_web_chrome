@@ -30,7 +30,7 @@ test("both close buttons close it with the keyboard", async ({ page }) => {
   const dialog = page.locator("#ShortcutListDialog").getByRole("dialog", { name: "Prečaci" });
   const close = dialog.getByRole("button", { name: "Zatvori", exact: true });
   const headerClose = dialog.locator("header").getByRole("button", { name: "Zatvori", exact: true });
-  const actionClose = close.filter({ hasText: /^Zatvori$/ });
+  const actionClose = dialog.locator(":scope > div").getByRole("button", { name: "Zatvori", exact: true });
 
   for (const button of [actionClose, headerClose]) {
     await trigger.focus();

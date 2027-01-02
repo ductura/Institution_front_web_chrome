@@ -96,7 +96,7 @@ jobs:
     # The path rules (step paths), with every job a trusted run already passed
     # on this very tree turned off (step green, scripts/ci/vec-zeleno.mjs).
     outputs:
-      design: ${{ (github.ref == 'refs/heads/design/live' || github.base_ref == 'design/live') && 'true' || 'false' }}
+      design: ${{ steps.paths.outputs.design }}
       preview: ${{ steps.impact.outputs.preview }}
       test: ${{ steps.green.outputs.test }}
       client: ${{ steps.green.outputs.client }}
@@ -131,11 +131,16 @@ jobs:
         env:
           EVENT: ${{ github.event_name }}
           BASE: ${{ github.event.pull_request.base.sha }}
+          DESIGN_TARGET: ${{ github.base_ref }}
           HEAD_REF: ${{ github.head_ref }}
           DRAFT: ${{ github.event.pull_request.draft }}
         run: |
           # changes:begin
           set -uo pipefail
+          # Use the same switch for ci:local and for the reusable preview workflow.
+          design=true
+          if [ "$EVENT" = "pull_request" ] && [ "${DESIGN_TARGET:-}" != "design/live" ]; then design=false; fi
+          echo "design=$design" >> "$GITHUB_OUTPUT" || exit 1
           # `preglednik` (the browser tests of the catalogue) follows `ui`. On a draft
           # pull request (CI-NACRT-BRZO) only `ui` and `client` keep their value:
           # typecheck, lints and unit tests. ci-ok fails on every draft, so what is
