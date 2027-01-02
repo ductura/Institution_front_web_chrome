@@ -314,10 +314,10 @@ export function LiteratureList({ assignmentId, sync }: {
       onClose={() => { close(); editor.commands.focus(); }}
       onNewSource={() => setOpen({ kind: "new" })}
       onImport={() => setOpen({ kind: "import" })}
-      onInsert={(source, page, via, purpose) => {
+      onInsert={(source, page, via, purpose, locatorKind) => {
         if (editor.isDestroyed || !editor.isEditable) return false;
         const range = citationRange(editor.state);
-        const tr = range && insertCitation(editor.state, range, source.id, page, via, false, purpose);
+        const tr = range && insertCitation(editor.state, range, source.id, page, via, false, purpose, locatorKind);
         if (!tr) return false;
         editor.view.dispatch(tr);
         close();
