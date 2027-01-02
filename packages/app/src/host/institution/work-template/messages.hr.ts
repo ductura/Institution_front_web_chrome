@@ -24,7 +24,7 @@ export const workTemplateMessages = {
   noHint: "bez napomene",
   citationHeading: "Stil navođenja",
   citationStyles: { fpzg: "FPZG", apa: "APA", chicago: "Chicago", ieee: "IEEE", vancouver: "Vancouver", harvard: "Harvard", iso690: "ISO 690", fusnote: "Fusnote" },
-  citationReadOnly: "Ova verzija aplikacije još ne može objaviti predložak s prikazanim stilom. Za objavu odaberite drugi stil ili postavku ustanove.",
+  citationReadOnly: "Aplikacija još ne može objaviti predložak s prikazanim stilom. Za objavu odaberite drugi stil ili postavku ustanove.",
   citationFromInstitution: "Prema postavci ustanove",
   citationHint: "Vrijedi za zadatke koji se objave nakon spremanja ove verzije. Objavljeni zadaci zadržavaju svoj stil.",
   formHeading: "Nova verzija predloška",
@@ -44,6 +44,9 @@ export const workTemplateMessages = {
   unconfirmed: "Nije potvrđeno je li predložak spremljen na poslužitelju. Vaš unos je ostao u obrascu. Provjerite stanje; ponovno spremanje neće zamijeniti noviju verziju.",
   noChange: "Nema promjena u odnosu na verziju na snazi.",
   stale: "Predložak je u međuvremenu promijenjen i vaš unos nije spremljen na poslužitelju. Unos je ostao u obrascu: usporedite ga s verzijom na snazi i spremite ponovno.",
+  conflict: "Još je netko promijenio ovaj dio predloška. Usporedite svoj unos s verzijom na snazi pa odaberite što želite zadržati za cijeli ovaj dio.",
+  keepEdit: "Zadrži moj unos",
+  takeCurrent: "Preuzmi iz verzije na snazi",
   invalid: "Predložak nije prihvaćen. Provjerite polja i pokušajte ponovno.",
   errorSummary: "Predložak nije spremljen na poslužitelju. Ispravite sljedeće:",
   errors: {

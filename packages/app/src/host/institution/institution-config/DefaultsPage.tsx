@@ -42,14 +42,14 @@ function FacultyField({ row, onSaved, onRefused }: { row: FacultyRow } & Change)
     onSaved(row.key, value, locked);
   };
   const source = row.lockedAbove ? t.faculty.lockedAbove : row.value === null ? t.faculty.inherited : t.faculty.own;
-  const meta = !row.lockedAbove && readOnlyDefault(row.key, row.effective) ? `${source} ${t.faculty.readOnlyStyle}` : source;
+  const meta = !row.lockedAbove && readOnlyDefault(row, row.effective) ? `${source} ${t.faculty.readOnlyStyle}` : source;
   return (
     <SettingRow settingKey={row.key} meta={meta} wide="names" fixed={row.lockedAbove} busy={busy} busyText={t.faculty.saving} note={note}
       reset={!row.lockedAbove && row.value !== null ? { label: t.faculty.reset, onPress: () => void save(null) } : undefined}
       save={!row.lockedAbove && choice !== String(row.effective) ? { label: t.faculty.save, onPress: () => void save(choice) } : undefined}
       control={(props) => (
         <select {...props} value={choice} disabled={busy || row.lockedAbove} onChange={(event) => { setDraft(event.currentTarget.value); setNote(null); }}>
-          {readOnlyDefault(row.key, choice) && <option disabled value={choice}>{valueName(row.key, choice)}</option>}
+          {readOnlyDefault(row, choice) && <option disabled value={choice}>{valueName(row.key, choice)}</option>}
           {(row.options ?? []).map((value) => <option key={value} value={value}>{valueName(row.key, value)}</option>)}
         </select>
       )} />

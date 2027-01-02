@@ -19,6 +19,7 @@ import { FOOTNOTE_STYLE_ID, SERVER_STYLE_IDS } from "./catalog";
 
 const ROOT = new URL("../../../../../../config/", import.meta.url);
 const SHARED: Readonly<Record<string, string>> = {
+  "citation-examples/harvard-iso690.json": "eaed3ac2778f238f4c69a44968f58ca51444aade2ae638979b9cfb98f7099e9f",
   "citation-examples/examples.json": "088c66477de2926c9b07394f9405311c1884a5038509a31184ac59d81be3ada3",
   "faculties/fpzg/citation.json": "8a9378a020a7af2d532a54295d0ecab66e9a872d35ea873751a3d84166ff1ae8",
   "../src/domain/citation/order.json": "af05b2304b0bef84080ac514eba7abcf27523a451332acb0be295741584a7b6a",
@@ -30,7 +31,11 @@ const SHARED: Readonly<Record<string, string>> = {
 
 type Printed = { readonly citations: readonly { readonly text: string; readonly footnote: boolean }[]; readonly entries: readonly string[] };
 type Example = { readonly name: string; readonly document: CanonicalDocumentV4 | CanonicalDocumentV5; readonly expected: Readonly<Record<string, Printed>> };
-const { cases } = JSON.parse(readFileSync(new URL("citation-examples/examples.json", ROOT), "utf8")) as { readonly cases: readonly Example[] };
+const { cases: original } = JSON.parse(readFileSync(new URL("citation-examples/examples.json", ROOT), "utf8")) as { readonly cases: readonly Example[] };
+
+// The server keeps this separate file alongside its export test, leaving the shared fixtures unchanged.
+const extra: Record<string, Record<string, Printed>> = JSON.parse(readFileSync(new URL("citation-examples/harvard-iso690.json", ROOT), "utf8"));
+const cases = original.map((item) => ({ ...item, expected: { ...item.expected, ...extra[item.name] } }));
 
 // ED-POB-38: the editor reads and keeps a citation inside a footnote. The teacher's view shows it as the server prints
 // it; the student's own list does not count it yet, and no command of the editor writes one.
@@ -40,6 +45,11 @@ const schema = getSchema(createEditorExtensionsV5());
 describe("shared citation examples", () => {
   it.each(Object.entries(SHARED))("%s is the file of the server, byte for byte", (file, sha256) => {
     expect(createHash("sha256").update(readFileSync(new URL(file, ROOT))).digest("hex")).toBe(sha256);
+  });
+
+  it("pairs the two new styles with every original case by name", () => {
+    expect(Object.keys(extra).sort()).toEqual(original.map((item) => item.name).sort());
+    for (const item of original) expect(Object.keys(extra[item.name]!).sort()).toEqual(["harvard", "iso690"]);
   });
 
   it("has one example with a citation inside a footnote, and the editor gives it back as it came", () => {
