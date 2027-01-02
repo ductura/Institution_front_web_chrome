@@ -34,20 +34,20 @@ export function standingSubmission(events: readonly SubmissionEvent[], returnedA
 
 /**
  * `standingSubmission` for the open work. The history of submissions does not name a return, so it is read beside it;
- * until that answers, and if it cannot, writing stays open and the server decides.
+ * a known submission stays locked while a possible return is being checked.
  */
-export function useStandingSubmission(events: readonly SubmissionEvent[], documentId: string, current: () => boolean): boolean {
+export function useStandingSubmission(events: readonly SubmissionEvent[], documentId: string, current: () => boolean, refresh = 0): boolean {
   const submitted = standingSubmission(events, null);
-  const [read, setRead] = useState<{ of: string; at: string | null } | null>(null);
+  const [read, setRead] = useState<{ of: string; at: string | null; events: readonly SubmissionEvent[]; refresh: number } | null>(null);
   useEffect(() => {
     if (!submitted || !current()) return;
     let live = true;
     void readRevisionDue(documentId).then((due) => {
-      if (live && current() && due.kind === "ready") setRead({ of: documentId, at: due.returned?.returnedAt ?? null });
+      if (live && current() && due.kind === "ready") setRead({ of: documentId, events, refresh, at: due.returned?.returnedAt ?? null });
     });
     return () => { live = false; };
-  }, [submitted, documentId, current]);
-  return submitted && read?.of === documentId && standingSubmission(events, read.at);
+  }, [submitted, documentId, current, events, refresh]);
+  return submitted && (read?.of !== documentId || read.events !== events || read.refresh !== refresh || standingSubmission(events, read.at));
 }
 
 /**
@@ -71,15 +71,15 @@ export function submissionSteps(events: readonly SubmissionEvent[], record: Pick
 }
 
 /** The history once the record is on the page; until then, and when it cannot be read, there is none and the replay goes on. */
-export function useSubmissions(read: ReadSubmissions | undefined, documentId: string, ready: boolean, current: () => boolean): readonly SubmissionEvent[] {
+export function useSubmissions(read: ReadSubmissions | undefined, documentId: string, ready: boolean, current: () => boolean, refresh = 0): readonly SubmissionEvent[] {
   const [events, setEvents] = useState(NO_EVENTS);
   useEffect(() => {
-    setEvents(NO_EVENTS);
+    if (!refresh || !ready) setEvents(NO_EVENTS);
     if (read === undefined || !ready || !current()) return;
     let live = true;
     void read().then((next) => { if (live && current()) setEvents(next.filter((e) => e.documentId === undefined || e.documentId === documentId)); }, () => undefined);
     return () => { live = false; };
-  }, [read, documentId, ready, current]);
+  }, [read, documentId, ready, current, refresh]);
   return events;
 }
 

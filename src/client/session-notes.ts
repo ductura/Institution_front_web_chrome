@@ -8,12 +8,12 @@ type Api = ReturnType<typeof createApi>;
 
 /** Longest note, in code points: the route's own limit. */
 export const MAX_NOTE_LENGTH = 1000;
-export const PHASES = ["plan", "writing", "revision"] as const;
+export const PHASES = ["draft", "development", "revision", "final"] as const;
 export type Phase = (typeof PHASES)[number];
 type What = "note" | "phase";
 
 /** What is kept for a phase: a word a person can read in the export of the evidence too. */
-const PHASE_TEXT: Record<Phase | "none", string> = { plan: "Plan", writing: "Pisanje", revision: "Dorada", none: "Bez oznake" };
+export const PHASE_TEXT = { draft: "Nacrt", development: "Razrada", revision: "Revizija", final: "Završna", none: "Bez oznake" } as const;
 const PREFIX: Record<What, string> = { note: "session-note/", phase: "session-phase/" };
 
 export type NoteRow = { readonly id: string; readonly eventId: string; readonly text: string; readonly supersedes: string | null; /** When the server took it. */ readonly at: string };
@@ -41,7 +41,7 @@ function segmentOf(eventId: string, what: What): number | null {
 /** Every trail of `what` whose segment lies in the part, in the order of the record. */
 export function trailsIn(rows: readonly NoteRow[], what: What, part: Segments): Trail[] {
   const byId = new Map(rows.map((r) => [r.id, r]));
-  const replaced = new Set(rows.map((r) => r.supersedes));
+  const replaced = new Set(rows.filter(r => r.supersedes !== null && byId.get(r.supersedes)?.eventId === r.eventId).map(r => r.supersedes));
   return rows
     .flatMap((head) => {
       const at = segmentOf(head.eventId, what);
@@ -49,7 +49,7 @@ export function trailsIn(rows: readonly NoteRow[], what: What, part: Segments): 
       const earlier: NoteRow[] = [];
       for (let next = head.supersedes; next !== null; next = earlier.at(-1)!.supersedes) {
         const row = byId.get(next);
-        if (row === undefined || earlier.includes(row)) break;
+        if (row === undefined || row.eventId !== head.eventId || earlier.includes(row)) break;
         earlier.push(row);
       }
       return [{ at, trail: { head, earlier } }];
@@ -60,7 +60,14 @@ export function trailsIn(rows: readonly NoteRow[], what: What, part: Segments): 
 
 /** The phase a kept word names, or null when the student chose none or took it back. */
 export const phaseOf = (row: NoteRow | undefined): Phase | null => PHASES.find((phase) => PHASE_TEXT[phase] === row?.text) ?? null;
-export const phaseIn = (rows: readonly NoteRow[], part: Segments): Phase | null => phaseOf(trailsIn(rows, "phase", part).at(-1)?.head);
+/** Old words are testimony too. Never reinterpret them as one of the four new labels. */
+export function phaseIn(rows: readonly NoteRow[], part: Segments): Phase | null {
+  const trails = trailsIn(rows, "phase", part);
+  if (trails.length !== 1) return null;
+  const { head, earlier } = trails[0]!;
+  if ((earlier.at(-1) ?? head).supersedes !== null) return null;
+  return phaseOf(head);
+}
 
 /** The text as the route takes it, or null when it would refuse it. */
 export function noteText(typed: string): string | null {
@@ -74,7 +81,14 @@ function next(rows: readonly NoteRow[], what: What, part: Segments, text: string
   return { eventId: head?.eventId ?? `${PREFIX[what]}${part.firstIndex}`, text, supersedes: head?.id ?? null };
 }
 export const nextNote = (rows: readonly NoteRow[], part: Segments, text: string) => next(rows, "note", part, text);
-export const nextPhase = (rows: readonly NoteRow[], part: Segments, phase: Phase | null) => next(rows, "phase", part, PHASE_TEXT[phase ?? "none"]);
+export function nextPhase(rows: readonly NoteRow[], part: Segments, phase: Phase | null): NoteInput {
+  if (!Number.isSafeInteger(part.firstIndex) || !Number.isSafeInteger(part.lastIndex) ||
+      part.firstIndex < 0 || part.firstIndex > part.lastIndex || part.lastIndex > 999999999 ||
+      (phase !== null && !PHASES.includes(phase))) throw new RangeError("Invalid phase or segment");
+  const trails = trailsIn(rows, "phase", part);
+  if (trails.length > 1) throw new RangeError("Choose one phase anchor");
+  return next(rows, "phase", part, PHASE_TEXT[phase ?? "none"]);
+}
 
 const statusFailure = (status: number): "signedOut" | "forbidden" | "unavailable" =>
   status === 401 ? "signedOut" : status === 403 || status === 404 ? "forbidden" : "unavailable";

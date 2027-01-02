@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { NoteInput, NoteRow, NoteSendOutcome, NotesOutcome, SessionNotesPort } from "@/client/session-notes";
 
 import { trackMessages as tm } from "./messages.hr";
+import { VerifiedPhaseActivity } from "./SessionPhases";
 import { SessionNote, SessionNotes, SessionNotesState } from "./SessionNotes";
 import { sessionNotesMessages as t } from "./session-notes.messages.hr";
 
@@ -33,11 +34,11 @@ function memory(rows: NoteRow[] = [], answers: { written: boolean; outcome: Note
   };
   return { port, sent, rows, setList: (kind: NotesOutcome["kind"]) => { list = kind; } };
 }
-async function mount(port: SessionNotesPort, own: boolean) {
+async function mount(port: SessionNotesPort, own: boolean, options: { closed?: boolean; onConflict?: () => void } = {}) {
   const host = document.body.appendChild(document.createElement("div"));
   root = createRoot(host);
   await act(async () => root!.render(h(SessionNotes, {
-    documentId: "ogledni-rad", sessions, own, port,
+    documentId: "ogledni-rad", sessions, own, port, ...options,
     children: sessions.map(({ number }) => h("section", { key: number, "data-session-panel": "" }, h(SessionNotesState), h(SessionNote, { session: number }))),
   })));
   return host;
@@ -60,15 +61,16 @@ describe("the student's words beside a session", () => {
     expect(document.activeElement).toBe(document.querySelector("textarea"));
     expect((await axe.run(document.querySelector("dialog")!, { rules: { "color-contrast": { enabled: false } } })).violations).toEqual([]);
     await type("Slažem argumente za drugo poglavlje.");
-    await press(t.phases.writing);
+    await press(t.phases.development);
     await save();
     expect(m.sent).toEqual([
-      { eventId: "session-note/2", text: "Slažem argumente za drugo poglavlje.", supersedes: null }, { eventId: "session-phase/2", text: "Pisanje", supersedes: null },
+      { eventId: "session-note/2", text: "Slažem argumente za drugo poglavlje.", supersedes: null }, { eventId: "session-phase/2", text: "Razrada", supersedes: null },
     ]);
     expect(document.querySelector("dialog")).toBeNull();
     const rows = host.querySelectorAll("[data-session-panel]");
     expect(document.activeElement).toBe(button(t.actionOf(t.edit, 2)));
-    expect(rows[1]!.textContent).toContain("Student o ovoj sesiji: PisanjeSlažem argumente za drugo poglavlje. (zapisano 20. 10. 2026.)");
+    expect(rows[1]!.textContent).toContain("Slažem argumente za drugo poglavlje. (zapisano 20. 10. 2026.)");
+    expect(rows[1]!.textContent).toContain("Razrada (zapisano 20. 10. 2026.)");
     expect(rows[0]!.textContent).not.toContain("Student o ovoj sesiji");
   });
 
@@ -76,9 +78,9 @@ describe("the student's words beside a session", () => {
     const host = await mount(memory([note(1, "session-note/0", "Prva misao"), note(2, "session-note/0", "Uređujem uvod", "n1")]).port, false);
     const said = host.querySelectorAll("[data-session-note]");
     expect(said).toHaveLength(2);
-    expect(said[0]!.textContent).toBe("Student o ovoj sesijiUređujem uvod (zapisano 14. 10. 2026.)Prijašnji zapisi: 1Prva misao (zapisano 14. 10. 2026.)");
+    expect(said[0]!.textContent).toBe("Student o ovoj sesijiUređujem uvod (zapisano 14. 10. 2026.)Prijašnji zapisi: 1Prva misao (zapisano 14. 10. 2026.)Faza rada, Segmenti 1–2Bez oznake");
     expect(said[0]!.querySelector("button")).toBeNull();
-    expect(said[1]!.textContent).toBe(t.noNote);
+    expect(said[1]!.textContent).toBe(t.noNote + t.phase + ", " + t.segment(2) + t.noPhase);
   });
 
   it("does not write a note twice when the answer to the first send was lost", async () => {
@@ -145,4 +147,116 @@ describe("the student's words beside a session", () => {
     expect(host.querySelector("[role=status]")).toBeNull();
     expect(button(t.actionOf(t.add, 1))).toBeDefined();
   });
+});
+
+describe("3-R05, a student's own choice", () => {
+  it("keeps an old choice intact on note edits and preserves every correction and withdrawal for both readers", async () => {
+    const m = memory([note(1, "session-phase/1", "Plan")]);
+    const host = await mount(m.port, true);
+    await press(t.actionOf(t.edit, 1));
+    expect(button(t.previous("Plan")).getAttribute("aria-pressed")).toBe("true");
+    await type("Čitam izvore.");
+    await save();
+    expect(m.sent.map(r => r.eventId)).toEqual(["session-note/0"]);
+    for (const text of [t.phases.draft, t.phases.development, t.phases.revision, t.phases.final, t.noPhase]) {
+      await press(t.actionOf(t.edit, 1));
+      await press(text);
+      await save();
+    }
+    expect(m.sent.slice(1).map(r => [r.eventId, r.supersedes])).toEqual(["n1", "n3", "n4", "n5", "n6"].map(id => ["session-phase/1", id]));
+    const mine = host.querySelector("[data-phase-range]")!.textContent;
+    for (const word of ["Plan", "Nacrt", "Razrada", "Revizija", "Završna", t.noPhase]) expect(mine).toContain(word);
+    act(() => root!.unmount());
+    const teacher = await mount(m.port, false);
+    expect(teacher.querySelector("[data-phase-range]")!.textContent).toBe(mine);
+    expect(teacher.querySelector("button")).toBeNull();
+  });
+
+  it("retains a typed draft after a 409 and refreshes the submission before any retry", async () => {
+    let calls = 0;
+    const m = memory([], [{ written: false, outcome: { kind: "changed" } }]);
+    await mount(m.port, true, { onConflict: () => { calls++; } });
+    await press(t.actionOf(t.add, 1));
+    await type("Sačuvaj nacrt.");
+    await press(t.phases.final);
+    await save();
+    expect(calls).toBe(1);
+    expect(document.querySelector("textarea")!.value).toBe("Sačuvaj nacrt.");
+    expect(document.querySelector("[role=alert]")!.textContent).toBe(t.failed.changed);
+  });
+
+  it("shows statements for a submitted work with no editing controls", async () => {
+    const host = await mount(memory([note(1, "session-phase/0", "Pisanje")]).port, true, { closed: true });
+    expect(host.textContent).toContain("Pisanje");
+    expect(host.textContent).toContain(t.locked);
+    expect(host.querySelector("button")).toBeNull();
+  });
+
+  it("rejects an unseen correction even when another tab restored the same words", async () => {
+    const m = memory([note(1, "session-phase/0", "Nacrt")]);
+    await mount(m.port, true);
+    await press(t.actionOf(t.edit, 1));
+    await press(t.phases.final);
+    m.rows.push(note(2, "session-phase/0", "Revizija", "n1"), note(3, "session-phase/0", "Nacrt", "n2"));
+    await save();
+    expect(m.sent).toEqual([]);
+    expect(document.querySelector("[role=alert]")!.textContent).toBe(t.failed.changed);
+  });
+
+  it("does not repeat a phase whose response was lost", async () => {
+    const m = memory([], [{ written: true, outcome: { kind: "unavailable" } }]);
+    await mount(m.port, true);
+    await press(t.actionOf(t.add, 1));
+    await press(t.phases.final);
+    await save();
+    await save();
+    expect(m.sent).toHaveLength(1);
+    expect(document.querySelector("dialog")).toBeNull();
+  });
+
+  it("edits a specific verified part without touching its neighbour and reconciles the whole work", async () => {
+    const m = memory([note(1, "session-phase/0", "Razrada")]);
+    const host = document.body.appendChild(document.createElement("div"));
+    root = createRoot(host);
+    const activity = { total: 10, sessions: [
+      { ...sessions[0]!, activeMinutes: 8, parts: [{ firstIndex: 0, lastIndex: 0, activeMinutes: 3 }, { firstIndex: 1, lastIndex: 1, activeMinutes: 5 }] },
+      { ...sessions[1]!, activeMinutes: 2 },
+    ] };
+    await act(async () => root!.render(h(VerifiedPhaseActivity.Provider, { value: activity }, h(SessionNotes, {
+      documentId: "ogledni-rad", sessions, own: true, port: m.port, children: h(SessionNote, { session: 1 }),
+    }))));
+    await press(t.actionOf(t.edit, 1));
+    const picks = [...document.querySelectorAll("dialog button")].filter(b => b.textContent === t.phases.final);
+    expect(picks).toHaveLength(2);
+    await act(async () => (picks[1] as HTMLButtonElement).click());
+    await save();
+    expect(m.sent).toEqual([{ eventId: "session-phase/1", text: "Završna", supersedes: null }]);
+    expect(host.querySelector('meter[aria-label="Razrada"]')?.getAttribute("value")).toBe("3");
+    expect(host.querySelector('meter[aria-label="Završna"]')?.getAttribute("value")).toBe("5");
+    expect(host.querySelector('meter[aria-label="Bez oznake"]')?.getAttribute("value")).toBe("2");
+  });
+});
+
+it("removes the previous reader's words on a refused read before any send", async () => {
+  const m = memory([note(1, "session-phase/0", "Dorada")]);
+  const host = await mount(m.port, true);
+  await press(t.actionOf(t.edit, 1));
+  await press(t.phases.final);
+  m.setList("forbidden");
+  await save();
+  expect(m.sent).toEqual([]);
+  expect(host.textContent).not.toContain("Dorada");
+  expect(host.querySelector("[data-session-note]")).toBeNull();
+});
+
+it("keeps all anchors after merging two ranges and only corrects the chosen one", async () => {
+  const m = memory([note(1, "session-phase/0", "Plan"), note(2, "session-phase/1", "Revizija")]);
+  const host = await mount(m.port, true);
+  expect(host.textContent).toContain(t.ambiguous);
+  await press(t.actionOf(t.edit, 1));
+  await press(t.phases.final);
+  await save();
+  expect(m.sent).toEqual([{ eventId: "session-phase/0", supersedes: "n1", text: "Završna" }]);
+  expect([...host.querySelectorAll("strong")].map(s => s.textContent)).toEqual(["Završna", "Revizija"]);
+  expect(host.querySelector("details p")!.textContent).toContain("Plan");
 });
