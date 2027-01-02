@@ -17,13 +17,16 @@ export function MacrosPanel({ macros, t, onSave }: { macros: Macros; t: FormulaD
   const change = (next: Row[]) => { setSaid(""); setRows(next); };
   const save = () => {
     // A row left wholly empty is not a macro.
-    const list = rows.filter((row) => row.name.trim() || row.body.trim())
-      .map((row) => ({ name: row.name.trim(), args: Number(row.args || 0), body: row.body }));
+    // The number said is the one the student sees, so it is kept from before the empty rows are left out.
+    const filled = rows.map((row, i) => ({ row, number: i + 1 })).filter(({ row }) => row.name.trim() || row.body.trim());
+    const list = filled.map(({ row }) => ({ name: row.name.trim(), args: Number(row.args || 0), body: row.body }));
     const errors: ValidationError[] = [];
     const checked = list.length === 0 ? [] : validateFormulaMacros(list, "", errors);
     if (!checked) {
-      const at = /^\[(\d+)\]/.exec(errors[0]?.path ?? "");
-      setSaid(t.macroRefused(at ? Number(at[1]) + 1 : 1));
+      const [, index = "0", field = "body"] = /^\[(\d+)\]\.(\w+)/.exec(errors[0]?.path ?? "") ?? [];
+      const at = Number(index);
+      const same = field === "name" && list.slice(0, at).some((other) => other.name === list[at]!.name);
+      setSaid(t.macroRefused(filled[at]?.number ?? 1, same ? "same" : field === "name" || field === "args" ? field : "body"));
       return;
     }
     setSaid(onSave(checked) ? t.macrosSaved : t.refused);

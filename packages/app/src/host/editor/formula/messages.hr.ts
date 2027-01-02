@@ -132,6 +132,7 @@ export const formulaDialogHr = {
   openWindow: "Otvori u prozoru",
   copyLatex: "LaTeX u međuspremnik",
   copyMathml: "MathML u međuspremnik",
+  copyPicture: "Slika u međuspremnik",
   copied: "Kopirano u međuspremnik.",
   copyFailed: "Međuspremnik nije dostupan.",
   pictureStays: "Slika formule ostaje slika i ne pretvara se u zapis. Umetnite je kao sliku ili upišite formulu ovdje.",
@@ -149,7 +150,12 @@ export const formulaDialogHr = {
   macroRemove: (n: number) => `Ukloni makronaredbu ${n}`,
   macrosSave: "Spremi makronaredbe",
   macrosSaved: "Makronaredbe su upisane u rad.",
-  macroRefused: (n: number) => `Makronaredba ${n} nije ispravna. Naziv počinje znakom \\ i ima samo slova, a zamjena ne smije pozivati drugu makronaredbu.`,
+  macroRefused: (n: number, why: "name" | "same" | "args" | "body") => `Makronaredba ${n} nije ispravna. ${{
+    name: "Naziv počinje znakom \\ i ima samo slova.",
+    same: "Druga makronaredba ima isti naziv.",
+    args: "Broj argumenata je od 0 do 9.",
+    body: "Zamjena mora zatvoriti zagrade, koristiti samo navedene argumente i ne smije pozivati drugu makronaredbu.",
+  }[why]}`,
 };
 export type FormulaDialogText = typeof formulaDialogHr;
 

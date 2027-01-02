@@ -178,3 +178,41 @@ test("the full formula window is open as soon as it takes the place of the loadi
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);
 });
+
+// ED-POB-44: the formula as a picture, drawn on a canvas because the page may load no picture to draw from.
+for (const [width, theme] of [[1440, "light"], [390, "dark"]] as const) {
+  test.describe(`picture ${width} ${theme}`, () => {
+    test.use({ viewport: { width, height: 900 }, deviceScaleFactor: 2, permissions: ["clipboard-read", "clipboard-write"] });
+
+    test("the field copies the formula as a picture with ink in it", async ({ page }) => {
+      const editor = await openWork(page);
+      await setTheme(page, theme);
+      const formula = editor.locator("[data-formula]").first();
+      await formula.scrollIntoViewIfNeeded();
+      await formula.click();
+      const field = page.locator("[data-formula-field]");
+      await field.getByRole("textbox").fill("x=\\frac{-b\\pm\\sqrt{b^2-4ac}}{2a}");
+      await field.getByRole("button", { name: "Slika u međuspremnik" }).click();
+      await expect(field.getByRole("status")).toHaveText("Kopirano u međuspremnik.");
+      // White paper with some black on it: neither empty nor filled.
+      const ink = await page.evaluate(async () => {
+        const [item] = await navigator.clipboard.read();
+        const picture = await createImageBitmap(await item!.getType("image/png"));
+        const canvas = new OffscreenCanvas(picture.width, picture.height);
+        const context = canvas.getContext("2d")!;
+        context.drawImage(picture, 0, 0);
+        const { data } = context.getImageData(0, 0, picture.width, picture.height);
+        let dark = 0;
+        for (let i = 0; i < data.length; i += 4) if (data[i]! < 128) dark += 1;
+        return dark / (picture.width * picture.height);
+      });
+      expect(ink).toBeGreaterThan(0.01);
+      expect(ink).toBeLessThan(0.4);
+      if (process.env.SNIMKE === "1") {
+        mkdirSync("../../docs/snimke/ED-POB-44", { recursive: true });
+        await settle(page);
+        await page.screenshot({ path: `../../docs/snimke/ED-POB-44/slika-${width}-${theme}.png` });
+      }
+    });
+  });
+}
