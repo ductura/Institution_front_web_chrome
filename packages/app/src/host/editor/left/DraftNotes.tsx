@@ -8,7 +8,7 @@ import { draftNotesHr as t } from "./draft-notes.hr";
 import styles from "./Left.module.css";
 import { useDeviceValue } from "./use-left";
 
-const day = new Intl.DateTimeFormat("hr-HR", { day: "numeric", month: "numeric", year: "numeric" });
+const day = new Intl.DateTimeFormat("hr-HR", { timeZone: "Europe/Zagreb", day: "numeric", month: "numeric", year: "numeric" });
 
 /** OC-332 and EF-170, under "Nit rada": the note on the way of writing and the decision log. */
 export function DraftNotes({ workId }: { workId: string }) {
