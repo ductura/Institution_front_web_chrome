@@ -72,6 +72,9 @@ import { useInsertBlocks } from "../insert-blocks/InsertBlocksHost";
 import { mohrMenuLabel } from "../mohr/messages.hr";
 import { toolNotLoaded, useLazyTool } from "./lazy-tool";
 import { insertBlocksHr } from "../insert-blocks/messages.hr";
+import { QuoteLengthNote } from "../quote/QuoteLengthNote";
+import { insertReviewHeader } from "../quote/quote-blocks";
+import { quoteBlocksHr } from "../quote/quote-blocks.messages.hr";
 import { GENERAL_PROFILE, serverProfile, type RuleProfile } from "../rules/profiles";
 import { SkeletonDialog } from "../areas/skeleton/SkeletonDialog";
 import { SectionPreview } from "../paged/SectionPreview";
@@ -813,6 +816,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     ...blocks.items.filter((i) => i.id === "pageBreak").map((i) => ({ ...i, disabled: i.disabled || !writeOk, label: insertBlocksHr.pageBreak })),
     { id: "smith", label: smithMenuLabel, disabled: !writeOk || !image.availability.enabled, hint: image.availability.enabled ? undefined : image.availability.reason },
     { id: "mohr", label: mohrMenuLabel, disabled: !writeOk || !image.availability.enabled, hint: image.availability.enabled ? undefined : image.availability.reason },
+    { id: "reviewHeader", label: quoteBlocksHr.reviewHeader, disabled: !writeOk },
     { id: "hole", label: t.toolbar.insertItems.hole, disabled: !writeOk },
     { id: "importText", label: importTextLabel, disabled: !writeOk },
     ...(dialogOffered("import") ? [{ id: "importFile", label: importHostHr.open, disabled: !writeOk }] : []),
@@ -962,6 +966,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "fillHole" && writeOk) { if (hasHoleToFill(editor)) setDialog("fillHole"); else toast(fillHoleHr.none, "error"); }
         else if (id === "pageBreak") blocks.run(id);
         else if (id === "hole") insertHole(editor);
+        else if (id === "reviewHeader" && writeOk && editor) { if (insertReviewHeader(editor)) toast(quoteBlocksHr.reviewDone); }
         else if (id === "smith" && writeOk) smith.open(assignmentIdFromPath(window.location.pathname));
         else if (id === "phrase" && writeOk) setDialog("phrases");
         // Codex review of 1724e833: "Uvoz postojećeg teksta" is an item of Umetni, so Umetni opens it.
@@ -1243,6 +1248,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
       {image.ui}
       <CaptionHost editor={editor} />
       {blocks.dialog}
+      <QuoteLengthNote editor={editor} />
       {smith.node}
       {mohr.node}
     </>
