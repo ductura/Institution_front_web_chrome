@@ -14,7 +14,7 @@ import { messagesHr } from "@/lib/i18n/messages.hr";
 
 import type { ReplayTarget } from "../../shared/replay-entry/entry";
 import { RecordLimits } from "../../shared/record-limits/RecordLimits";
-import { recordStateText, useRecordState } from "../../shared/record-state/record-state";
+import { recordStateText, useReplayRecordState } from "../../shared/record-state/record-state";
 import { ReplayLoading } from "./ReplayBeginning";
 import { EmptyReplay } from "./EmptyReplay";
 import type { ReplaySession } from "@/client/replay";
@@ -38,19 +38,20 @@ export default function StudentReplay(props: StudentReplayProps | { beforeStart:
 
 function StudentReading({ assignmentId, Openings, documentId, title = null, session, target = null, submitted, readSubmissions, exit }: StudentReplayProps) {
   const scope = positionScope(session?.tag, "student", documentId, submitted?.revision);
-  const { outcome, retry, current, denyReceipt } = useReplay(documentId, session, submitted && { ...submitted, role: "student" });
+  const { outcome, retry: reload, current, denyReceipt } = useReplay(documentId, session, submitted && { ...submitted, role: "student" });
   const pasteAbove = usePasteThreshold(documentId, outcome.kind === "ok", current);
   const submissions = useSubmissions(readSubmissions, documentId, outcome.kind === "ok", current);
   // R-4: after submission the student reads their explanations and writes none.
   const closed = useStandingSubmission(submissions, documentId, current);
   const format = usePageShape(documentId, submitted?.revision, current);
   // R-203: the student reads the same words about the state of the record as the teacher.
-  const record = useRecordState(documentId, current, "replay");
+  const { record, retry } = useReplayRecordState(documentId, current, reload);
   const state = outcome.kind === "signedOut" ? null : recordStateText(record);
   const hasPlayer = outcome.kind === "ok" && (outcome.player.total > 0 || outcome.player.entries.some((e) => e.entry === "gap"));
   let body: ReactNode;
   // R-203: neither the first page nor the player may flash before an unreadable verdict.
   if ((outcome.kind === "loading" || outcome.kind === "ok") && record === undefined) body = <ReplayLoading label={t.loading} />;
+  else if ((outcome.kind === "loading" || outcome.kind === "ok") && record === null) body = <PageState kind="error" text={t.unavailable} retryLabel={t.retry} onRetry={retry} />;
   else if (outcome.kind === "loading") body = <ReplayLoading label={t.loading} beginning={outcome.beginning} checking={outcome.checking} {...(format && { format })} />;
   else if (outcome.kind === "ok") {
     const { player, sessions } = outcome;

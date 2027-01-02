@@ -1,6 +1,6 @@
 /**
  * R-203: whether the record of a work could be confirmed. Nothing is claimed without an answer: a refused, failed or
- * unexpected one is null, and the page then says nothing about the state.
+ * unexpected one is null. A 404 can also mean lost access. It never authorizes a replay.
  */
 import { createApi, transportWithin, type ApiResult } from "./api";
 
@@ -13,7 +13,10 @@ export type RecordState =
 
 /** A span is named only with `incomplete`, and `incomplete` never without one. */
 function stateOf({ state, affected }: Body): RecordState | null {
-  if (state !== "incomplete") return affected === null ? { state } : null;
+  if (state !== "incomplete") {
+    return affected === null && (state === "checking" || state === "unreadable" || state === "complete" || state === "not_submitted")
+      ? { state } : null;
+  }
   return affected !== null && Date.parse(affected.from) <= Date.parse(affected.to) ? { state, from: affected.from, to: affected.to } : null;
 }
 

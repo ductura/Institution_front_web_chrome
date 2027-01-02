@@ -74,6 +74,7 @@ function serveV4(sessions: readonly ReplaySession[], record = v4, marks: Pick<Re
   const replayed: number[] = [];
   const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.href : input.url;
+    if (url.endsWith(`/api/v1/works/${DOC}/record-state`)) return Response.json({ state: "not_submitted", affected: null }, { headers: { "cache-control": "no-store" } });
     if (!url.endsWith("/api/v1/evidence/replay")) return new Response(JSON.stringify({ error: "not_found" }), { status: 404 });
     const { documentId, from } = JSON.parse(String(init?.body)) as { documentId: string; from: number };
     if (documentId !== DOC) return new Response(JSON.stringify({ error: "not_found" }), { status: 404 });

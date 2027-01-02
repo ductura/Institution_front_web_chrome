@@ -177,6 +177,9 @@ export async function serveReplay(page: Page, role: ReplayRole, fixture: ReplayF
   });
   await page.route("**/api/v1/student/assignments/" + ASSIGNMENT_ID + "/submission/history", r => r.fulfill({ json: { withdrawalAllowed: true, dueAt: DUE, events } }));
   await page.route("**/api/v1/teacher/assignments/" + ASSIGNMENT_ID + "/students/*/submission-history", r => r.fulfill({ json: { events } }));
+  await page.route("**/api/v1/works/" + workId + "/record-state", r => mode === "denied"
+    ? r.fulfill({ status: 404, json: { code: "not_found" } })
+    : r.fulfill({ headers: { "cache-control": "no-store" }, json: { state: submitted.length ? "complete" : "not_submitted", affected: null } }));
   await page.route("**/api/v1/process-summary", r => {
     seen.summaries++;
     expect(r.request().postDataJSON()).toEqual({ documentId: workId });

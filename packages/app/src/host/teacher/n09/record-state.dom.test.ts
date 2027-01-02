@@ -22,7 +22,11 @@ vi.mock("@/client/replay", async (original) => ({
 }));
 vi.mock("@/client/api", async (original) => ({
   ...(await original<object>()),
-  createApi: () => async (id: string) => id === "work.record-state.get" ? given.answer : { ok: false, status: 404, code: "not_found" },
+  createApi: () => async (id: string) => {
+    if (id !== "work.record-state.get") return { ok: false, status: 404, code: "not_found" };
+    if (given.answer instanceof Error) throw given.answer;
+    return given.answer;
+  },
 }));
 vi.mock("./usePasteThreshold", () => ({ usePasteThreshold: () => null }));
 
@@ -82,7 +86,34 @@ describe.each(PAGES)("the state of the record, %s", (_who, page) => {
     given.answer = { ok: false, status: 503, code: "unavailable" };
     await act(async () => root!.render(page("00000000-0000-4000-8000-000000000002")));
     expect(said(host)).toBeNull();
+    expect(host.textContent).toContain(messagesHr.replay.unavailable);
+    expect(host.textContent).not.toContain("Prva.");
+    given.answer = state("complete");
+    await act(async () => host.querySelector("button")!.click());
     expect(host.textContent).toContain("Prva.");
+  });
+
+  it.each([
+    ["a timeout", new Error("TimeoutError")],
+    ["an unavailable server", { ok: false, status: 503, code: "unavailable" }],
+    ["an unknown work or older server", { ok: false, status: 404, code: "not_found" }],
+    ["an unknown answer", state("invented")],
+    ["an invalid span", state("incomplete", { from: "2026-11-08T10:45:00.000Z", to: "2026-11-08T10:05:00.000Z" })],
+  ])("holds the player after %s, then reads the state again before showing anything", async (_name, answer) => {
+    given.outcome = await playable();
+    given.answer = answer;
+    const host = await show(page);
+    expect(said(host)).toBeNull();
+    expect(host.textContent).toContain(messagesHr.replay.unavailable);
+    expect(host.textContent).not.toContain("Prva.");
+    expect(host.querySelector("[data-rp-window], [data-replay-beginning]")).toBeNull();
+    const retry = host.querySelector("button")!;
+    expect(retry.textContent).toBe(messagesHr.replay.retry);
+    given.answer = state("unreadable");
+    await act(async () => retry.click());
+    expect(said(host)).toBe(t.unreadable);
+    expect(host.textContent).not.toContain("Prva.");
+    expect(host.querySelector("button")).toBeNull();
   });
 
   it("ignores an unreadable reply that belongs to a different work", async () => {

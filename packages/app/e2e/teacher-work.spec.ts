@@ -86,6 +86,9 @@ async function fakeServer(page: Page, initial: 200 | 401 | 503 = 200, courses: r
       // WEB-2157 (#410): the N-10 summary page also reads its details; no summary exists for this work either.
       case "/api/v1/process-summary/details": return route.fulfill({ status: 404, json: { error: "not_found" } });
       case "/api/v1/comments/list": return route.fulfill({ json: { comments: [] } });
+      case `/api/v1/works/${documentId}/record-state`: return route.fulfill({
+        headers: { "cache-control": "no-store" }, json: { state: draft ? "not_submitted" : "complete", affected: null },
+      });
       case "/api/v1/evidence/replay": return route.fulfill({ json: {
         replayFormat: "ductus-evidence-replay-v1", segmentCount: 0, head: null,
         from: 0, next: null, startDocument: null, segments: [], resumeDocuments: {},

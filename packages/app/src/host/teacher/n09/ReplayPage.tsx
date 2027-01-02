@@ -31,7 +31,7 @@ import exploreCss from "./Explore.module.css";
 import { sessionColors } from "../session-colors";
 import { Story } from "./Story";
 import { RecordLimits } from "../../shared/record-limits/RecordLimits";
-import { recordStateText, useRecordState } from "../../shared/record-state/record-state";
+import { recordStateText, useReplayRecordState } from "../../shared/record-state/record-state";
 import { RecordTools } from "./made/RecordTools";
 import { Milestones } from "./made/Milestones";
 import { SourceHistory, sessionSources, sourceEvents } from "./made/SourceHistory";
@@ -1976,7 +1976,7 @@ export default function ReplayPage(props: ReplayPageProps) {
 function TeacherReplay({ documentId, session, workHref }: ReplayPageProps) {
   const entry = useReplayEntry(workHref, "teacher");
   const scope = positionScope(session?.tag, "teacher", documentId, entry.submittedRevision);
-  const { outcome, retry, current, denyReceipt } = useReplay(documentId, session, entry.submittedRevision === undefined
+  const { outcome, retry: reload, current, denyReceipt } = useReplay(documentId, session, entry.submittedRevision === undefined
     ? undefined : { role: "teacher", revision: entry.submittedRevision });
   const format = usePageShape(documentId, entry.submittedRevision, current);
   const pasteAbove = usePasteThreshold(documentId, outcome.kind === "ok", current);
@@ -1986,11 +1986,12 @@ function TeacherReplay({ documentId, session, workHref }: ReplayPageProps) {
   const heading = useTaskCrumb(documentId, readCrumb);
   const crumb = outcome.kind === "ok" ? heading : undefined;
   const submissions = useSubmissions(readHistory, documentId, outcome.kind === "ok", current);
-  const record = useRecordState(documentId, current, "replay");
+  const { record, retry } = useReplayRecordState(documentId, current, reload);
   const state = outcome.kind === "signedOut" ? null : recordStateText(record);
   let body: ReactNode;
   // R-203: neither the first page nor the player may flash before an unreadable verdict.
   if ((outcome.kind === "loading" || outcome.kind === "ok") && record === undefined) body = <ReplayLoading label={m.loading} />;
+  else if ((outcome.kind === "loading" || outcome.kind === "ok") && record === null) body = <PageState kind="error" text={t.unavailable} retryLabel={t.retry} onRetry={retry} />;
   else if (outcome.kind === "loading") body = <ReplayLoading label={m.loading} beginning={outcome.beginning} checking={outcome.checking} {...(format && { format })} />;
   else if (outcome.kind === "ok") {
     const { player, sessions } = outcome;
