@@ -9,3 +9,9 @@
 .meta { margin: 0; font-size: var(--fs-sm); color: var(--ink-3); overflow-wrap: anywhere; }
 .fail { display: grid; gap: 8px; justify-items: start; }
 .alert { margin: 0; padding: 8px 10px; font-size: var(--fs-ui); color: var(--ink); background: var(--error-soft); border-radius: var(--radius-control); overflow-wrap: anywhere; }
+
+/* Extra contrast on the light request form without changing custom page palettes. */
+:global(:root[data-theme="light"]:not([data-page-palette], [data-display-contrast="more"])) .root > .form > .actions > button[type="submit"][data-tone="primary"] {
+  --cta-fill: #002450;
+  --cta-fill-hover: #001b40;
+}

@@ -110,3 +110,20 @@
 @media (max-width: 440px) { .browse .item > .hint { max-width: 12ch; } }
 @media (max-width: 365px) { .views button { width: 36px; } .scopes { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 @media (forced-colors: active) { .browse .item[aria-selected="true"], .scopes button[aria-pressed="true"], .views button[aria-pressed="true"] { outline: 2px solid Highlight; outline-offset: -2px; } }
+
+/* When the keyboard shortens the palette, leave room for the first result.
+   The visual viewport can shrink without changing the layout viewport. */
+@media (max-width: 640px), (pointer: coarse) {
+  :global(:root:not([data-editor-look])) .browse { container: palette-body / size; }
+}
+@container palette-body (max-height: 280px) {
+  .browse .scopes {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: thin;
+    margin-block: 4px;
+    padding: 2px;
+  }
+  .browse .group { padding-block: 4px; }
+}

@@ -428,11 +428,29 @@ export function SideShell({
     restoreDockFocus.current = true;
   }, [sheet, menuOpen, open]);
 
-  // Closing the sheet also unhides the dock. Focus only after that DOM update.
+  // The dock inherits the aside's delayed visibility. A hidden button rejects focus
+  // even after React has committed the closed sheet. Reduced motion may skip the delay.
   useLayoutEffect(() => {
     if (!restoreDockFocus.current || sheet || open) return;
     restoreDockFocus.current = false;
-    if (!document.querySelector("dialog[open]")) dockProfile.current?.focus({ preventScroll: true });
+    const button = dockProfile.current;
+    const side = button?.closest("aside");
+    if (!button || !side || document.querySelector("dialog[open]")) return;
+    const restore = () => {
+      if (!document.querySelector("dialog[open]")) button.focus({ preventScroll: true });
+    };
+    if (getComputedStyle(button).visibility === "visible") {
+      restore();
+      return;
+    }
+    const onVisible = (event: TransitionEvent) => {
+      if (event.target !== side || event.propertyName !== "visibility") return;
+      side.removeEventListener("transitionend", onVisible);
+      // A person who moved to another control while the dock returned keeps that focus.
+      if (document.activeElement === document.body || side.contains(document.activeElement)) restore();
+    };
+    side.addEventListener("transitionend", onVisible);
+    return () => side.removeEventListener("transitionend", onVisible);
   }, [sheet, open]);
 
   // The avatar menu closes with a press outside it.
