@@ -113,7 +113,7 @@ html[data-design-variant=b][data-motion22] {
 }
 html[data-design-variant=b][data-settings-study=b] #root :is(dialog[open],[role=dialog],[role=alertdialog],.appearancePanel,[popover][aria-label="Postavke popisa"]){
  &:not([popover]){border-radius:var(--p23-round)!important}
- & >header{
+ & >header,&:is(dialog[data-window]) header:has(>button[aria-label^="Zatvori"]){
   height:var(--p23-head)!important;min-height:var(--p23-head)!important;
   padding-inline:var(--p23-pad)!important;
   border-radius:calc(var(--p23-round) - 1px) calc(var(--p23-round) - 1px) 0 0!important;
@@ -123,7 +123,7 @@ html[data-design-variant=b][data-settings-study=b] #root :is(dialog[open],[role=
   }
  }
  @media(prefers-reduced-transparency:no-preference) and (forced-colors:none){
-  &:not([popover]){background:linear-gradient(134deg,#ffffff10,transparent 54%),color-mix(in srgb,var(--study-bg,Canvas) var(--p23-glass),transparent)!important;}
+  &:not([popover]){background-image:var(--panel-focus-image,linear-gradient(134deg,#ffffff10,transparent 54%))!important;background-color:color-mix(in srgb,var(--study-bg,Canvas) var(--p23-glass),transparent)!important;}
   &::backdrop{background:rgb(0 0 0 / var(--p23-shade))!important;backdrop-filter:blur(var(--p23-blur))!important;-webkit-backdrop-filter:blur(var(--p23-blur))!important}
   &.appearancePanel:not(dialog *){backdrop-filter:blur(var(--p23-blur))!important;-webkit-backdrop-filter:blur(var(--p23-blur))!important}
  }
@@ -248,4 +248,3 @@ html[data-design-variant="b"] [class*="_thread_"] button[class*="_quote_"] {
 html[data-design-variant="b"] input[type=file][class*="_fileNative_"] + [class*="_fileButton_"] {
   min-block-size:max(32px,var(--target,32px));
 }
-

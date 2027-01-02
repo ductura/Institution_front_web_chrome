@@ -158,7 +158,11 @@ export function mountMotion(d,panel,el){
  function stop(){for(const anim of running.values())anim.cancel();running.clear()}
  function play(node,k){
   running.get(node)?.cancel();
-  const ms=duration(k);if(!ms||!node.isConnected)return;
+  const ms=duration(k);
+  if(trialFrame&&node.isConnected&&node.closest('#root')&&!node.closest('.ds21')){
+   d.dispatchEvent(new CustomEvent('design-motion-preview',{detail:{node,key:k,ms}}));
+  }
+  if(!ms||!node.isConnected)return;
   const first=reduced()?{opacity:.8}:starts[index()];
   const anim=node.animate([first,{opacity:1,translate:'0 0',scale:'1'}],{duration:ms,easing:curves[index()]});
   running.set(node,anim);
@@ -360,12 +364,12 @@ for(const [g,n,s] of [[3,'Gumb',actions48],[3,'Polje',input],[4,'Pretraga',searc
  add(g,n+' · odmak',s,'padding-inline',px(space));
  if(![input,search].includes(s))add(g,n+' · visina',s,'min-height',heights);
 }
-for(const [n,s] of [['Traka','[role=toolbar]'],['Izbornik','[role=menu],[role=listbox]'],['Detalj','[data-sheet=text]'],['Obavijest','[role=alert]']]){
+for(const [n,s] of [['Traka','[role=toolbar],dialog [role=group][aria-label="Prikaz stranica"]'],['Izbornik','[role=menu],[role=listbox]'],['Detalj','[data-sheet=text]'],['Obavijest','[role=alert]']]){
  add(8,n+' · odsjaj',s,'background-image',tints.map(x=>'linear-gradient(125deg,'+x+',transparent)'),intensity);
  add(8,n+' · dubina',s,'box-shadow',shadows,labels);
  add(8,n+' · staklo',s,'backdrop-filter',[0,4,8,12,16,19,22,26,30].map(x=>'blur('+x+'px)'),px([0,4,8,12,16,19,22,26,30]));
 }
-for(const [n,s] of [['Redci','li[data-kind]+li[data-kind],.pfSetting+.pfSetting'],['Zaglavlje','dialog>header,.appearancePanel>header,[popover][aria-label="Postavke popisa"]>header'],['Odjeljci','.settingsPart+.settingsPart'],['Izbornici','[role=menuitem]+[role=menuitem]'],['Tablice','tbody td']]){
+for(const [n,s] of [['Redci','li[data-kind]+li[data-kind],.pfSetting+.pfSetting'],['Zaglavlje','dialog[data-window] header:has(>button[aria-label^="Zatvori"]),dialog>header,.appearancePanel>header,[popover][aria-label="Postavke popisa"]>header'],['Odjeljci','.settingsPart+.settingsPart,[role=listbox][aria-label="Pretraga"]>[role=group]+[role=group]'],['Izbornici','[role=menuitem]+[role=menuitem],[role=listbox] [role=option]+[role=option]'],['Tablice','tbody td']]){
  const side=n==='Zaglavlje'?'bottom':'top';
  add(9,n+' · debljina',s,'border-'+side+'-width',widths);
  add(9,n+' · linija',s,'border-'+side+'-style',['none','solid','dotted','dashed','double'],['Bez crte','Puna','Točkasta','Isprekidana','Dvostruka']);
@@ -375,7 +379,7 @@ for(const [n,s] of [['Radnje','button>svg:not([data-art])'],['Kategorije','svg[d
  add(10,n+' · veličina',s,'scale',['0.85','0.9','0.95','1','1.05','1.1','1.15','1.2','1.25']);
  add(10,n+' · potez',s+'[stroke]:not([stroke=none])','stroke-width',['1','1.25','1.5','1.65','1.75','2','2.25','2.5','3']);
 }
-for(const [n,s] of [['Sadržaj','main:not([contenteditable])'],['Alatna traka','[role=toolbar]'],['Detalj','[data-sheet=text]'],['Grupa','[role=group]']]){
+for(const [n,s] of [['Sadržaj','main:not([contenteditable])'],['Alatna traka','[role=toolbar],dialog [role=group][aria-label="Prikaz stranica"]'],['Detalj','[data-sheet=text]'],['Grupa','[role=group]']]){
  add(11,n+' · bočni prostor',s,'padding-inline',px(space));
  add(11,n+' · okomiti prostor',s,'padding-block',px(space));
  add(11,n+' · razmak',s,'gap',px(space));
@@ -386,7 +390,7 @@ for(const [n,s,start] of [['Naslov','h1',22],['Podnaslov','h2',18],['Odjeljak','
  add(12,n+' · prored',s,'line-height',['1.2','1.25','1.3','1.35','1.4','1.5','1.6','1.7','1.8']);
  add(12,n+' · slova',s,'letter-spacing',['0em','.005em','.01em','.015em','.02em','.025em','.03em','.04em','.05em']);
 }
-for(const [n,s] of [['Prikvači','button[aria-label*=prikva i]'],['Kopiraj','button[aria-label*=kopir i]'],['Spremi','button[aria-label*=sprem i]'],['Favoriti','button[aria-label*=favor i]'],['Brisanje','button[aria-label*=obri i]'],['Dovrši','button[aria-label*=dovr i]'],['Detalji','summary'],['Promijeni prikaz','[role=tab]']]){
+for(const [n,s] of [['Prikvači','button:is([aria-label^="Prikvači:" i],[aria-label^="Prikvači " i],[aria-label="Prikvači" i],[aria-label^="Otkvači:" i],[title="Prikvači" i],[title="Otkvači" i])'],['Kopiraj','button[aria-label*=kopir i]'],['Spremi','button[aria-label*=sprem i]'],['Favoriti','button[aria-label*=favor i]'],['Brisanje','button[aria-label*=obri i]'],['Dovrši','button[aria-label*=dovr i]'],['Detalji','summary'],['Promijeni prikaz','[role=tab]']]){
  add(13,n+' · trajanje',s,'transition-duration',time);
  add(13,n+' · pritisak',s+':active','background-color',tints,intensity);
 }
@@ -721,4 +725,3 @@ export function configure(d,panel,el){
  info('B · '+$('route').selectedOptions[0].text);
  return ()=>{toneObserver.disconnect();document.removeEventListener('appearance-trial',receiveTrial);disposeChooser();disposePersonal();looks.destroy();comparison.destroy();tools30.destroy();releaseGestures();clearInterval(jump);document.removeEventListener('config-measure',measure);for(const h of [document,d])for(const event of ['change','click'])h.removeEventListener(event,external);sheet.remove();pop.hidePopover();trigger.hidden=true;ui.replaceChildren()};
 }
-

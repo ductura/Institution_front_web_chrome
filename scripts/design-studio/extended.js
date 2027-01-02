@@ -38,13 +38,17 @@ export function extend(add, groups, {px,space,steps,tints,intensity,labels,shado
  field('Pozadina polja','background-color',tints,intensity);
  field('Obrub kod pogreške','outline',widths.map(v=>v+' solid #ed6767'),widths,'[aria-invalid=true],form :user-invalid');
  field('Poruka pogreške','font-size',px([12,13,14,15,16,17,18,19,20]),null,'form [role=alert]');
- field=section('Učitavanje','[aria-busy=true]:empty,.skeleton,[class*="_skeleton_"],[data-loading-placeholder]');
+ // The task skeleton has a separate, visually hidden status label. Only style its loading bar.
+ const loadingBar='[role=status][aria-busy=true]>[aria-hidden=true][class*="_controls_"]:empty';
+ field=section('Učitavanje','[aria-busy=true]:empty:not(button,input),.skeleton,[class*="_skeleton_"],[data-loading-placeholder],'+loadingBar);
  field('Način učitavanja','@load',['skeleton','spin','reveal'],['Kostur','Kružni indikator','Postupno']);
  field('Boja indikatora','color',colors,names);
- field=section('Prazna stanja','[data-empty],.emptyState,[class*="_empty_"],[class*="EmptyState"]');
+ // Other data-empty markers include colour swatches and unoccupied calendar days.
+ const empty=':is([data-empty]:has(h2,h3,p),[data-empty][role=status],.emptyState,[class*="_empty_"],[class*="EmptyState"],[class*="_state_"]>[class*="_card_"]:has(>form input[name=kod]))';
+ field=section('Prazna stanja',empty);
  field('Poravnanje poruke','text-align',['start','center','end'],['Početak','Sredina','Kraj']);
- field('Veličina ilustracije','max-inline-size',px([48,64,80,96,112,128,144,160,192]),null,'[data-empty] img,.emptyState img,[data-empty] svg,.emptyState svg');
- field('Glavna radnja','font-weight',weights,null,'[data-empty] button,.emptyState button');
+ field('Veličina ilustracije','max-inline-size',px([48,64,80,96,112,128,144,160,192]),null,empty+' :is(img,svg):not(button *,a *)');
+ field('Glavna radnja','font-weight',weights,null,empty+' button:not([aria-label^="Zatvori"])');
  const toast='[role=status]>[data-tone],[data-toast],.toast,[class*="Toast_"]';
  field=section('Prolazne obavijesti',toast);
  field('Sidro obavijesti','@anchor',['tl','tr','bl','br'],['Gore lijevo','Gore desno','Dolje lijevo','Dolje desno'],'section:has(>[role=status]+[role=alert]),[data-toaster],.toaster,.toastContainer');
@@ -101,7 +105,7 @@ export function extend(add, groups, {px,space,steps,tints,intensity,labels,shado
  field('Boja klizača','accent-color',colors,names);
  field('Visina klizača','min-height',heights);
  field('Odmak klizača','margin-block',pad);
- field=section('Istaknuti rezultati','mark,[data-highlight],[data-search-match]');
+ field=section('Istaknuti rezultati',':is([role=listbox],[role=search],[data-search-results],[role=option]) mark:not([data-comment],[data-slot]),[data-search-match],[data-highlight=search]');
  field('Pozadina rezultata','background-color',colors.map(c=>'color-mix(in srgb,'+c+' 32%,transparent)'),names);
  field('Zaobljenje rezultata','border-radius',radius);
  field('Debljina pronađenog teksta','font-weight',weights);
@@ -168,6 +172,12 @@ export function renderRules(d,extra,values,stop){
    case '@bottom':rule(s,'margin-block:'+(v==='end'?'auto 0':'auto')+';align-self:'+v+';max-height:96dvh',small);break;
    case '@anchor':rule(s,'position:fixed;inset:auto;'+(v[0]==='t'?'top':'bottom')+':16px;'+(v[1]==='l'?'left':'right')+':16px;transform:none;translate:none;max-width:calc(100vw - 32px)');break;
    case '@palette':
+    // The WEB aggregate chart has a stacked SVG and matching legend markers.
+    ['submitted','inProgress','notStarted'].forEach((stage,n)=>{
+     const color='color-mix(in srgb,'+v+' '+(100-22*n)+'%,currentColor)';
+     rule(s+' rect[data-stage="'+stage+'"]','fill:'+color);
+     rule(s+' [data-measure="'+stage+'"]','--stage:'+color);
+    });
     for(let n=0;n<6;n++){
      const c='color-mix(in srgb,'+v+' '+(100-10*n)+'%,currentColor)';
      rule(s+' :is([data-series="'+n+'"],.recharts-bar:nth-of-type('+(n+1)+') rect)','fill:'+c);
@@ -183,8 +193,23 @@ export function renderRules(d,extra,values,stop){
     break;
    case '@life':case '@exit':case '@open':case '@swipe':break;
    default:
+    if(p==='text-align'&&i===192-23)rule(s+':has(>form input[name=kod])>:is(h2,p)','justify-self:stretch;text-align:'+v);
+    if(p==='color'&&selector.includes('[aria-busy=true]'))rule(s+':empty','background-color:currentColor');
+    // CommandPalette sets the label weight on a span inside the option.
+    if(i===53-23)rule(s+':is([role=option])>span','font-weight:'+v);
     if(p==='border-width'&&parseFloat(v)>0)rule(s,'border-style:solid');
     if(p==='border-bottom-width'&&selector==='[role=tab][aria-selected=true]'&&parseFloat(v)>0)rule(s,'border-bottom-style:solid');
+    // A standalone width or color choice must paint a line, while explicit none/0 still wins.
+    if(i>=85-23&&i<=99-23){
+     const n=i-(i-(85-23))%3,side=n===88-23?'bottom':'top';
+     if(values[n]==='')rule(s,'border-'+side+'-width:1px');
+     if(values[n+1]==='')rule(s,'border-'+side+'-style:solid');
+    }
+    if(i===172-23)rule(s+':is(dialog,[role=dialog],.appearancePanel)','--panel-focus-image:'+v);
+    if(p==='justify-self'){
+     // The search list is in a block, so justify-self alone has no effect at full width.
+     rule(s+':is([role=listbox][aria-label="Pretraga"])','max-inline-size:min(94%,calc(100vw - 24px));margin-inline:'+({start:'0 auto',center:'auto',end:'auto 0'})[v]);
+    }
     if(p==='flex-direction')rule(s,'display:flex');
     if(p==='inline-size')rule(s,'max-inline-size:calc(100vw - 24px)');
     rule(s,p+':'+v+(typeof v==='number'?'px':''));
@@ -215,7 +240,7 @@ export function gestures(d,options){
  const up=e=>{
   const a=start;start=null;
   if(a&&a.id===e.pointerId&&Math.abs(e.clientX-a.x)<45&&e.clientY-a.y>Number(options()['@swipe']))
-   a.panel.querySelector('button[aria-label="Zatvori"],button[title="Zatvori"]')?.click();
+   a.panel.querySelector('button[aria-label="Zatvori"],button[title="Zatvori"],button[aria-label="Zatvori pretragu"]')?.click();
  };
  d.addEventListener('pointerover',onOver,true);d.addEventListener('pointerdown',down,true);d.addEventListener('pointerup',up,true);
  return ()=>{clearTimeout(timer);d.removeEventListener('pointerover',onOver,true);d.removeEventListener('pointerdown',down,true);d.removeEventListener('pointerup',up,true)};

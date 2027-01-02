@@ -2,11 +2,12 @@ import {match,renderRules} from './extended.js';
 
 const row='li[data-kind]>button[id^=mz-],.sectionLink,.pfSetting';
 const dialog='dialog[open],[role=dialog],[role=alertdialog],.appearancePanel';
+const panelHeader=':is('+dialog+',[popover][aria-label="Postavke popisa"])>header,dialog[data-window] header:has(>button[aria-label^="Zatvori"])';
 export const targets=['[aria-pressed=true],a[href],button[aria-haspopup=dialog]', 'h1,h2,p,button',
  'svg[data-art],.sectionLink>svg,.pfSetting>svg', 'li[data-kind]+li[data-kind],.pfSetting+.pfSetting',row,
  'button','button',row,row,'button','button,input,a[href]','[role=switch],input[type=checkbox]',
  '[role=menu],summary','[role=tabpanel],main h1','dialog[open],.appearancePanel','[role=tab],li[data-kind]',
- dialog,dialog,dialog,':is('+dialog+',[popover][aria-label="Postavke popisa"])>header',':is('+dialog+',[popover][aria-label="Postavke popisa"])>header',dialog,':is('+dialog+',[popover][aria-label="Postavke popisa"])>header button[aria-label^="Zatvori"]'];
+ dialog,dialog,dialog,panelHeader,panelHeader,dialog,':is('+panelHeader+')>button[aria-label^="Zatvori"]'];
 
 // Copy the mounted state without running the application or any embedded page twice.
 export async function snapshot(d,slot,sheet){
@@ -202,4 +203,3 @@ export function focusPreview({d,make,btn,pop,action,defs,extra,offset,sheet,keys
  }
  return {open,destroy(){if(current){current.onclose=null;current.close();current.remove()}}};
 }
-

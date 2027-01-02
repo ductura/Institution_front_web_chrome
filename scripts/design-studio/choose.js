@@ -634,12 +634,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   if(i>=5&&i<=15||!q('.replay').hidden||transient54(selector)||prop==='cursor'||prop==='@swipe')return example('interakcija');
   if(['@touch','@bottom'].includes(prop)&&!app.defaultView.matchMedia('(max-width:700px),(pointer:coarse)').matches)return example('samo na dodir');
   const modal=[...app.querySelectorAll(':modal')].at(-1);
-  const visible=el=>{
-   const r=el.getBoundingClientRect();
-   if(r.width<3||r.height<3||r.right<1||r.bottom<1||r.top>=app.defaultView.innerHeight||r.left>=app.defaultView.innerWidth)return false;
-   const hit=app.elementFromPoint(Math.min(app.defaultView.innerWidth-1,Math.max(0,r.left+r.width/2)),Math.min(app.defaultView.innerHeight-1,Math.max(0,r.top+r.height/2)));
-   return hit&&(el.contains(hit)||hit.contains(el));
-  };
+  const visible=el=>!!visibleArea(app,el);
   const nodes=measure48(app,i,trial,selector).filter(el=>(!modal||modal.contains(el))&&visible(el));
   if(i===23||selector.includes('_btn_'))nodes.sort((a,b)=>Number(b.matches('a,[class*="_main_"],[class*="_primary_"]'))-Number(a.matches('a,[class*="_main_"],[class*="_primary_"]')));
   if(!nodes.length)return example('element nije vidljiv');
@@ -697,18 +692,104 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
  let live,loadedDevice=0,detail=false,before=false,zoomed=false,loaded=false;
  // Identify painted changes, not just elements whose selector matched.
  const transient54=s=>/:(hover|active|focus-visible)\b/.test(s)&&!s.includes(',button:active')&&!s.includes(',[draggable=true]:active');
+ // Keep interaction guidance distinct from a measured static style change.
+ const motionTarget=new WeakMap();
+ function interactionTargets(app,i,sel){
+  const elements=s=>[...app.querySelectorAll(match(s))];
+  const controls=':is(button,a[href],summary,[role=button],[role=tab],select):not(:disabled,[aria-disabled=true])';
+  const point=(s,hint,prefer=':hover')=>{
+   const all=elements(s);
+   const active=all.filter(el=>el.matches(prefer));
+   return {nodes:active.length?active:all,hint,one:!active.length};
+  };
+  if(i===184)return {nodes:elements(sel),hint:app.documentElement.dataset.motion22==='full'?'Cilj animacije otvaranja izbornika.':'Animacija otvaranja je isključena.'};
+  if(i===185)return {nodes:elements(sel).filter(el=>!el.disabled),hint:'Otvori izbornik klikom ili zadržavanjem miša.'};
+  if(i===218)return {nodes:elements(sel).filter(el=>el.querySelector('button[aria-label="Zatvori"],button[title="Zatvori"],button[aria-label="Zatvori pretragu"]')),hint:'Područje geste · povuci prstom prema dolje za zatvaranje.'};
+  if(i===7)return point(':is(.sectionLink,.pfSetting,[data-task-desk] li[data-kind]>button[id^=mz-],button[role=option],[data-index-study] button):not(:disabled,[aria-disabled=true])','Prijeđi mišem preko retka.');
+  if(i===8||i===9)return point(controls+':not([role=switch])',i===8?'Prijeđi mišem preko kontrole.':'Pritisni i zadrži kontrolu.',i===8?':hover':':active');
+  if(i===10||i===168){
+   const focused=elements(':is(button,input,select,textarea,summary,a[href],[tabindex]):focus-visible');
+   const nodes=focused.length?focused:elements(':is(button,input,select,textarea,summary,a[href],[tabindex]):not(:disabled,[tabindex="-1"],[inert],[inert] *)');
+   return {nodes,hint:focused.length?'Fokus tipkovnice · Tab za dalje.':'Pritisni Tab u pregledu.',one:true};
+  }
+  if(i===11)return point(':is([role=switch],input[type=checkbox]):not(:disabled,[aria-disabled=true])','Promijeni stanje prekidača.');
+  if(i===5||i===6||i>=12&&i<=15){
+   const latest=motionTarget.get(app);
+   const key=['menu','content','dialog','layout'][i-12];
+   const actual=latest?.node;
+   if(actual?.isConnected&&actual.matches(match('*'))&&(!key||key===latest.key)&&actual.getClientRects().length){
+    return {nodes:[actual],hint:latest.ms?'Cilj animacije · '+latest.ms+' ms':'Animacija je isključena.'};
+   }
+   if(i===12)return {nodes:elements('[role=menu],[role=listbox],[popover]:popover-open,details>summary'),hint:'Otvori ili zatvori izbornik.'};
+   if(i===13)return {nodes:elements('[role=tabpanel]:not([hidden])'),hint:'Promijeni karticu sadržaja.'};
+   if(i===15){
+    const panels=elements('[aria-label*="Prikaz"],.appearanceViews,.settingsLayout').map(group=>group.parentElement?.querySelector('[data-index-study],.settingsPart,[role=list],ul')).filter(el=>el&&el.matches(match('*')));
+    return {nodes:[...new Set(panels)],hint:'Promijeni raspored prikaza.'};
+   }
+   return {nodes:elements('dialog[open],[role=dialog],.appearancePanel'),hint:'Otvori prozor za prikaz animacije.'};
+  }
+  if(i>=148&&i<=163){
+   const press=!!(i%2);
+   return point(':is('+sel.replace(/:active\b/g,'')+'):not(:disabled,[aria-disabled=true])',press?'Pritisak · '+names[i]:'Prijelaz · '+names[i],press?':active':':hover');
+  }
+  if(i===197||i===198)return {nodes:elements(sel).filter(x=>!x.matches('[role=alert],[data-tone=error]')),hint:i===197?'Vrijeme prikaza privremene poruke.':'Nestajanje privremene poruke.'};
+  if(i===212)return {nodes:elements(sel).filter(x=>{
+   const style=app.defaultView.getComputedStyle(x);
+   return (x.scrollHeight>x.clientHeight&&/auto|scroll/.test(style.overflowY))||(x.scrollWidth>x.clientWidth&&/auto|scroll/.test(style.overflowX));
+  }),hint:'Područje pomicanja · prijeđi na povezani sadržaj.',one:true};
+  if(i===213)return {nodes:elements(sel),hint:'Odgoda prikaza savjeta.'};
+  if(i===178)return point(sel.replace(/:hover\b/g,''),'Prijeđi mišem preko kartice.');
+  if(i===225||i===229)return point(sel,'Prijeđi mišem preko označenog elementa.');
+  if(i===230)return point('[data-dragging=true],[aria-grabbed=true],[draggable=true]','Započni povlačenje.', '[data-dragging=true],[aria-grabbed=true],:active');
+  if(i===231)return point(sel,'Povuci stavku do mjesta ispuštanja.','[data-drag-over=true]');
+  return null;
+ }
+ // Clip to scroll containers too. A viewport-only rectangle can expose rows hidden
+ // behind a sticky header or outside a nested panel, especially on narrow screens.
+ function visibleArea(app,el,gesture=false){
+  if(!el?.isConnected||el.checkVisibility?.({opacityProperty:true,visibilityProperty:true})===false)return null;
+  const win=app.defaultView,r=el.getBoundingClientRect();
+  let x=Math.max(0,r.left),y=Math.max(0,r.top);
+  let right=Math.min(win.innerWidth,r.right),bottom=Math.min(win.innerHeight,gesture?r.top+Math.min(64,r.height):r.bottom);
+  for(let parent=el.parentElement;parent&&parent!==app.body&&!el.matches(':modal,:popover-open');parent=parent.parentElement){
+   if(right-x<1||bottom-y<1)return null;
+   const style=win.getComputedStyle(parent);
+   if(style.overflowX!=='visible'||style.overflowY!=='visible'){
+    const b=parent.getBoundingClientRect();
+    if(style.overflowX!=='visible'){x=Math.max(x,b.left);right=Math.min(right,b.right)}
+    if(style.overflowY!=='visible'){y=Math.max(y,b.top);bottom=Math.min(bottom,b.bottom)}
+   }
+   if(parent.matches(':modal,:popover-open'))break;
+  }
+  if(right-x<1||bottom-y<1)return null;
+  const hit=app.elementFromPoint((x+right)/2,(y+bottom)/2);
+  // The midpoint of a two-column grid can fall in the gutter, over the header's backdrop.
+  if(hit&&!el.contains(hit)&&el.matches('[data-view="Mreža"] ul:has(>li[data-kind])')){
+   const tiles=[...el.children].filter(tile=>{
+    const b=tile.getBoundingClientRect(),cx=b.x+b.width/2,cy=b.y+b.height/2;
+    return cx>=x&&cx<right&&cy>=y&&cy<bottom&&tile.contains(app.elementFromPoint(cx,cy));
+   });
+   if(tiles.length>=2)return {r,x,y,right,bottom};
+  }
+  if(!hit||!(el.contains(hit)||hit.contains(el)&&el.closest('svg')&&hit.closest('svg')===el.closest('svg')))return null;
+  return {r,x,y,right,bottom};
+ }
  function measure48(app,i,proposal,selector,batch=false){
   const sheet=app.querySelector('style[data-trial-sheet]'),win=app.defaultView,root=app.documentElement;
   const prop=extra[i-23]?.[3]||'',accent=i===0||prop==='@hex';
   const modal=[...app.querySelectorAll(':modal')].at(-1);
   const scope=accent||i===1||i===3||i===4?'*':i===2?'svg,svg *':selector;
-  const candidates=[...app.querySelectorAll(match(scope)+(prop==='@palette'?' :is([data-series],.recharts-bar rect,.recharts-line path)':''))].filter(el=>!modal||modal.contains(el));
+  const candidates=[...app.querySelectorAll(match(scope)+(prop==='@palette'?' :is([data-series],rect[data-stage],.recharts-bar rect,.recharts-line path)':''))].filter(el=>!modal||modal.contains(el));
   if(!sheet?.previewBase||prop==='@brightness')return [];
-  if(i>=5&&i<=15||prop.startsWith('@')&&!accent&&!['@size','@touch','@bottom','@sticky','@palette','@anchor'].includes(prop))return [];
+  if(i>=5&&i<=15||prop.startsWith('@')&&!accent&&!['@size','@touch','@bottom','@sticky','@palette','@anchor','@load'].includes(prop))return [];
   const text=el=>el.matches('input,textarea,select')||[...el.childNodes].some(n=>n.nodeType===3&&n.textContent.trim());
   const nodes=candidates.filter(el=>el.getClientRects().length&&el.checkVisibility?.({opacityProperty:true,visibilityProperty:true})!==false&&(i!==1||text(el)));
   if(!nodes.length)return [];
-  const base=sheet.previewBase[i],value=proposal===base?defs[i][2].find(([v])=>v!==base&&v!=='')?.[0]:proposal;
+  const base=sheet.previewBase[i];
+  // When the draft matches the baseline, the first choice often has no paint (0, none).
+  // Only probe alternatives in that case. An explicit no-op must stay a no-op.
+  const values=proposal===base?[...new Set(defs[i][2].map(([v])=>v).filter(v=>v!==base&&v!==''))]:[proposal];
+  const probes=proposal===base?[...new Set([values.at(-1),values[0],values[Math.floor(values.length/2)]])]:values;
   const saved=sheet.textContent,attr=keys[i],original=attr&&root.dataset[attr],style=root.getAttribute('style');
   const stop=batch?null:app.createElement('style');if(stop){stop.textContent='html *{transition:none!important}';app.head.append(stop)}
   function set(v){
@@ -716,8 +797,48 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
    else if(i<23){const [key,,unit]=panelFields[i-16];root.style.setProperty('--p23-'+key,v+unit)}
    else{const vals=sheet.previewValues.slice(23);vals[i-23]=v;sheet.textContent=renderRules(app,extra,vals,true).css}
   }
+  // A computed declaration alone cannot tell whether a column moved, an icon was
+  // painted, or an element received inherited text styling. Measure the used geometry.
+  function specialPaint(el,c){
+   const box=el.getBoundingClientRect();
+   if(box.width<1||box.height<1||c.clipPath==='inset(50%)')return '';
+   if(i===190)return [c.backgroundColor,c.borderColor,c.borderRadius,c.opacity,c.width,c.height].join('|');
+   if(i===191)return [c.backgroundColor,c.borderColor,text(el)?c.color:''].join('|');
+   if(i===192||i===204){
+    const range=app.createRange();range.selectNodeContents(el);
+    return [...range.getClientRects()].map(r=>[r.x-box.x,r.y-box.y]).join('|');
+   }
+   if(i===193||i===207||i===214||i===219||i===233)return [box.width,box.height].join('|');
+   if(i===195||i===196){
+    if(!el.innerText?.trim()&&!el.querySelector('[data-toast],.toast'))return '';
+    if(i===195)return [box.x,box.y].join('|');
+   }
+   if(i===202){
+    if(!el.closest('svg')||el.closest('defs,clipPath,mask'))return '';
+    return [c.fill,c.stroke].join('|');
+   }
+   if(i===203)return c.stroke==='none'?'':c.strokeWidth;
+   if(i===205)return el.closest('defs,clipPath,mask')||c.fill==='none'&&c.stroke==='none'?'':c.rx;
+   if(i===196||i===220||i===221||i===222){
+    if(i===222?!c.display.includes('flex'):i!==196&&!c.display.includes('grid'))return '';
+    return [...el.children].filter(x=>x.getClientRects().length).map(x=>{
+     const r=x.getBoundingClientRect();return [r.x-box.x,r.y-box.y,r.width,r.height];
+    }).join('|');
+   }
+   if([175,189,194,199,208,227,237,238,244,245,246].includes(i)){
+    const field=i===246?'color':i===189||i===199||i===238||i===244?'fontSize':'fontWeight';
+    return [el,...el.querySelectorAll('*')].filter(x=>text(x)&&x.getClientRects().length&&x.checkVisibility?.({opacityProperty:true,visibilityProperty:true})!==false).map(x=>win.getComputedStyle(x)[field]).join('|');
+   }
+   if((i===232||i===247)&&c.appearance==='none')return '';
+   if(i===211&&c.scrollbarWidth==='none')return '';
+   if(i===206&&el.matches('img,video'))return c.borderRadius;
+   if(i===248&&el.matches('progress')&&c.appearance!=='none')return '';
+   if(i===235&&!el.textContent.trim())return '';
+   return null;
+  }
   function read(el){
    const c=win.getComputedStyle(el);
+   if(i>=173&&i<250){const result=specialPaint(el,c);if(result!==null)return result}
    if(accent){
     const paint=[c.backgroundColor,c.backgroundImage,c.boxShadow];
     if(text(el))paint.push(c.color);
@@ -725,6 +846,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
     for(const edge of ['Top','Right','Bottom','Left'])if(parseFloat(c['border'+edge+'Width']))paint.push(c['border'+edge+'Color']);
     return paint.join('|');
    }
+   if(i===53)return [el,...el.querySelectorAll('span')].filter(text).map(x=>win.getComputedStyle(x).fontWeight).join('|');
    if(i===1)return c.fontFamily;
    if(i===2)return [c.stroke,c.strokeWidth,c.strokeLinecap,c.strokeLinejoin,c.fill,c.filter,c.scale].join('|');
    if(i===3)return [c.marginTop,c.marginBottom,c.rowGap,c.columnGap].join('|');
@@ -739,18 +861,32 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
    if(prop.startsWith('scrollbar-')&&!((/auto|scroll/.test(c.overflowY)&&el.scrollHeight>el.clientHeight)||(/auto|scroll/.test(c.overflowX)&&el.scrollWidth>el.clientWidth)))return '';
    if(prop==='text-decoration-thickness'&&c.textDecorationLine==='none')return '';
    if(/^border-(top|bottom|left|right)-color$/.test(prop)&&!parseFloat(c.getPropertyValue(prop.replace('color','width'))))return '';
+   if(prop==='@bottom')return el.getBoundingClientRect().top;
+   if(prop==='@touch')return [el.offsetWidth,el.offsetHeight].join('|');
+   if(prop==='@size')return [c.width,c.height].join('|');
    if(prop.startsWith('@'))return [c.height,c.width,c.minHeight,c.minWidth,c.alignSelf,c.maxHeight,c.position,c.margin,c.inset].join('|');
    if(prop==='border-radius'&&c.backgroundColor==='rgba(0, 0, 0, 0)'&&!['Top','Right','Bottom','Left'].some(edge=>parseFloat(c['border'+edge+'Width']))&&c.boxShadow==='none'&&c.backgroundImage==='none')return '';
-   if(prop==='justify-self'&&!/grid/.test(win.getComputedStyle(el.parentElement).display))return '';
-   if(prop==='gap'&&!/flex|grid/.test(c.display))return '';
+   if(prop==='justify-self')return el.getBoundingClientRect().left;
+   if(prop==='stroke-width'&&(c.stroke==='none'||!parseFloat(c.strokeOpacity))&&!el.querySelector('path[stroke]:not([stroke=none])'))return '';
+   if(prop==='font-weight'&&i<148){
+    const labels=[el,...el.querySelectorAll('*')].filter(n=>text(n)&&n.getClientRects().length&&n.checkVisibility?.({opacityProperty:true,visibilityProperty:true})!==false);
+    return labels.map(n=>win.getComputedStyle(n).fontWeight).join('|');
+   }
+   if(prop==='min-height'||prop==='min-width')return [el.offsetWidth,el.offsetHeight].join('|');
+   if(prop==='gap'&&(!/flex|grid/.test(c.display)||[...el.children].filter(x=>x.getClientRects().length).length<2))return '';
    if(prop==='border-width'&&c.borderStyle==='none')return '';
    if(prop==='transition-duration')return '';
    return c.getPropertyValue(prop);
   }
   try{
    if(!batch||sheet.previewValues[i]!==base)set(base);const a=nodes.map(read);
-   set(value);
-   return [...new Set(nodes.filter((el,k)=>read(el)!==a[k]).map(el=>prop==='@palette'?el:el.closest('svg')||el))];
+   for(const value of probes){
+    if(value===undefined)continue;
+    set(value);
+    const changed=nodes.filter((el,k)=>read(el)!==a[k]);
+    if(changed.length)return [...new Set(changed.map(el=>i===202||i===203||i===205?el:el.closest('svg')||el))];
+   }
+   return [];
   }finally{
    if(i<5){if(original===undefined)delete root.dataset[attr];else root.dataset[attr]=original}
    else if(i<23){if(style==null)root.removeAttribute('style');else root.setAttribute('style',style)}
@@ -776,7 +912,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
  let localPanel=null;
  function closeLocal(){
   if(!localPanel)return;
-  const {app,action}=localPanel;
+  const {app,action,timer}=localPanel;clearTimeout(timer);
   localPanel=null;
   const close=action==='Filtri'?'[popover][aria-label="Postavke popisa"] header button[aria-label^="Zatvori"]':'dialog[open] button[aria-label="Zatvori pretragu"]';
   app.querySelector(close)?.click();
@@ -806,34 +942,50 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
  }
  function candidates(sel){
   const key=device+'|'+document.getElementById('role').value+'|'+index+'|'+sel;
-  const role=route.value.split('/')[1];
+  const role=({student:'student',teacher:'nastavnik',admin:'ustanova',operator:'operater'})[document.getElementById('role').value]||route.value.split('/')[1];
   const hints=Object.hasOwn(hints56,role)?hints56[role]:[];
-  const verified=path=>hints.some(([screen,codes])=>screen===path&&(codes[index]&(1<<(device-1))));
+  // These controls need a specific view. They are hints only, never evidence of a match.
+  const preferredPath=({
+   student:[['/student/moji-zadaci',[7,29,31,32,58,59,60,61,62,85,87,148,149,190,191,192,194,220,221]]],
+   nastavnik:[
+    ['/nastavnik/moji-kolegiji/[courseId]/zbirni-pregled',[202,203,204,205]],
+    ['/nastavnik/rad/[id]/pregled',[13,36,162,163,225]],
+    ['/nastavnik/zadatak/[assignmentId]/predaje',[11,12,160,161,195,241,242,243]]
+   ]
+  })[role]?.find(([,indices])=>indices.includes(index))?.[0];
+  const verified=path=>path===preferredPath||hints.some(([screen,codes])=>screen===path&&(codes[index]&(1<<(device-1))));
   const pattern=/table|row|column|grid|thead|tbody/.test(sel)?/rezultat|evidenc|ocjene|student|korisni|izvje/:
    /progress|step|task|kind|badge/.test(sel)?/zadac|zadat|radovi|predaj/:
    /search|filter|listbox|menu/.test(sel)?/pretra|zadac|kolegij|korisni/:
    /day|date|calendar/.test(sel)?/kalendar|raspored/:
    /input|textarea|form|label|switch/.test(sel)?/profil|postav|uredi|novi|zadac/:/zadac|kolegij|naslovnica/;
   const rank=o=>o.value===cache47.get(key)?4:verified(o.value)?3:pattern.test(norm(o.text))?2:1;
-  return [...outerRoute.options].filter(o=>o.value&&o.value!==route.value&&(!hints.length||o.value.startsWith('/'+role+'/'))&&!o.hidden&&!o.disabled&&!tried47.has(o.value))
+  return [...outerRoute.options].filter(o=>o.value&&o.value!==route.value&&!o.hidden&&!o.disabled&&!tried47.has(o.value))
    .sort((a,b)=>rank(b)-rank(a));
  }
  // Use the already mounted trial first, avoiding another WEB load and its timeout.
  function openLocal(app){
   const action=subview();
-  if(!action||home47||paused47||seen47||attempted===index||app.querySelector(':modal,[popover]:popover-open'))return false;
+  if(!action||localPanel||home47||paused47||seen47||attempted===index||app.querySelector(':modal,[popover]:popover-open'))return false;
   const trigger=[...app.querySelectorAll('#root button:not(:disabled)')].find(b=>
    b.type!=='submit'&&b.getAttribute('aria-label')===action&&b.getClientRects().length&&b.getAttribute('aria-expanded')!=='true');
   if(!trigger)return false;
   attempted=index;cancelProbe();trigger.click();
-  localPanel={app,action};
-  back47.textContent='← Natrag · '+action;back47.title='Zatvori '+action;
+  const pending=localPanel={app,action};
+  pending.timer=setTimeout(()=>{
+   if(localPanel!==pending||seen47||!focused||!loaded)return;
+   // Do not wait forever for a panel or control that this route cannot render.
+   if(!app.querySelector(':modal,[popover]:popover-open')){
+    closeLocal();tried47.add('panel:'+route.value+':'+action);scheduleFocus();
+   }else say('Ova vrijednost nema vidljiv učinak na otvorenom panelu.');
+  },2100);
+  back47.textContent='← Natrag · '+action;back47.title=action==='Filtri'?'Zatvori filtre':'Zatvori pretragu';
   back47.hidden=false;route.hidden=true;q('.inspect39').hidden=true;
   say('Otvaram · '+action);scheduleFocus();return true;
  }
  function subview(){
-  if([19,20,22,29,88,89,90].includes(index))return 'Filtri';
-  if([16,17,18,21,30,53,54,55,56,57,76,77,78,170,171,172,182,217].includes(index))return 'Pretraga';
+  if([12,19,20,22,29,88,89,90].includes(index))return 'Filtri';
+  if([5,6,14,16,17,18,21,30,53,54,55,56,57,73,74,75,76,77,78,91,92,93,94,95,96,111,112,113,170,171,172,182,183,184,217,218].includes(index))return 'Pretraga';
   return '';
  }
  function locate(sel){
@@ -843,8 +995,13 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   }
   if(probe||delay47)return;
   const action=subview(),key='panel:'+route.value+':'+action;
-  const local=action&&!tried47.has(key);
-  const next=local?{value:route.value,text:action}:candidates(sel)[0];
+  const grid=[31,220,221].includes(index)&&document.getElementById('role').value==='student';
+  const pin=[148,149].includes(index)&&document.getElementById('role').value==='student'&&!tried47.has('pin');
+  const gridPath='/student/moji-zadaci';
+  const phase=index===190||index===191?'loading':index>=192&&index<=194?'empty':'';
+  if(grid&&tried47.has('grid')){say('Mreža nema vidljivu promjenu pri ovoj širini.');return}
+  const local=(action||phase||grid||pin)&&!tried47.has(key);
+  const next=pin?{value:gridPath,text:'Moji zadaci · detalj zadatka'}:grid?{value:gridPath,text:'Moji zadaci · Mreža'}:local?{value:route.value,text:action||(phase==='loading'?'Učitavanje':'Prazno stanje')}:candidates(sel)[0];
   if(!next||tried47.size>=limit47){
    say(next?'Nema rezultata na '+tried47.size+' ekrana.':'Nema rezultata · pogledaj primjer ispod.');
    more47.hidden=!next;return;
@@ -853,23 +1010,50 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   delay47=setTimeout(()=>{
    delay47=null;
    if(!focused||!loaded||detail||inspecting||!dialog.open||q('.work').hidden)return;
-   tried47.add(local?key:next.value);
+   tried47.add(pin?'pin':grid?'grid':local?key:next.value);
    const preview=probe=document.createElement('iframe'),url=new URL(live.src);
+   if(phase||grid||pin)url.searchParams.set('state',phase||'ready');
    url.searchParams.set('screen',next.value);url.searchParams.set('trial','1');url.searchParams.set('previewOnly','1');
    url.searchParams.delete('choose');url.searchParams.set('theme',tones[display]);
    url.searchParams.set('role',document.getElementById('role').value);
    preview.style.cssText=live.style.cssText;preview.style.opacity='0';preview.style.pointerEvents='none';
    preview.title='Traženje elementa';say('Tražim · '+next.text);
    const skip=()=>{if(probe!==preview)return;cancelProbe();scheduleFocus()};
-   expiry47=setTimeout(skip,8500);
+   expiry47=setTimeout(skip,local?20000:10500);
    preview.addEventListener('trial-ready',()=>{
     if(probe!==preview)return;
     const host=preview.contentDocument;
     if(host.getElementById('route')?.value!==next.value||host.getElementById('role')?.value!==document.getElementById('role').value)return skip();
-    let tries=0,opened=false;
+    let tries=0,opened=false,step=0;
     function read(){
      if(probe!==preview)return;
      const app=host.querySelector('main>iframe')?.contentDocument;
+     if(pin&&app?.getElementById('design-next')?.sheet&&!opened){
+      // On narrow layouts the pin action belongs to the task detail, not the "Prikvačeni" filter.
+      if(interactionTargets(app,index,sel).nodes.some(el=>visibleArea(app,el)))opened=true;
+      else{
+       const row=app.querySelector('[data-task-desk] li[data-kind]>button[type=button][id^="mz-"][aria-expanded=false]');
+       if(!step&&row?.getClientRects().length){step++;row.click()}
+       if(++tries<26)read47=setTimeout(read,160);else skip();return;
+      }
+     }
+     if(grid&&app?.getElementById('design-next')?.sheet&&!opened){
+      // Change the layout only inside the disposable preview. Never save a default.
+      const desk=app.querySelector('[data-task-layout][data-view]');
+      const panel=app.querySelector('[popover][aria-label="Postavke popisa"]:popover-open');
+      if(desk?.getAttribute('data-view')==='Mreža'){
+       if(panel)panel.querySelector('header button[aria-label^="Zatvori"]')?.click();
+       opened=true;tries=0;read47=setTimeout(read,350);return;
+      }
+      if(step===0&&desk){
+       const trigger=app.querySelector('button[type=button][aria-label="Prikaz"][aria-expanded=false]');
+       if(trigger){step++;trigger.click()}
+      }else if(step===1&&panel){
+       const tile=[...panel.querySelectorAll('button[type=button][aria-pressed=false]')].find(x=>x.textContent.trim()==='Mreža');
+       if(tile){step++;tile.click()}
+      }
+      if(++tries<30)read47=setTimeout(read,160);else skip();return;
+     }
      if(action&&!opened&&app?.getElementById('design-next')?.sheet){
       const trigger=[...app.querySelectorAll('#root button[type=button]:not(:disabled)')].find(b=>
        b.getAttribute('aria-label')===action&&b.getClientRects().length&&
@@ -877,11 +1061,11 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
       if(trigger){opened=true;trigger.click();read47=setTimeout(read,320);return}
       if(local){if(++tries<14)read47=setTimeout(read,120);else skip();return}
      }
-     const node=app?.getElementById('design-next')?.sheet&&measure48(app,index,trial,sel).find(el=>el.getClientRects().length&&el.checkVisibility?.({visibilityProperty:true})!==false);
+     const candidates=app?.getElementById('design-next')?.sheet&&(interactionTargets(app,index,sel)?.nodes??measure48(app,index,trial,sel)).filter(el=>el.getClientRects().length&&el.checkVisibility?.({visibilityProperty:true})!==false);
+     const node=candidates&&(candidates.find(el=>visibleArea(app,el,index===218))||candidates[0]);
      if(!node){if(++tries<(opened?7:25))read47=setTimeout(read,150);else skip();return}
      node.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
-     const r=node.getBoundingClientRect(),hit=app.elementFromPoint(r.left+r.width/2,r.top+Math.min(r.height/2,app.defaultView.innerHeight/2));
-     if(!hit||!(node.contains(hit)||hit.contains(node)))return skip();
+     if(!visibleArea(app,node,index===218)){if(++tries<9)read47=setTimeout(read,150);else skip();return}
      if(!local)cache47.set(device+'|'+document.getElementById('role').value+'|'+index+'|'+sel,next.value);
      probe=null;cancelProbe();detach();clearDetail();preferred=null;identity=null;
      home47=live;home47.style.visibility='hidden';home47.inert=true;
@@ -912,11 +1096,17 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   const host=live.contentDocument,frame=host?.querySelector('main>iframe'),app=frame?.contentDocument;
   if(!app?.querySelector('#root')||!app.getElementById('design-next')?.sheet){say('Učitavam stilove…');return}
   const rule=extra[index-23],prop=rule?.[3]||'',sel=rule?.[2]||targets[index];
-  if(transient54(sel)&&!app.querySelector(match(sel))){
+  if(localPanel&&localPanel.app===app){
+   const open=app.querySelector(':modal,[popover]:popover-open');
+   if(open)localPanel.wasOpen=true;
+   else if(localPanel.wasOpen){clearTimeout(localPanel.timer);localPanel=null;back47.hidden=true;route.hidden=false;q('.inspect39').hidden=false;paused47=true;cancelProbe()}
+  }
+  const interaction=interactionTargets(app,index,sel);
+  if(!interaction&&transient54(sel)&&!app.querySelector(match(sel))){
    say(sel.includes(':focus-visible')?'Pritisni Tab u pregledu za prikaz fokusa.':sel.includes(':hover')?'Prijeđi mišem preko kartice u pregledu.':'Drži pritisnutu kontrolu u pregledu · '+names[index]);return;
   }
-  if(index>=5&&index<=15||prop.startsWith('@')&&!['@size','@touch','@bottom','@sticky','@palette','@anchor','@hex','@brightness'].includes(prop)){say('Interakcija · pogledaj primjer ispod.');return}
-  if(['transition-duration','cursor','scroll-behavior'].includes(prop)){say('Promjena je vidljiva tijekom interakcije.');return}
+  if(!interaction&&prop.startsWith('@')&&!['@size','@touch','@bottom','@sticky','@palette','@anchor','@load','@hex','@brightness'].includes(prop)){say('Interakcija · pogledaj primjer ispod.');return}
+  if(!interaction&&['transition-duration','cursor','scroll-behavior'].includes(prop)){say('Promjena je vidljiva tijekom interakcije.');return}
   if(!sel||prop==='@brightness'){say('Ova promjena vrijedi za cijeli ekran.');return}
   const modal=[...app.querySelectorAll(':modal')].at(-1);
   const selector=sel.replace(/:(hover|active|focus-visible)\b/g,'')||'button,input,a,textarea,select';
@@ -925,14 +1115,13 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   const sx=box.width/win.innerWidth,sy=box.height/win.innerHeight;
   const holes=[],pad=prop==='box-shadow'?18:3;
   let first47;
-  for(const el of measure48(app,index,trial,sel)){
+  for(const el of interaction?.nodes??measure48(app,index,trial,sel)){
    if(modal&&!modal.contains(el))continue;
-   const r=el.getBoundingClientRect(),x=Math.max(0,r.left),y=Math.max(0,r.top);
-   if(!first47&&r.width>1&&r.height>1&&el.checkVisibility?.({visibilityProperty:true})!==false)first47=el;
-   const right=Math.min(win.innerWidth,r.right),bottom=Math.min(win.innerHeight,r.bottom);
-   if(right-x<1||bottom-y<1)continue;
-   const hit=app.elementFromPoint((x+right)/2,(y+bottom)/2);
-   if(!hit||!(el.contains(hit)||hit.contains(el))||el.checkVisibility?.({opacityProperty:true,visibilityProperty:true})===false)continue;
+   if(interaction?.one&&holes.length)break;
+   if(!first47&&el.getClientRects().length&&el.checkVisibility?.({opacityProperty:true,visibilityProperty:true})!==false)first47=el;
+   const area=visibleArea(app,el,index===218);
+   if(!area)continue;
+   const {r,x,y,right,bottom}=area;
    if(prop.startsWith('scrollbar-')){
     const c=win.getComputedStyle(el);
     if(el.scrollHeight>el.clientHeight&&/auto|scroll/.test(c.overflowY))holes.push([box.left+(c.direction==='rtl'?x:Math.max(x,right-20))*sx-pad,box.top+y*sy-pad,20*sx+2*pad,(bottom-y)*sy+2*pad]);
@@ -947,6 +1136,8 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
    holes.push([box.left+x*sx-pad,box.top+top*sy-pad,(right-x)*sx+2*pad,(bottom-top)*sy+2*pad]);
   }
   if(!holes.length){
+   if(index===219&&!win.matchMedia('(max-width:700px),(pointer:coarse)').matches){say('Ova postavka vrijedi na mobitelu ili dodirnom uređaju.');return}
+   if(interaction&&seen47){say(interaction.hint);return}
    if(!seen47&&!paused47&&!moved47&&first47){
     moved47=true;first47.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
     say('Prikazujem element…');scheduleFocus();return;
@@ -957,7 +1148,11 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
     const task=[...app.querySelectorAll('button[type=button][id^="mz-"][aria-expanded=false]')].find(el=>el.querySelector('[data-card-detail]')&&el.getClientRects().length);
     if(task){attempted=index;cancelProbe();task.click();scheduleFocus();return}
    }
+   if([31,220,221].includes(index)&&app.querySelector('[data-view="Mreža"] ul:has(>li[data-kind])')){
+    say('Odabrana vrijednost ne mijenja raspored pri ovoj širini.');return;
+   }
    if(subview()){
+    if(index===217&&!win.matchMedia('(max-width:700px),(pointer:coarse)').matches){say('Donji panel vrijedi na mobitelu ili dodirnom uređaju.');return}
     if(openLocal(app))return;
     if(localPanel){
      say('Cilj još nije vidljiv · '+localPanel.action);return;
@@ -984,6 +1179,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   if(!seen47)queueDetail(120);
   seen47=true;cancelProbe();
   say((home47||localPanel?'Privremeni pregled · ':'')+(trial===app.querySelector('style[data-trial-sheet]')?.previewBase?.[index]?'Primjer · ': '')+(holes.length===1?'Izdvojen je 1 element':'Izdvojeno · '+holes.length)+' · '+names[index]);
+  if(interaction)say((home47||localPanel?'Privremeni pregled · ':'')+interaction.hint);
   const [w,h]=sizes[device],key=JSON.stringify([w,h,holes]);
   if(key!==lastMask){
    mask.width=w;mask.height=h;
@@ -1003,12 +1199,15 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   const ready48=()=>{scheduleFocus();queueDetail(120)};
   const css48=app.getElementById('design-next');css48?.addEventListener('load',ready48);
   const mo=focusObserver48=new MutationObserver(records=>{scheduleFocus();if(records.some(r=>r.type==='childList'&&r.target.closest?.('#root')))queueDetail(200)});
-  mo.observe(app.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','open','hidden','aria-expanded','data-theme']});
+  mo.observe(app.documentElement,{subtree:true,childList:true,attributes:true,attributeFilter:['class','style','open','hidden','aria-expanded','data-theme','data-dragging','data-drag-over','aria-grabbed','aria-disabled','aria-selected']});
   const ro=new ResizeObserver(scheduleFocus);ro.observe(app.documentElement);
   const events=['scroll','toggle','transitionend','animationend','input','resize'];
   for(const name of events)app.defaultView.addEventListener(name,scheduleFocus,true);
-  const interaction=()=>{if(transient54(extra[index-23]?.[2]||''))scheduleFocus()};
-  const inputs=['pointerover','pointerout','pointerdown','pointerup','pointercancel','focusin','focusout','keydown'];
+  const interaction=e=>{
+   if(e.type==='design-motion-preview'&&e.detail?.node?.ownerDocument===app)motionTarget.set(app,e.detail);
+   if(index>=5&&index<=15||index>=148&&index<=163||[168,178,225,229,230,231].includes(index)||transient54(extra[index-23]?.[2]||''))scheduleFocus();
+  };
+  const inputs=['design-motion-preview','dragstart','dragenter','dragleave','drop','dragend','pointerover','pointerout','pointerdown','pointerup','pointercancel','focusin','focusout','keydown'];
   for(const name of inputs)app.addEventListener(name,interaction,true);
   watchFocus=()=>{for(const name of inputs)app.removeEventListener(name,interaction,true);css48?.removeEventListener('load',ready48);mo.disconnect();ro.disconnect();for(const name of events)app.defaultView?.removeEventListener(name,scheduleFocus,true)};
   scheduleFocus();
@@ -1262,7 +1461,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
      const prev=sheet.textContent,vals=sheet.previewValues.slice(23),before=win.getComputedStyle(app.documentElement).filter;
      try{vals[i-23]=v;sheet.textContent=renderRules(app,extra,vals,true).css;return win.getComputedStyle(app.documentElement).filter!==before?'G':'N'}finally{sheet.textContent=prev}
     }
-    const dynamic=i>=5&&i<=15||transient54(sel)||['transition-duration','cursor','scroll-behavior'].includes(prop)||prop.startsWith('@')&&!['@size','@touch','@bottom','@sticky','@palette','@anchor','@hex'].includes(prop);
+    const dynamic=i>=5&&i<=15||transient54(sel)||['transition-duration','cursor','scroll-behavior'].includes(prop)||prop.startsWith('@')&&!['@size','@touch','@bottom','@sticky','@palette','@anchor','@load','@hex'].includes(prop);
     if(dynamic){show(i,v);return sample.querySelector('main .x')?'I':'E'}
     if(i>4&&prop!=='@hex'&&(!sel||!app.querySelector(match(sel))))return 'A';
     const nodes=measure48(app,i,v,sel,true);
