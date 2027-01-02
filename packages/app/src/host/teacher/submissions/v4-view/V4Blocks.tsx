@@ -3,7 +3,7 @@
 import { macrosOf, WorkMacros } from "../../../editor/formula/macros";
 import { captionNumbers } from "../../../../../../editor-core/src/editor/appendix-numbers";
 import { tableAlignment } from "../../../../../../editor-core/src/document/document/table-alignment";
-import { textColorCss } from "../../../../../../editor-core/src/document/document/schema";
+import { textColorCss, underlineCss } from "../../../../../../editor-core/src/document/document/schema";
 import { createContext, useContext, type ReactNode } from "react";
 import { blockSegments, type LiveBlock, type TextRange } from "@/components/teacher/comment-place";
 import { FootnoteWords } from "@/components/editor/footnotes/FootnoteWords";
@@ -118,6 +118,7 @@ export function Run({ node, marked = false }: { node: Pick<TextNodeV4, "text"> &
   if (has("underline")) out = <u>{out}</u>;
   for (const mark of node.marks) {
     if (typeof mark === "string") continue;
+    if (mark.type === "underlineStyle") out = <span style={underlineCss(mark.style, mark.color)}>{out}</span>;
     if (mark.type === "textColor") out = <span style={{ color: textColorCss(mark.color) }}>{out}</span>;
     if (mark.type === "lang") out = <span lang={mark.lang}>{out}</span>;
     if (mark.type === "highlight") out = <mark style={{ backgroundColor: mark.color }}>{out}</mark>;

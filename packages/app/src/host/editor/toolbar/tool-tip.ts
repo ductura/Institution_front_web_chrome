@@ -25,6 +25,9 @@ export const TOOL_DESCRIPTIONS: Readonly<Record<string, string>> = {
   italic: "Ukošuje označeni tekst.",
   underline: "Podcrtava označeni tekst.",
   strike: "Precrtava označeni tekst.",
+  underlineStyle: "Dvostruko, točkasto, crtkano ili valovito podcrtavanje u odabranoj boji.",
+  textColor: "Boja slova označenog teksta.",
+  textColorLast: "Boji označeni tekst zadnjom odabranom bojom.",
   sub: "Spušta označeni tekst u indeks, kao 2 u H₂O.",
   sup: "Podiže označeni tekst u eksponent, kao 2 u m².",
   clean: "Uklanja podebljano, kurziv, podcrtano, precrtano, indeks, eksponent i isticanje s označenog teksta.",
@@ -65,6 +68,7 @@ export const TOOL_DESCRIPTIONS: Readonly<Record<string, string>> = {
 export const TOOL_GROUPS: Readonly<Record<string, string>> = {
   undo: "Pisanje", redo: "Pisanje", blockStyle: "Pisanje", paragraph: "Pisanje", heading1: "Pisanje", heading2: "Pisanje",
   heading3: "Pisanje", bold: "Pisanje", italic: "Pisanje", underline: "Pisanje", strike: "Pisanje",
+  underlineStyle: "Pisanje", textColor: "Pisanje", textColorLast: "Pisanje",
   sub: "Pisanje", sup: "Pisanje", clean: "Pisanje", look: "Pisanje", marker: "Pisanje", bulletList: "Pisanje", numberedList: "Pisanje",
   quote: "Pisanje", align: "Pisanje",
   footnote: "Izvori i bilješke", table: "Umetanje", char: "Umetanje",

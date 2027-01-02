@@ -38,7 +38,7 @@ const context = {
 /** The attributes each mark cannot be without. A new mark with attributes has to be named here. */
 const REQUIRED: Record<string, object> = {
   highlight: { color: "#f2d24b" }, lang: { lang: "en" }, link: { href: "https://prva.invalid/" }, paste: { pasteId: "11111111-1111-4111-8111-111111111111" },
-  textColor: { color: "red" },
+  textColor: { color: "red" }, underlineStyle: { style: "double" },
 };
 /** Where a text comes from is set with the text, never on or off it afterwards. */
 const PROVENANCE = ["paste", "imported"];

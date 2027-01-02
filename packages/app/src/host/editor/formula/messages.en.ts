@@ -124,6 +124,7 @@ export const formulaDialogEn: FormulaDialogText = {
   openWindow: "Open in window",
   copyLatex: "Copy LaTeX",
   copyMathml: "Copy MathML",
+  copyPicture: "Copy as picture",
   copied: "Copied.",
   copyFailed: "Copying did not work.",
   pictureStays: "A picture of a formula stays a picture and is not turned into notation. Insert it as a picture or retype the formula here.",
@@ -140,6 +141,11 @@ export const formulaDialogEn: FormulaDialogText = {
   macroRemove: (n: number) => `Remove macro ${n}`,
   macrosSave: "Save macros",
   macrosSaved: "The macros are now part of the work.",
-  macroRefused: (n: number) => `Macro ${n} is not valid. The name starts with \\ and has letters only, and the replacement must not call another macro.`,
+  macroRefused: (n: number, why: "name" | "same" | "args" | "body") => `Macro ${n} is not valid. ${{
+    name: "The name starts with \\ and has letters only.",
+    same: "Another macro has the same name.",
+    args: "The number of arguments is from 0 to 9.",
+    body: "The replacement must close its braces, use only the arguments it declares and call no other macro.",
+  }[why]}`,
   wordWaiting: "The Word file uses the last submitted version.",
 };

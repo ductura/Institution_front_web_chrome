@@ -26,7 +26,7 @@ type Steps = {
 };
 
 const OFFERS: ReadonlySet<string> = new Set<PasteOffer>(["quotes", "lines", "citation"]);
-const LOOK_MARKS: ReadonlySet<string> = new Set(["bold", "italic", "underline", "strike", "sub", "sup", "highlight", "textColor", "smallCaps", "letterSpacing"]);
+const LOOK_MARKS: ReadonlySet<string> = new Set(["bold", "italic", "underline", "underlineStyle", "strike", "sub", "sup", "highlight", "textColor", "smallCaps", "letterSpacing"]);
 const tracked = new WeakMap<Editor, Steps>();
 const named = new WeakMap<Transaction, UndoName>();
 
