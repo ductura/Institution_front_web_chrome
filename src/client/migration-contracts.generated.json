@@ -187707,5 +187707,762 @@
         "unavailable"
       ]
     }
+  },
+  "teacher.assignment-points-rule.put": {
+    "path": "/api/v1/teacher/assignments/{assignmentId}/points-rule",
+    "method": "PUT",
+    "params": {
+      "type": "object",
+      "required": [
+        "assignmentId"
+      ],
+      "properties": {
+        "assignmentId": {
+          "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "body": {
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "sumPoints",
+        "lateDeduction"
+      ],
+      "properties": {
+        "sumPoints": {
+          "type": "boolean"
+        },
+        "lateDeduction": {
+          "anyOf": [
+            {
+              "anyOf": [
+                {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "kind",
+                    "percent"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "per_day",
+                      "type": "string"
+                    },
+                    "percent": {
+                      "minimum": 1,
+                      "maximum": 100,
+                      "type": "integer"
+                    }
+                  }
+                },
+                {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "kind",
+                    "afterHours",
+                    "percent"
+                  ],
+                  "properties": {
+                    "kind": {
+                      "const": "threshold",
+                      "type": "string"
+                    },
+                    "afterHours": {
+                      "minimum": 0,
+                      "maximum": 720,
+                      "type": "integer"
+                    },
+                    "percent": {
+                      "minimum": 1,
+                      "maximum": 100,
+                      "type": "integer"
+                    }
+                  }
+                }
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "responses": {
+      "200": {
+        "description": "the two settings in force",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "sumPoints",
+                "lateDeduction",
+                "lateDeductionSetAt"
+              ],
+              "properties": {
+                "sumPoints": {
+                  "type": "boolean"
+                },
+                "lateDeduction": {
+                  "anyOf": [
+                    {
+                      "anyOf": [
+                        {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "kind",
+                            "percent"
+                          ],
+                          "properties": {
+                            "kind": {
+                              "const": "per_day",
+                              "type": "string"
+                            },
+                            "percent": {
+                              "minimum": 1,
+                              "maximum": 100,
+                              "type": "integer"
+                            }
+                          }
+                        },
+                        {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "kind",
+                            "afterHours",
+                            "percent"
+                          ],
+                          "properties": {
+                            "kind": {
+                              "const": "threshold",
+                              "type": "string"
+                            },
+                            "afterHours": {
+                              "minimum": 0,
+                              "maximum": 720,
+                              "type": "integer"
+                            },
+                            "percent": {
+                              "minimum": 1,
+                              "maximum": 100,
+                              "type": "integer"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "lateDeductionSetAt": {
+                  "anyOf": [
+                    {
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "400": [
+        "content_length_invalid",
+        "content_length_mismatch",
+        "body_stream_error",
+        "invalid_json"
+      ],
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "origin_missing",
+        "origin_mismatch",
+        "cross_site",
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "408": [
+        "body_timeout"
+      ],
+      "413": [
+        "body_too_large"
+      ],
+      "415": [
+        "unsupported_media_type"
+      ],
+      "422": [
+        "invalid_input"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "teacher.assignment-points-rule.get": {
+    "path": "/api/v1/teacher/assignments/{assignmentId}/points-rule",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "assignmentId"
+      ],
+      "properties": {
+        "assignmentId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the two settings in force",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "sumPoints",
+                "lateDeduction",
+                "lateDeductionSetAt"
+              ],
+              "properties": {
+                "sumPoints": {
+                  "type": "boolean"
+                },
+                "lateDeduction": {
+                  "anyOf": [
+                    {
+                      "anyOf": [
+                        {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "kind",
+                            "percent"
+                          ],
+                          "properties": {
+                            "kind": {
+                              "const": "per_day",
+                              "type": "string"
+                            },
+                            "percent": {
+                              "minimum": 1,
+                              "maximum": 100,
+                              "type": "integer"
+                            }
+                          }
+                        },
+                        {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "kind",
+                            "afterHours",
+                            "percent"
+                          ],
+                          "properties": {
+                            "kind": {
+                              "const": "threshold",
+                              "type": "string"
+                            },
+                            "afterHours": {
+                              "minimum": 0,
+                              "maximum": 720,
+                              "type": "integer"
+                            },
+                            "percent": {
+                              "minimum": 1,
+                              "maximum": 100,
+                              "type": "integer"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "lateDeductionSetAt": {
+                  "anyOf": [
+                    {
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "student.assignment-points-rule.get": {
+    "path": "/api/v1/student/assignments/{assignmentId}/points-rule",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "assignmentId"
+      ],
+      "properties": {
+        "assignmentId": {
+          "minLength": 1,
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the late rule in force, or null",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "lateDeduction",
+                "lateDeductionSetAt"
+              ],
+              "properties": {
+                "lateDeduction": {
+                  "anyOf": [
+                    {
+                      "anyOf": [
+                        {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "kind",
+                            "percent"
+                          ],
+                          "properties": {
+                            "kind": {
+                              "const": "per_day",
+                              "type": "string"
+                            },
+                            "percent": {
+                              "minimum": 1,
+                              "maximum": 100,
+                              "type": "integer"
+                            }
+                          }
+                        },
+                        {
+                          "additionalProperties": false,
+                          "type": "object",
+                          "required": [
+                            "kind",
+                            "afterHours",
+                            "percent"
+                          ],
+                          "properties": {
+                            "kind": {
+                              "const": "threshold",
+                              "type": "string"
+                            },
+                            "afterHours": {
+                              "minimum": 0,
+                              "maximum": 720,
+                              "type": "integer"
+                            },
+                            "percent": {
+                              "minimum": 1,
+                              "maximum": 100,
+                              "type": "integer"
+                            }
+                          }
+                        }
+                      ]
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "lateDeductionSetAt": {
+                  "anyOf": [
+                    {
+                      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                      "type": "string"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
+  },
+  "teacher.work-points.get": {
+    "path": "/api/v1/teacher/works/{documentId}/points",
+    "method": "GET",
+    "params": {
+      "type": "object",
+      "required": [
+        "documentId"
+      ],
+      "properties": {
+        "documentId": {
+          "pattern": "^(?!\\s)(?:[\\uD800-\\uDBFF][\\uDC00-\\uDFFF]|[^\\u0000-\\u001f\\u007f-\\u009f\\uD800-\\uDFFF]){1,256}(?<!\\s)(?![\\s\\S])",
+          "type": "string"
+        }
+      },
+      "additionalProperties": false
+    },
+    "responses": {
+      "200": {
+        "description": "the sum and the account of lateness",
+        "headers": {
+          "cache-control": {
+            "schema": {
+              "type": "string"
+            }
+          }
+        },
+        "content": {
+          "application/json": {
+            "schema": {
+              "additionalProperties": false,
+              "type": "object",
+              "required": [
+                "sum",
+                "late"
+              ],
+              "properties": {
+                "sum": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "rubricVersion",
+                        "points",
+                        "max",
+                        "missing",
+                        "unscored"
+                      ],
+                      "properties": {
+                        "rubricVersion": {
+                          "minimum": 1,
+                          "maximum": 2147483647,
+                          "type": "integer"
+                        },
+                        "points": {
+                          "minimum": 0,
+                          "maximum": 12000,
+                          "type": "number"
+                        },
+                        "max": {
+                          "minimum": 0,
+                          "maximum": 12000,
+                          "type": "number"
+                        },
+                        "missing": {
+                          "maxItems": 12,
+                          "type": "array",
+                          "items": {
+                            "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                            "type": "string"
+                          }
+                        },
+                        "unscored": {
+                          "maxItems": 12,
+                          "type": "array",
+                          "items": {
+                            "pattern": "^[a-z0-9][a-z0-9_-]{0,31}$",
+                            "type": "string"
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "late": {
+                  "anyOf": [
+                    {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "withheld",
+                        "submissions"
+                      ],
+                      "properties": {
+                        "withheld": {
+                          "const": false,
+                          "type": "boolean"
+                        },
+                        "submissions": {
+                          "maxItems": 1000,
+                          "type": "array",
+                          "items": {
+                            "additionalProperties": false,
+                            "type": "object",
+                            "required": [
+                              "submissionId",
+                              "attempt",
+                              "requestedAt",
+                              "dueAt",
+                              "lateBySeconds",
+                              "rule",
+                              "proposal"
+                            ],
+                            "properties": {
+                              "submissionId": {
+                                "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+                                "type": "string"
+                              },
+                              "attempt": {
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "requestedAt": {
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                                "type": "string"
+                              },
+                              "dueAt": {
+                                "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                                "type": "string"
+                              },
+                              "lateBySeconds": {
+                                "minimum": 1,
+                                "type": "integer"
+                              },
+                              "rule": {
+                                "anyOf": [
+                                  {
+                                    "additionalProperties": false,
+                                    "type": "object",
+                                    "required": [
+                                      "deduction",
+                                      "setAt"
+                                    ],
+                                    "properties": {
+                                      "deduction": {
+                                        "anyOf": [
+                                          {
+                                            "additionalProperties": false,
+                                            "type": "object",
+                                            "required": [
+                                              "kind",
+                                              "percent"
+                                            ],
+                                            "properties": {
+                                              "kind": {
+                                                "const": "per_day",
+                                                "type": "string"
+                                              },
+                                              "percent": {
+                                                "minimum": 1,
+                                                "maximum": 100,
+                                                "type": "integer"
+                                              }
+                                            }
+                                          },
+                                          {
+                                            "additionalProperties": false,
+                                            "type": "object",
+                                            "required": [
+                                              "kind",
+                                              "afterHours",
+                                              "percent"
+                                            ],
+                                            "properties": {
+                                              "kind": {
+                                                "const": "threshold",
+                                                "type": "string"
+                                              },
+                                              "afterHours": {
+                                                "minimum": 0,
+                                                "maximum": 720,
+                                                "type": "integer"
+                                              },
+                                              "percent": {
+                                                "minimum": 1,
+                                                "maximum": 100,
+                                                "type": "integer"
+                                              }
+                                            }
+                                          }
+                                        ]
+                                      },
+                                      "setAt": {
+                                        "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}\\.\\d{3}Z$",
+                                        "type": "string"
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              },
+                              "proposal": {
+                                "anyOf": [
+                                  {
+                                    "additionalProperties": false,
+                                    "type": "object",
+                                    "required": [
+                                      "percent",
+                                      "points",
+                                      "pointsAfter"
+                                    ],
+                                    "properties": {
+                                      "percent": {
+                                        "minimum": 0,
+                                        "maximum": 100,
+                                        "type": "integer"
+                                      },
+                                      "points": {
+                                        "anyOf": [
+                                          {
+                                            "minimum": 0,
+                                            "maximum": 12000,
+                                            "type": "number"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      },
+                                      "pointsAfter": {
+                                        "anyOf": [
+                                          {
+                                            "minimum": 0,
+                                            "maximum": 12000,
+                                            "type": "number"
+                                          },
+                                          {
+                                            "type": "null"
+                                          }
+                                        ]
+                                      }
+                                    }
+                                  },
+                                  {
+                                    "type": "null"
+                                  }
+                                ]
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    {
+                      "additionalProperties": false,
+                      "type": "object",
+                      "required": [
+                        "withheld"
+                      ],
+                      "properties": {
+                        "withheld": {
+                          "const": true,
+                          "type": "boolean"
+                        }
+                      }
+                    }
+                  ]
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "errors": {
+      "401": [
+        "unauthorized"
+      ],
+      "403": [
+        "forbidden"
+      ],
+      "404": [
+        "not_found"
+      ],
+      "503": [
+        "unavailable"
+      ]
+    }
   }
 }
