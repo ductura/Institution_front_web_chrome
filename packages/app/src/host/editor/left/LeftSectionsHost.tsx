@@ -44,6 +44,7 @@ import { readMentorDates, type MentorDates, type MentorDatesCall } from "./mento
 import { dragPicture } from "./drag-picture";
 import { BoxList } from "./BoxList";
 import { leftHr as t } from "./messages.hr";
+import { DraftNotes } from "./DraftNotes";
 import { announceDeviceChange, consumeStashItem, figurePosition, keepStashRange, useDeviceChange, useDeviceValue, useEditorRead, useWorkFigures, useWorkSnapshot } from "./use-left";
 import { jumpToBlock } from "../right/jump";
 import { dragStash, restoreFromStash } from "./stash-restore";
@@ -849,7 +850,7 @@ export function leftSectionsFor(workId: string, documentId?: string, dueAt?: str
     railTools: ({ query, onQuery }) => <RailJump workId={workId} query={query} onQuery={onQuery} />,
     requirements: <><Requirements /><ChecklistsMount workId={workId} /></>, figures: <Figures />, stash: <><Stash workId={workId} />{documentId ? <NotebookMount documentId={documentId} /> : null}</>,
     progress: <><WritingHelp workId={workId} range={range} nextStep={false} /><Progress dueAt={dueAt} milestonesOf={courseWork && documentId ? documentId : undefined} /></>, deadlines: <Deadlines workId={workId} documentId={documentId} dueAt={dueAt} />,
-    thread: <><Thread workId={workId} /><ThreadHelp workId={workId} /></>,
+    thread: <><Thread workId={workId} /><ThreadHelp workId={workId} /><DraftNotes workId={workId} /></>,
     ...(documentId ? { openHistory: () => { requestWorkHistory(); } } : {}),
   };
 }
