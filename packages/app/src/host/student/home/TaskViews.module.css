@@ -259,7 +259,7 @@ header:has(.title)>div:first-child {flex:1 1 190px}
 /* A skica in the list: the beginning of its text, and the filter for the empty ones. */
 .excerpt {display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;margin-top:3px;font-size:var(--fs-sm);font-weight:400;line-height:1.4;overflow-wrap:anywhere;color:var(--ink-2)}
 .desk[data-view="Kompaktno"] .excerpt {display:none}
-.blank {display:inline-flex;align-items:center;gap:7px;min-height:var(--desk-touch,44px);color:var(--accent);font:550 var(--fs-ui)/1.3 var(--ff-ui);cursor:pointer}
+.blank {display:inline-flex;align-items:center;gap:7px;min-height:var(--desk-touch,44px);color:var(--accent);font:600 var(--fs-ui)/1.3 var(--ff-ui);cursor:pointer}
 .blank:hover {color:var(--ink)}
 .blank input {width:16px;height:16px;margin:0;accent-color:var(--accent)}
 /* On a phone the page's head stays at hand: reading down leaves only the search, reading up brings all of it back. */
@@ -425,7 +425,7 @@ header:has(.title)>div:first-child {flex:1 1 190px}
 .desk[data-view="Popis"]:not([data-inline]) .items li>button[aria-expanded=true]>[data-late] {display:none}
 .desk[data-view="Popis"]>section h2 {font-size:var(--fs-title-lg)}
 .desk[data-view="Popis"] [data-task-sections] {grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:18px 22px;margin-top:8px;padding-top:2px}
-.desk[data-view="Popis"] [data-task-sections]>div>h3 {font-size:calc(var(--fs-ui)*1.2);margin-bottom:9px}
+.desk[data-view="Popis"] [data-task-sections]>div>h3 {font-size:var(--fs-md);margin-bottom:9px}
 .desk[data-view="Popis"] [data-task-sections] button[role=checkbox] {min-height:calc(44px / var(--shell-zoom,1))}
 .desk[data-view="Popis"] [data-kind]>div>button[aria-haspopup=dialog] {color:var(--accent)}
 .desk[data-view="Popis"] [data-kind]>div>button[aria-haspopup=dialog]>svg {display:none}

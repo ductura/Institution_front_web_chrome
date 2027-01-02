@@ -72,6 +72,12 @@ describe("STU-PRETRAGA student search", () => {
     ctrlK();
     await flush();
     const input = document.querySelector("dialog input")!;
+    // The palette lists navigation shortcuts before the task and its course.
+    const options = [...document.querySelectorAll('[role="option"]')];
+    const taskIndex = options.findIndex(option => option.textContent?.includes("Esej o tržištu"));
+    expect(taskIndex).toBeGreaterThanOrEqual(0);
+    for (let step = 0; step < taskIndex; step++) press("ArrowDown");
+    expect(document.querySelector('[role="option"][aria-selected="true"]')).toBe(options[taskIndex]);
     press("ArrowDown");
     const selected = document.querySelector('[role="option"][aria-selected="true"]')!;
     expect(selected.textContent).toContain("Uvod u ekonomiju");
@@ -253,7 +259,10 @@ describe("role palette", () => {
     await flush();
     await flush();
     expect(document.querySelector('[role="status"]')?.textContent).toContain("nije dostupna");
-    act(() => document.querySelector<HTMLElement>('[role="option"]')!.click());
+    const profile = [...document.querySelectorAll<HTMLElement>('[role="option"]')]
+      .find(option => option.textContent?.includes("Profil"));
+    expect(profile).toBeDefined();
+    act(() => profile!.click());
     expect(navigate).toHaveBeenCalledWith("/profil");
   });
 });

@@ -24,7 +24,7 @@ describe("the way in", () => {
   it("is in the help of the shell for everyone signed in, under no condition", () => {
     const shell = readFileSync(join(import.meta.dirname, "SignedInHost.tsx"), "utf8");
     const help = shell.slice(shell.indexOf("help={(linkClass, art)"), shell.indexOf("tools={<>"));
-    expect(help).toMatch(/<AppearanceButton className=\{linkClass\}\s*\/>\s*<ProblemReportHelp triggerClass=\{linkClass\} art=\{art\} \/><\/>\}/);
+    expect(help).toMatch(/^help=\{\(linkClass, art\) => <>\{ended\s*\|\|\s*ownMain\s*\|\|\s*ownsSearch\s*\?\s*<AppearanceButton className=\{linkClass\}\s*\/>\s*:\s*null\}\s*<ProblemReportHelp triggerClass=\{linkClass\} art=\{art\} \/><\/>\}/);
   });
 });
 

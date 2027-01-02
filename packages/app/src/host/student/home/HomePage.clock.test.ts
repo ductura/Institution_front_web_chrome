@@ -80,7 +80,7 @@ describe("the student home clock", () => {
     expect(place("midnight")).toEqual(["Ovaj tjedan", "danas"]);
 
     await act(async () => vi.advanceTimersByTimeAsync(30_000));
-    expect(place("midnight")).toEqual(["Rok prošao", "rok je prošao"]);
+    expect(place("midnight")).toEqual(["Rok prošao", "Ranije danas"]);
     expect(place("week")).toEqual(["Studeni", "za 7 dana"]);
     expect(host.querySelector("h1")?.nextElementSibling?.textContent).toBe("Subota, 21. studenoga 2026.");
   });
@@ -101,7 +101,7 @@ describe("the student home clock", () => {
     } else {
       act(() => window.dispatchEvent(new Event(event)));
     }
-    expect(place("midnight")).toEqual(["Rok prošao", "rok je prošao"]);
+    expect(place("midnight")).toEqual(["Rok prošao", "Ranije danas"]);
     expect(place("week")).toEqual(["Studeni", "za 7 dana"]);
   });
 });

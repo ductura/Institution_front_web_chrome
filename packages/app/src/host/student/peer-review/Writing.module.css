@@ -37,8 +37,8 @@
 .scroll {flex:1 1 0;min-width:0;min-height:0;overflow:auto;scrollbar-width:thin;scrollbar-gutter:stable;padding:0 6px 6px 1px}
 .doc .scroll {padding:clamp(8px,1vw,18px);border-radius:9px;background:color-mix(in srgb,var(--ink) 5%,transparent)}
 .sheet {min-height:100%;max-width:50rem;margin:auto;padding:clamp(16px,2.4vw,36px);border-radius:3px;background:var(--surface);color:var(--on)}
-.text {display:grid;gap:12px;max-width:68ch;margin:auto;font:normal var(--zoom)/1.7 var(--serif,Georgia,serif)}
-.text h3 {font:600 1em/1.4 var(--head,Georgia)}
+.text {display:grid;gap:12px;max-width:68ch;margin:auto;font:400 var(--zoom)/1.7 var(--ff-reading,var(--serif,Georgia,serif))}
+.text h3 {font-weight:600;font-size:inherit;line-height:1.4;font-family:var(--head,Georgia)}
 .text ul {margin:0;padding:0;list-style:none}
 .text li {padding-left:16px;text-indent:-16px}
 .text li::before {content:"–";display:inline-block;width:16px;text-indent:0}
@@ -83,7 +83,7 @@
 .choices button span {flex:1 1 0;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .screen .choices button[aria-pressed=true] {background:color-mix(in srgb,var(--accent) 13%,var(--surface));color:var(--link)}
 .area label {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-.area textarea {box-sizing:border-box;width:100%;min-height:127px;max-height:min(28dvh,270px);padding:12px 14px;border:1px solid var(--edge);border-radius:12px;background:var(--surface);color:var(--on);font:400 max(16px,var(--fs-md))/1.55 var(--ff-ui);resize:vertical;box-shadow:none}
+.area textarea {box-sizing:border-box;width:100%;min-height:127px;max-height:min(28dvh,270px);padding:12px 14px;border:1px solid var(--edge);border-radius:12px;background:var(--surface);color:var(--on);font:400 var(--fs-md)/1.55 var(--ff-ui);font-size:max(16px,var(--fs-md));resize:vertical;box-shadow:none}
 .area textarea:focus {border-color:var(--link);outline:none;box-shadow:0 0 0 2px var(--tint)}
 .area textarea[aria-invalid=true] {border-color:var(--warm)}
 .area p {color:var(--muted);font-size:var(--fs-sm);text-align:right}
