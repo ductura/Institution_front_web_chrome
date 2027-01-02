@@ -1,4 +1,4 @@
-// ED-POB-123: what stands in the head and foot of each drawn page, from `heading.section` (contract document-schema-v5 §2.22).
+// ED-POB-123: what stands in the head and foot of each drawn page, as `heading.section` says (contract document-schema-v5 §2.22).
 // An absent key goes on from the section before; before the first one the faculty's format holds. The export does the same
 // (Word's own fields), so this is only the view: nothing is written back.
 import type { Node as PmNode } from "@tiptap/pm/model";

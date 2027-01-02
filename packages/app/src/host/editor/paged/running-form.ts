@@ -1,4 +1,4 @@
-// ED-POB-123: the fields of "Zaglavlje i podnožje" to and from `heading.section`. Pure, so the dialog only draws them.
+// ED-POB-123: the fields of "Zaglavlje i podnožje" and `heading.section`, both ways. Pure, so the dialog only draws them.
 import { validateSection, type DocumentSection, type RunningLine, type RunningPages, type RunningPart } from "../../../../../editor-core/src/document/document/section-v5";
 import type { ValidationError } from "../../../../../editor-core/src/document/document/validate";
 
