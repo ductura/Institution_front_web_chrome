@@ -11,6 +11,9 @@ import { hr } from "../../../lib/i18n/messages.hr";
 import { sampleTitle } from "./command-glyphs";
 import { TOOL_NAMES } from "./tool-names";
 import { commandNamesHr as names } from "./command-names.hr";
+import { MARK_COMMANDS } from "./registry";
+import { SHORTCUTS } from "./shortcut-definitions";
+import { textMenuEntries } from "../../../../packages/app/src/host/editor/toolbar/context-menu-model";
 
 describe("one name per command", () => {
   const bar = toolbarBehaviourHr;
@@ -32,5 +35,17 @@ describe("one name per command", () => {
     expect([bar.menuToQuote, hr.toolbar.convertItems.toQuote]).toEqual(Array(2).fill(names.toQuote));
     expect([bar.menuToFootnote, hr.toolbar.convertItems.toFootnote, selectionToFootnoteHr.label, sampleTitle("toFootnote", "")])
       .toEqual(Array(4).fill(names.toFootnote));
+  });
+
+  it("gives a mark one name and one key, on Mac keyboards too", () => {
+    for (const id of ["bold", "italic"] as const) {
+      const { name, keys } = MARK_COMMANDS[id];
+      expect([hr.toolbar[id], selectionBubbleHr.actions[id], sampleTitle(id, "")]).toEqual(Array(3).fill(name));
+      for (const mac of [false, true]) {
+        const row = textMenuEntries({ role: "student", editable: true, hasSelection: true, canComment: true, mac })?.find((e) => "id" in e && e.id === id);
+        expect(row, id).toMatchObject({ label: name, hint: keys(mac) });
+      }
+      expect(SHORTCUTS.find((d) => d.id === id), id).toMatchObject({ label: name, keys: keys(false).replace("Ctrl", "Mod") });
+    }
   });
 });

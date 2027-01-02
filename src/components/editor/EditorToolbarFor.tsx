@@ -38,6 +38,7 @@ import type { SheetTheme } from "@/lib/ui/sheet-theme";
 
 import styles from "./EditorToolbar.module.css";
 import ToolbarMenu from "./ToolbarMenu";
+import { MARK_COMMANDS } from "./commands/registry";
 import { crossReferenceMessages } from "./crossref/messages.hr";
 import type { AcademicAtom } from "./footnotes/inline-atoms";
 import { workPartsMessages } from "./parts/messages.hr";
@@ -133,11 +134,11 @@ export const TOOLS: readonly Tool[] = [
   // Rendered as the block style menu; its items run BLOCK_STYLES.
   { key: "blockStyle", label: t.toolbar.blockStyle, group: "block", run: () => undefined },
   {
-    key: "bold", label: t.toolbar.bold, group: "block", icon: "bold", keys: "Ctrl+B",
+    key: "bold", label: t.toolbar.bold, group: "block", icon: "bold", keys: MARK_COMMANDS.bold.keys(false),
     pressed: (s) => s.bold, run: (e) => e.chain().focus().toggleBold().run(),
   },
   {
-    key: "italic", label: t.toolbar.italic, group: "block", icon: "italic", keys: "Ctrl+I",
+    key: "italic", label: t.toolbar.italic, group: "block", icon: "italic", keys: MARK_COMMANDS.italic.keys(false),
     pressed: (s) => s.italic, run: (e) => e.chain().focus().toggleItalic().run(),
   },
   {
