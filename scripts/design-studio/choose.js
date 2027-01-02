@@ -737,7 +737,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
    if(prop==='text-decoration-thickness'&&c.textDecorationLine==='none')return '';
    if(/^border-(top|bottom|left|right)-color$/.test(prop)&&!parseFloat(c.getPropertyValue(prop.replace('color','width'))))return '';
    if(prop.startsWith('@'))return [c.height,c.width,c.minHeight,c.minWidth,c.alignSelf,c.maxHeight,c.position,c.margin,c.inset].join('|');
-   if(prop==='border-radius'&&c.backgroundColor==='rgba(0, 0, 0, 0)'&&!parseFloat(c.borderWidth)&&c.boxShadow==='none'&&c.backgroundImage==='none')return '';
+   if(prop==='border-radius'&&c.backgroundColor==='rgba(0, 0, 0, 0)'&&!['Top','Right','Bottom','Left'].some(edge=>parseFloat(c['border'+edge+'Width']))&&c.boxShadow==='none'&&c.backgroundImage==='none')return '';
    if(prop==='gap'&&!/flex|grid/.test(c.display))return '';
    if(prop==='border-width'&&c.borderStyle==='none')return '';
    if(prop==='transition-duration')return '';
@@ -780,15 +780,28 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
  }
  back47.onclick=()=>{resetSearch();paused47=true;attempted=index;scheduleFocus()};
  more47.onclick=()=>{paused47=seen47=moved47=false;limit47+=4;more47.hidden=true;scheduleFocus()};
+ // Measured ready-state routes. A suggestion must still pass the live measurement and role check.
+ const hints56={"student":[["/student/zadatak/[id]/recenzija-radova/rad/[taskId]","0,1,2,3,23.3,24,38,39,40,42,43,44,45,46,47,48,68,70,71,72,100,101,102,108,109,110,117,118,119,120,121,122,123,124,125,126,127,132,133,134,135,140,141,142,143,164,165,166,167,169,187,219.4,226,227,228,247,248,249,251"],["/student/radni-prostor/[assignmentId]","23.4,34.4,35,41,63,65,66,67,104,105,106,107,176,177,210,211,223,224"],["/student/moji-radovi","4,28,49,51,52,79,80,81,114,115,128,129,130,131,179,217.4"],["/student/zahtjev-za-mentorstvo","25.1,33,86,136,137,138,139,180"],["/student/izvoz-kodiranja","25.6,97,98,99,181"],["/student/moj-tjedan","26,192.3,193.1,194.1,199"],["/student/radni-prostor/[assignmentId]/podrijetlo-teksta","82,83,84"],["/student/lektini-alati","34.3"],["/student/statisticka-analiza","37.3"],["/student/zadatak/[id]","186.1"],["/student/radni-prostor/[assignmentId]/predaja/pregled","201.1"]],"nastavnik":[["/nastavnik/moji-kolegiji/[courseId]/popis-studenata","0,1,3,23.5,24.5,25.5,26,28,33,38,40,41.5,42,43,44,45.5,46.5,47.5,48.5,49,51,52,68,70,71,72,100,101,108,109,110,117,118,119,120,121,122,123,124,125,126,127,128.2,129.2,130.2,131.2,140,141,142,143,164,165,166,167,169,176.2,177.2,219.4,226,227,251"],["/nastavnik/brz-put","24.2,25.2,34.3,35.3,45.2,46.2,47.2,48.2,63.3,65.3,66.3,67.3,104,105,128.1,129.1,130.1,131.1,176.5,177.5,223,224,228.3"],["/nastavnik/kalendar","128.4,129.4,130.4,131.4,132,133,134,135,136,137,138,139"],["/nastavnik/moji-kolegiji/[courseId]/izvoz-ocjena-u-isvu","23.2,37,41.2,69,97.1,98.5,99.1,179,180,181"],["/nastavnik/zadatak/[assignmentId]/predaje","195,196,241.3,243.3"],["/nastavnik/moji-kolegiji","82,83,84"],["/nastavnik/zadatak/[assignmentId]/uredi","186,187"],["/nastavnik/statisticka-analiza","248,249"],["/nastavnik/moji-kolegiji/[courseId]/radne-ocjene","27,50"],["/nastavnik/rad/[id]/reprodukcija","106.5,107.5,228.4"],["/nastavnik/radovi-uz-mentora","63.4,65.4,66.4,67.4"],["/nastavnik/rad/[id]/sazetak","35.4,86"],["/nastavnik/moji-kolegiji/[courseId]/zbirni-pregled","205"],["/nastavnik/rad/[id]/priprema-razgovora","97.6,98.2"],["/nastavnik/zadatak/[assignmentId]/produljenje","174.2"]],"ustanova":[["/ustanova/pokrivenost-profila","1,3,24,25,34,35,38,40.3,42.3,43.3,44.3,45,46,47,48,63,64,65,66,67,68,70,71,72,98,100,101,108,109,110,117,118,119,120,121,122,123,124,125,126,127,140,141,142,143,164,165,166,176,177,179,180.3,181.3,219.4,223,224"],["/ustanova/trag-pristupa","0,23,40.4,41,42.4,43.4,44.4,97.3,99.3,136,137,138,139,181.4,251"],["/ustanova/opterecenje-mentora","27,28,49,50,51,52,167.6,180.4"],["/ustanova/upute","33,128,129,130,131,167.1,169"],["/ustanova/izvoz-podataka","26,186,187"],["/ustanova/korisnici","226,227"],["/ustanova/kolegiji","195,196"],["/ustanova/isvu","37,69"]]};
+ for(const rows of Object.values(hints56))for(const item of rows){
+  const mask=new Uint8Array(defs.length);
+  for(const entry of item[1].split(',')){
+   const [key,bits]=entry.split('.');
+   mask[+key]=bits?+bits:7;
+  }
+  item[1]=mask;
+ }
  function candidates(sel){
-  const key=device+'|'+document.getElementById('role').value+'|'+sel;
+  const key=device+'|'+document.getElementById('role').value+'|'+index+'|'+sel;
+  const role=route.value.split('/')[1];
+  const hints=hints56[role]||[];
+  const verified=path=>hints.some(([screen,codes])=>screen===path&&(codes[index]&(1<<(device-1))));
   const pattern=/table|row|column|grid|thead|tbody/.test(sel)?/rezultat|evidenc|ocjene|student|korisni|izvje/:
    /progress|step|task|kind|badge/.test(sel)?/zadac|zadat|radovi|predaj/:
    /search|filter|listbox|menu/.test(sel)?/pretra|zadac|kolegij|korisni/:
    /day|date|calendar/.test(sel)?/kalendar|raspored/:
    /input|textarea|form|label|switch/.test(sel)?/profil|postav|uredi|novi|zadac/:/zadac|kolegij|naslovnica/;
-  const rank=o=>o.value===cache47.get(key)?3:pattern.test(norm(o.text))?2:1;
-  return [...outerRoute.options].filter(o=>o.value&&o.value!==route.value&&!o.hidden&&!o.disabled&&!tried47.has(o.value))
+  const rank=o=>o.value===cache47.get(key)?4:verified(o.value)?3:pattern.test(norm(o.text))?2:1;
+  return [...outerRoute.options].filter(o=>o.value&&o.value!==route.value&&(!hints.length||o.value.startsWith('/'+role+'/'))&&!o.hidden&&!o.disabled&&!tried47.has(o.value))
    .sort((a,b)=>rank(b)-rank(a));
  }
  function locate(sel){
@@ -827,7 +840,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
      node.scrollIntoView({block:'center',inline:'nearest',behavior:'instant'});
      const r=node.getBoundingClientRect(),hit=app.elementFromPoint(r.left+r.width/2,r.top+Math.min(r.height/2,app.defaultView.innerHeight/2));
      if(!hit||!(node.contains(hit)||hit.contains(node)))return skip();
-     cache47.set(device+'|'+document.getElementById('role').value+'|'+sel,next.value);
+     cache47.set(device+'|'+document.getElementById('role').value+'|'+index+'|'+sel,next.value);
      probe=null;cancelProbe();detach();clearDetail();preferred=null;identity=null;
      home47=live;home47.style.visibility='hidden';home47.inert=true;
      live=preview;live.inert=false;live.style.pointerEvents='';live.style.opacity='';live.title='Primjer · '+next.text;
@@ -875,6 +888,12 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
    if(right-x<1||bottom-y<1)continue;
    const hit=app.elementFromPoint((x+right)/2,(y+bottom)/2);
    if(!hit||!(el.contains(hit)||hit.contains(el))||el.checkVisibility?.({opacityProperty:true,visibilityProperty:true})===false)continue;
+   if(prop.startsWith('scrollbar-')){
+    const c=win.getComputedStyle(el);
+    if(el.scrollHeight>el.clientHeight&&/auto|scroll/.test(c.overflowY))holes.push([box.left+(c.direction==='rtl'?x:Math.max(x,right-20))*sx-pad,box.top+y*sy-pad,20*sx+2*pad,(bottom-y)*sy+2*pad]);
+    if(el.scrollWidth>el.clientWidth&&/auto|scroll/.test(c.overflowX))holes.push([box.left+x*sx-pad,box.top+Math.max(y,bottom-20)*sy-pad,(right-x)*sx+2*pad,20*sy+2*pad]);
+    continue;
+   }
    let top=y;
    if(index===3||prop==='margin-top'){
     const prev=el.previousElementSibling?.getBoundingClientRect();
@@ -909,7 +928,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
    }
    locate(selector);return;
   }
-  if(index===16||index===18){cancelProbe();seen47=true;say('Promjena je vidljiva iza otvorenog prozora.');return}
+  if(index===16||index===18){if(!seen47)queueDetail(120);cancelProbe();seen47=true;say('Promjena je vidljiva iza otvorenog prozora.');return}
   if(!seen47)queueDetail(120);
   seen47=true;cancelProbe();
   say((home47?'Privremeni pregled · ':'')+(trial===app.querySelector('style[data-trial-sheet]')?.previewBase?.[index]?'Primjer · ': '')+(holes.length===1?'Izdvojen je 1 element':'Izdvojeno · '+holes.length)+' · '+names[index]);
@@ -1200,7 +1219,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
     }
     return 'N';
    };
-   const lock=app.createElement('style');lock.textContent='html *{transition:none!important;animation-play-state:paused!important}';app.head.append(lock);
+   const lock=app.createElement('style');lock.textContent='html *{transition:none!important}';app.head.append(lock);
    try{return defs.map((_,i)=>{
     let code;
     try{code=check(i)}catch(e){code='E';errors54.add(names[i]+' · '+e.message)}
@@ -1220,6 +1239,9 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   function render(){
    heading.textContent='Provjera fokusa · '+results.length+' / '+total;
    if(full54){
+    if(detail54.open)detail54.ontoggle();
+    const sheet54=report.querySelector('details');
+    if(sheet54?.open)sheet54.ontoggle();
     const sum=k=>totals54.reduce((a,x)=>a+x[k],0);
     log.textContent=defs.length+' postavki · '+tested54+' / '+(total*defs.length)+' provjera\nFokus '+sum('H')+' · nema cilja '+sum('A')+' · interakcija '+sum('I')+' · bez razlike '+sum('N')+' · izvan prikaza '+sum('O')+' · greška '+sum('E')+' · cijeli ekran '+sum('G')+'\n'+[...errors54,...fails].join('\n');
     return;
