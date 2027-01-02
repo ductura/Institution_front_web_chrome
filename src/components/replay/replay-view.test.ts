@@ -15,6 +15,8 @@ import {
   damageWords,
   noReplayWords,
   describeChange,
+  describeMove,
+  movedBlocks,
   fill,
   gapWords,
   historyRows,
@@ -463,5 +465,25 @@ describe("annotations in both replay views", () => {
     expect(describeChange(1, overlap.kind, [], overlap)).toContain(label);
     expect(historyRows([overlap], 1)[0]).toMatchObject({ source: label });
     expect(findForbiddenTerms(label, "hr")).toEqual([]);
+  });
+});
+
+describe("a moved block (ED-POB-82)", () => {
+  const block = (id: string, text: string) => ({ type: "paragraph" as const, id, children: [{ type: "text" as const, text, marks: [] }] });
+  const [a, b, c] = [block("a", "Prvi."), block("b", "Drugi."), block("c", "Treći.")];
+  const nodes = (...list: ReturnType<typeof block>[]) => list as unknown as Parameters<typeof movedBlocks>[0];
+
+  it("names the fewest blocks that moved and where the first now stands", () => {
+    const next = nodes(c!, a!, b!);
+    expect(movedBlocks(nodes(a!, b!, c!), next)).toEqual(["c"]);
+    expect(describeMove(4, ["c"], next)).toBe("Promjena 4: premješten blok na 1. mjesto.");
+    expect(describeMove(4, ["b", "c"], nodes(b!, c!, a!))).toBe("Promjena 4: premješteni blokovi (2), prvi na 1. mjesto.");
+  });
+
+  it("is silent when the change did anything else", () => {
+    expect(movedBlocks(nodes(a!, b!), nodes(a!, b!))).toEqual([]);
+    expect(movedBlocks(nodes(a!, b!), nodes(b!))).toEqual([]);
+    expect(movedBlocks(nodes(a!, b!), nodes(b!, block("a", "Prvi, dopunjen.")))).toEqual([]);
+    expect(movedBlocks(nodes(a!, b!), nodes(b!, c!))).toEqual([]);
   });
 });
