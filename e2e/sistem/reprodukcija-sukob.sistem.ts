@@ -230,47 +230,29 @@ test('AR0.3 — 3 prikaza, 20 ponavljanja, prva vidljiva promjena', async ({ bro
         const rp = await ctx.newPage();
         rp.setDefaultTimeout(30000);
         await rp.goto(path+'/reprodukcija');
-        await rp.getByRole('button', { name: 'Reproduciraj cijeli rad', exact: true }).click();
-        const player = rp.locator('[data-rp-window]');
-        const play = player.locator('button[data-play]').first();
-        const slider = player.getByLabel('Položaj u zapisu');
-        await expect(play).toHaveAttribute('aria-pressed', /^(true|false)$/);
-        if (await play.getAttribute('aria-pressed') === 'true') await play.click();
-        await expect(play).toHaveAttribute('aria-pressed', 'false');
-        await slider.press('Home');
-        await expect(slider).toHaveValue('0');
-        const reading = player.locator('article').first();
-        await expect(reading).toBeVisible();
-        await expect(reading).not.toContainText(/Sjemenka|List\.|Cvijet/);
-
-        // Setup is complete. Every sample starts with the same Play click at
-        // position zero. Check the baseline again inside that click, before
-        // the application handles it, and wait for an actual advance.
+        // Full playback resets n to zero. The rail itself starts at change 1,
+        // so its slider index is zero for both the empty and the first frame.
+        const play = rp.getByRole('button', { name: 'Reproduciraj cijeli rad', exact: true });
         await play.evaluate(button => {
           type Transition = { ms: number; from: number; to: number; text: string };
           const state = window as Window & { arReplay?: Promise<Transition | null> };
           state.arReplay = new Promise(resolve => {
             button.addEventListener('click', () => {
-              const window = button.closest('[data-rp-window]');
-              const position = window?.querySelector<HTMLInputElement>('#rp-r');
-              const article = window?.querySelector('article');
-              if (!position || !article || position.value !== '0'
-                  || button.getAttribute('aria-pressed') !== 'false'
-                  || /Sjemenka|List\.|Cvijet/.test(article.textContent ?? '')) {
-                resolve(null);
-                return;
-              }
               const start = performance.now();
+              let empty = false;
               const check = () => {
-                const to = Number(position.value);
-                const text = window?.querySelector('article')?.textContent?.trim() ?? '';
-                if (to > 0 && text.includes('Sjemenka.') && !/List\.|Cvijet/.test(text)) {
-                  resolve({ ms: performance.now() - start, from: 0, to, text: 'Sjemenka.' });
-                } else if (performance.now() - start >= 10_000) {
-                  resolve(null);
-                } else {
-                  requestAnimationFrame(check);
+                if (performance.now() - start >= 10_000) return resolve(null);
+                const player = document.querySelector('[data-rp-window]');
+                const article = player?.querySelector('article');
+                if (article && article.getClientRects().length > 0) {
+                  const text = article.textContent ?? '';
+                  if (/List\.|Cvijet/.test(text)) return resolve(null);
+                  if (text.includes('Sjemenka.')) {
+                    return resolve(empty ? { ms: performance.now() - start, from: 0, to: 1, text: 'Sjemenka.' } : null);
+                  }
+                  if (!text.includes('Sjemenka') && player?.querySelector('[data-play][aria-pressed="true"]')) empty = true;
                 }
+                requestAnimationFrame(check);
               };
               requestAnimationFrame(check);
             }, { once: true, capture: true });
