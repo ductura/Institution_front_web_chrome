@@ -407,7 +407,7 @@ function NewComment({ store, documentId, anchor: selection, locate, pick, revisi
         <div className={studio.kind}>{kindField}<Icon name="down" /></div>
       </> : <span className={studio.sr} id={titleId}>{t.newTitle}</span>}
       {anchor && <blockquote>{anchor.quote}</blockquote>}
-      {misplaced ? <p role="status">{t.missingSelection}</p> : pick || revision === null ? null : <p>{revisionLabel(revision)}</p>}
+      {misplaced || blockGone ? <p role="status">{t.missingSelection}</p> : pick || revision === null ? null : <p>{revisionLabel(revision)}</p>}
       <TextArea ref={inputRef} rows={pick ? 4 : 3} label={pick ? t.wholeLabel : t.newLabel} placeholder={t.newPlaceholder} value={body} busy={busy}
         onChange={(event) => write({ body: limitBody(event.target.value) })} />
       {pick && proposalField}
@@ -433,7 +433,7 @@ function NewComment({ store, documentId, anchor: selection, locate, pick, revisi
         </Button>}</p>}
       <div className={studio.buttons}>
         {pick && dismiss}
-        <button type="submit" disabled={busy || changed || empty || needsParagraph || misplaced}>{busy ? t.newSubmitting : t.newSubmit}</button>
+        <button type="submit" disabled={busy || changed || empty || needsParagraph || misplaced || blockGone}>{busy ? t.newSubmitting : t.newSubmit}</button>
         {!pick && dismiss}
       </div>
       {error ? (

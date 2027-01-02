@@ -71,6 +71,28 @@ describe("a comment on a block (ED-POB-57)", () => {
       ["d1", "Povećajte sliku.", { type: "node", nodeId: "i1", quote: "Ogledna shema" }, 3]);
   });
 
+  it("does not offer to publish when the chosen block changes while the form is open", async () => {
+    await render();
+    await act(async () => { host!.querySelector<HTMLButtonElement>("[data-new-comment]")!.click(); });
+    const form = document.querySelector("form")!;
+    const where = form.querySelector("select option[value='block:i1']")!.parentElement as HTMLSelectElement;
+    await act(async () => { where.value = "block:i1"; where.dispatchEvent(new Event("change", { bubbles: true })); });
+    const text = form.querySelector("textarea")!;
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, "value")!.set!.call(text, "Povećajte sliku.");
+      text.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+    const submit = form.querySelector<HTMLButtonElement>("button[type=submit]")!;
+    expect(submit.disabled).toBe(false);
+    await act(async () => root!.render(createElement(TeacherCommentsPanel, {
+      documentId: "d1", outcome: { kind: "ok", threads: [] }, placed: [], nodeOrder: [], places: [],
+      draft: null, revision: 3, current: () => true, onReload: () => undefined,
+      onDraftDone: () => undefined, onShow: () => undefined,
+    })));
+    expect(submit.disabled).toBe(true);
+    expect(document.querySelector("form [role=status]")?.textContent).toBe(t.missingSelection);
+  });
+
   it("shows the block's quote on the thread and leads back to it", async () => {
     const onShow = await render([{ id: "t1", number: 1, state: "open", revision: 3, anchor: null,
       place: { type: "node", nodeId: "i1", quote: "Ogledna shema" },
