@@ -100,6 +100,7 @@ describe("ChapterPanel deadline", () => {
     const sheet = document.body.querySelector("[data-chapter-sheet]")!;
     const menu = sheet.querySelector('[role="menu"]')!;
     const note = document.getElementById(menu.getAttribute("aria-describedby")!);
+    expect(sheet.querySelector("[data-chapter-off]")).toBeNull();
     expect(note?.getAttribute("role")).toBe("note");
     expect(note?.textContent).toContain("Četvrta razina naslova nije dostupna.");
     expect(button(t.chapter.raise).disabled).toBe(false);
@@ -135,6 +136,16 @@ describe("ChapterPanel deadline", () => {
     await mount();
     await openMenu();
     expect(button(t.chapter.asAppendix)).toBeUndefined();
+  });
+
+  it("IDE-R20: a work that cannot be edited says why beside the switched-off chapter actions", async () => {
+    await mount();
+    await openMenu();
+    const sheet = document.body.querySelector("[data-chapter-sheet]")!;
+    const menu = sheet.querySelector('[role="menu"]')!;
+    expect(button(t.chapter.rename).disabled).toBe(true);
+    expect(document.getElementById(menu.getAttribute("aria-describedby")!)?.textContent).toBe("Rad se ne može uređivati.");
+    expect(facts()).toContain("Rad se ne može uređivati.");
   });
 
   it("says the chapter has no deadline yet", async () => {

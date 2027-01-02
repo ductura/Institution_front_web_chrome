@@ -31,6 +31,7 @@ import { chapterLevelLimit } from "./chapter-level.hr";
 import { onChapterMenuRequest } from "./chapter-menu-event";
 import { CHAPTER_STATES, defaultState, parseStates, parseTextMap, parseThread, EMPTY_THREAD, withText, type ChapterState } from "./left-model";
 import { leftHr as t } from "./messages.hr";
+import { toolbarBehaviourHr } from "../toolbar/messages.hr";
 import { ONLY_CHAPTER_KEY, onlyChapterKey, onlyChapterPlugin, showOnlyChapter } from "./only-chapter";
 import { useChapterDues } from "./use-chapter-dues";
 import { ChapterQuestionDialog } from "./ChapterQuestion";
@@ -70,6 +71,7 @@ export function ChapterPanel({ workId }: { workId: string }) {
   const targets = useChapterTargets(editor !== null);
   const [message, setMessage] = useState("");
   const levelNoteId = useId();
+  const offNoteId = useId();
   const [menu, setMenu] = useState(false);
   const [confirm, setConfirm] = useState(false);
   // EF-100: the chapter whose question is being written; the one under the cursor may change while the dialog is open.
@@ -205,8 +207,10 @@ export function ChapterPanel({ workId }: { workId: string }) {
     : duesApi.state === "ready" ? t.chapter.dueChipNone : t.chapter.dueChipUnavailable;
   const goal = targets.get(entry.key);
   // Prototype `chOpts`: the status as one pill track, then one row: the chips at the left, the small ↑ ↓ squares at the right.
-  const options = (
+  // IDE-R20: what is switched off says why, right where it is. Only the menu's copy carries the id.
+  const options = (noteId?: string) => (
     <div className={styles.chOpts}>
+      {!live && <p className={styles.muted} id={noteId} data-chapter-off="">{toolbarBehaviourHr.offReadOnly}</p>}
       <div role="group" aria-label={t.chapter.state} title={t.chapter.stateChange} className={styles.seg}>
         {CHAPTER_STATES.map((s) => <button key={s} type="button" disabled={!live} aria-pressed={state === s}
           onClick={() => { setStates({ ...states, [entry.key]: s }); setMessage(t.chapter.saved); }}>{t.chapter.states[s]}</button>)}
@@ -257,7 +261,7 @@ export function ChapterPanel({ workId }: { workId: string }) {
       {/* Prototype `.rsheet` (`chOpts`, `chInfo`): the status, the goal and deadline chips (the goal is the assignment's,
           the deadline is changed from its chip), the move buttons, then the words and the citations. */}
       <div data-chapter-facts="" role="group" aria-label={t.chapter.info} hidden={inlineMenu}>
-        {options}
+        {options()}
         {wordsRow}
       </div>
       {/* The mobile drawer is already modal: keep its actions in its scroll flow rather than over its close control. */}
@@ -265,7 +269,7 @@ export function ChapterPanel({ workId }: { workId: string }) {
         floating={!inlineMenu}>
         <div ref={menuBox} className={chm.menu} role="group" aria-label={moreLabel} data-chapter-sheet="">
           <p className={chm.title}><b>{entry.number}{entry.number.endsWith(".") ? "" : "."} {entry.title.trim() === "" ? t.chapter.untitled : entry.title}</b></p>
-          {options}
+          {options(offNoteId)}
           {info}
           {help}
           {/* App-only fields (Daniel: after a separator at the end); the prototype keeps them as menu items. */}
@@ -280,7 +284,7 @@ export function ChapterPanel({ workId }: { workId: string }) {
           </div>
           {entry.level === 3 && <p className={styles.muted} role="note" id={levelNoteId}>{chapterLevelLimit}</p>}
           <div className={chm.actions} role="menu" aria-label={moreLabel}
-            aria-describedby={entry.level === 3 ? levelNoteId : undefined} onKeyDown={onMenuKeyDown}>
+            aria-describedby={[!live && offNoteId, entry.level === 3 && levelNoteId].filter(Boolean).join(" ") || undefined} onKeyDown={onMenuKeyDown}>
             {entry.level === 2 && <button type="button" role="menuitem" className={chm.mi} disabled={!live} onClick={addSub}><span>{t.chapter.addSub}</span></button>}
             <button type="button" role="menuitem" className={chm.mi} disabled={!live} onClick={rename}><span>{t.chapter.rename}</span></button>
             <button type="button" role="menuitem" aria-haspopup="dialog" className={chm.mi} disabled={!live} onClick={() => { setQuestionFor(entry.key); setMenu(false); }}><span>{t.chapterQuestion.label}</span></button>
