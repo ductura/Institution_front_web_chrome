@@ -149251,6 +149251,14 @@
               "type": "string"
             },
             {
+              "const": "harvard",
+              "type": "string"
+            },
+            {
+              "const": "iso690",
+              "type": "string"
+            },
+            {
               "const": "fusnote",
               "type": "string"
             },
@@ -168968,6 +168976,14 @@
             },
             {
               "const": "vancouver",
+              "type": "string"
+            },
+            {
+              "const": "harvard",
+              "type": "string"
+            },
+            {
+              "const": "iso690",
               "type": "string"
             },
             {
