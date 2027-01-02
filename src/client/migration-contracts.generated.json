@@ -191788,6 +191788,11 @@
                                     }
                                   }
                                 }
+                              },
+                              "title": {
+                                "minLength": 1,
+                                "maxLength": 1000,
+                                "type": "string"
                               }
                             }
                           },
@@ -191831,6 +191836,11 @@
                               },
                               "landscape": {
                                 "type": "boolean"
+                              },
+                              "title": {
+                                "minLength": 1,
+                                "maxLength": 1000,
+                                "type": "string"
                               }
                             }
                           },
@@ -198247,6 +198257,11 @@
                                     }
                                   }
                                 }
+                              },
+                              "title": {
+                                "minLength": 1,
+                                "maxLength": 1000,
+                                "type": "string"
                               }
                             }
                           },
@@ -198290,6 +198305,11 @@
                               },
                               "landscape": {
                                 "type": "boolean"
+                              },
+                              "title": {
+                                "minLength": 1,
+                                "maxLength": 1000,
+                                "type": "string"
                               }
                             }
                           },
