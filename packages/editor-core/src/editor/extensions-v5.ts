@@ -450,7 +450,8 @@ export const SchemaV5Marker = Extension.create({
     const styles = { types: ["doc"], attributes: { paragraphStyles: { default: null, rendered: false } } };
     // The shorthand commands of the formulas of the whole work (server v5 §2.27), `null` without them.
     const macros = { types: ["doc"], attributes: { formulaMacros: { default: null, rendered: false } } };
-    return [styles, macros, { types: [...LAYOUT_BLOCKS], attributes: { layout: {
+    const groups = { types: ["doc"], attributes: { bibliographyGroups: { default: null, rendered: false } } };
+    return [styles, macros, groups, { types: [...LAYOUT_BLOCKS], attributes: { layout: {
       default: null,
       parseHTML: (element: HTMLElement) => clipboardLayout(element.getAttribute("data-layout")),
       renderHTML: ({ layout }: Record<string, unknown>) =>

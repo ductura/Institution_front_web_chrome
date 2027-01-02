@@ -78,7 +78,7 @@ type Version = 4 | 5;
 type Raw = Record<string, unknown>;
 
 const DOCUMENT_FIELDS = new Set(["schemaVersion", "nodes", "sources", "cover"]);
-const DOCUMENT_FIELDS_V5 = new Set([...DOCUMENT_FIELDS, "paragraphStyles", "formulaMacros"]);
+const DOCUMENT_FIELDS_V5 = new Set([...DOCUMENT_FIELDS, "paragraphStyles", "formulaMacros", "bibliographyGroups"]);
 const BLOCK_FIELDS: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ["paragraph", new Set(["type", "id", "children", "variantGroup"])],
   ["heading", new Set(["type", "id", "level", "children"])],
@@ -163,12 +163,16 @@ function validateFamily(doc: unknown, version: Version): V4ValidationOutcome | V
   const formulaMacros = version === 5 && Object.hasOwn(doc, "formulaMacros")
     ? validateFormulaMacros(doc.formulaMacros, "$.formulaMacros", errors)
     : undefined;
+  const groups = version === 5 && Object.hasOwn(doc, "bibliographyGroups") ? doc.bibliographyGroups : undefined;
+  if (groups !== undefined && groups !== "sourceType") {
+    errors.push({ path: "$.bibliographyGroups", code: "BIBLIOGRAPHY_GROUPS_INVALID" });
+  }
   if (errors.length > 0) {
     return { ok: false, errors };
   }
   return {
     ok: true,
-    doc: { schemaVersion: version, nodes, sources, ...(cover ? { cover } : {}), ...(paragraphStyles ? { paragraphStyles } : {}), ...(formulaMacros ? { formulaMacros } : {}) },
+    doc: { schemaVersion: version, nodes, sources, ...(cover ? { cover } : {}), ...(paragraphStyles ? { paragraphStyles } : {}), ...(formulaMacros ? { formulaMacros } : {}), ...(groups ? { bibliographyGroups: groups } : {}) },
   } as V4ValidationOutcome | V5ValidationOutcome;
 }
 

@@ -825,6 +825,7 @@ export function replaceWithStoredDocumentV4(
     .setDocAttribute("cover", json.attrs.cover);
   if (validated.doc.schemaVersion === 5) tr.setDocAttribute("paragraphStyles", json.attrs.paragraphStyles);
   if (json.attrs.formulaMacros !== undefined) tr.setDocAttribute("formulaMacros", json.attrs.formulaMacros);
+  if (json.attrs.bibliographyGroups !== undefined) tr.setDocAttribute("bibliographyGroups", json.attrs.bibliographyGroups);
   dispatchStored(view, tr, options);
   return { ok: true };
 }

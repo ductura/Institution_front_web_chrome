@@ -6,6 +6,7 @@ import type { Node as PmNode, Schema } from "@tiptap/pm/model";
 import { Plugin, PluginKey } from "@tiptap/pm/state";
 import { Decoration, DecorationSet, type EditorView, type NodeView } from "@tiptap/pm/view";
 
+import { NODE_ID_ATTRIBUTE, NODE_ID_HTML_ATTRIBUTE } from "../../../../../editor-core/src/editor/schema.ts";
 import { crossReferenceTargets } from "../../../../../editor-core/src/editor/cross-references.ts";
 
 import type { ToolKey } from "../rules/profiles.ts";
@@ -86,6 +87,9 @@ function drawFormula(
   dom.setAttribute(kind === "block" ? "data-formula" : "data-inline-formula", "");
   dom.setAttribute("data-tex", String(node.attrs.tex));
   dom.setAttribute("title", t.editHint);
+  // The id the schema would write: a comment on the block is led back to by it.
+  const identify = (id: unknown) => { if (typeof id === "string" && id !== "") dom.setAttribute(NODE_ID_HTML_ATTRIBUTE, id); };
+  identify(node.attrs[NODE_ID_ATTRIBUTE]);
   let drawnNumber = numberOf(decorations);
   let past = marked(decorations) || pastBudget(view.state.doc).has(getPos() ?? -1);
   const paint = (tex: string, number: string | undefined) => {
@@ -113,6 +117,7 @@ function drawFormula(
     update: (next, around) => {
       if (next.type !== node.type) return false;
       node = next;
+      identify(next.attrs[NODE_ID_ATTRIBUTE]);
       past = marked(around);
       paint(String(next.attrs.tex), numberOf(around));
       return true;

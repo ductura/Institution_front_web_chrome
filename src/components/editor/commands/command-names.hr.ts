@@ -1,5 +1,8 @@
 // NAR-4: a command has one name wherever it is offered. Every surface takes it from here.
 export const commandNamesHr = {
+  bold: "Podebljano",
+  italic: "Kurziv",
+  underline: "Podcrtano",
   comment: "Komentar",
   hole: "Za provjeru",
   toQuote: "U blok-citat",
