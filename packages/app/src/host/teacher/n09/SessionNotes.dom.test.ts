@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // R-52 and R-84 over the mounted session note panels. Invented text only.
 import axe from "axe-core";
-import { act, createElement as h } from "react";
+import { act, createElement as h, useState } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
 
@@ -9,6 +9,7 @@ import type { NoteInput, NoteRow, NoteSendOutcome, NotesOutcome, SessionNotesPor
 
 import { trackMessages as tm } from "./messages.hr";
 import { VerifiedPhaseActivity } from "./SessionPhases";
+import { useStudentSubmissions, type StudentHistory } from "./submissions";
 import { SessionNote, SessionNotes, SessionNotesState } from "./SessionNotes";
 import { sessionNotesMessages as t } from "./session-notes.messages.hr";
 
@@ -259,4 +260,132 @@ it("keeps all anchors after merging two ranges and only corrects the chosen one"
   expect(m.sent).toEqual([{ eventId: "session-phase/0", supersedes: "n1", text: "Završna" }]);
   expect([...host.querySelectorAll("strong")].map(s => s.textContent)).toEqual(["Završna", "Revizija"]);
   expect(host.querySelector("details p")!.textContent).toContain("Plan");
+});
+
+it("restores A after B succeeded and only the phase failed", async () => {
+  const m = memory([note(1, "session-note/0", "A")], [
+    { written: true, outcome: { kind: "ok" } },
+    { written: false, outcome: { kind: "unavailable" } },
+  ]);
+  await mount(m.port, true);
+  await press(t.actionOf(t.edit, 1));
+  await type("B");
+  await press(t.phases.final);
+  await save();
+  expect(document.querySelector("textarea")!.value).toBe("B");
+  await type("A");
+  await save();
+  const phase = { eventId: "session-phase/0", text: "Završna", supersedes: null };
+  expect(m.sent).toEqual([
+    { eventId: "session-note/0", text: "B", supersedes: "n1" }, phase,
+    { eventId: "session-note/0", text: "A", supersedes: "n2" }, phase,
+  ]);
+  expect(m.rows.map(r => [r.text, r.supersedes])).toEqual([["A", null], ["B", "n1"], ["A", "n2"], ["Završna", null]]);
+  expect(document.querySelector("textarea")).toBeNull();
+});
+
+it("corrects a phase whose acknowledgement was lost even when the student restores the original choice", async () => {
+  const m = memory([note(1, "session-phase/0", "Nacrt")], [{ written: true, outcome: { kind: "unavailable" } }]);
+  await mount(m.port, true);
+  await press(t.actionOf(t.edit, 1));
+  await press(t.phases.final);
+  await save();
+  await press(t.phases.draft);
+  await type("A");
+  await save();
+  expect(m.sent).toEqual([
+    { eventId: "session-phase/0", text: "Završna", supersedes: "n1" },
+    { eventId: "session-note/0", text: "A", supersedes: null },
+    { eventId: "session-phase/0", text: "Nacrt", supersedes: "n2" },
+  ]);
+  expect(m.rows.map(r => r.text)).toEqual(["Nacrt", "Završna", "A", "Nacrt"]);
+  expect(document.querySelector("textarea")).toBeNull();
+});
+
+it("preserves the draft when the lost response is followed by a foreign successor", async () => {
+  const m = memory([], [{ written: true, outcome: { kind: "unavailable" } }]);
+  await mount(m.port, true);
+  await press(t.actionOf(t.add, 1));
+  await press(t.phases.final);
+  await save();
+  m.rows.push(note(2, "session-phase/0", "Nacrt", "n1"));
+  await type("A");
+  await save();
+  expect(m.sent).toHaveLength(1);
+  expect(document.querySelector("[role=alert]")!.textContent).toBe(t.failed.changed);
+  expect(document.querySelector("textarea")!.value).toBe("A");
+});
+
+it.each(["withdrawal", "return"])("blocks another save after a conflict until a confirmed %s", async mode => {
+  const m = memory([], [{ written: false, outcome: { kind: "changed" } }]);
+  const sent = { kind: "submission", submissionId: "s", revision: 1, attempt: 1, at: "2026-03-01T10:00:00Z" } as const;
+  const withdrawal = { ...sent, kind: "withdrawal" } as const;
+  let release!: () => void;
+  const pending = new Promise<null>(resolve => { release = () => resolve(null); });
+  let n = 0;
+  const read: StudentHistory = async () => [[], pending, [sent], mode === "withdrawal" ? [sent, withdrawal] : [sent]][n++] ?? null;
+  const current = () => true;
+  const due = async () => {
+    if (mode === "withdrawal") return { kind: "ready" as const, returned: null };
+    if (n === 3) return { kind: "unavailable" as const };
+    return { kind: "ready" as const, returned: { returnedAt: "2026-03-02T10:00:00Z", round: 1, revisionDueAt: null } };
+  };
+  function Host() {
+    const [refresh, setRefresh] = useState(0);
+    const { access } = useStudentSubmissions(read, "ogledni-rad", true, current, refresh, due);
+    return h(SessionNotes, {
+      documentId: "ogledni-rad", sessions, own: access === "open", closed: access === "closed",
+      checking: access === "checking", unavailable: access === "unavailable", port: m.port,
+      onConflict: () => setRefresh(n => n + 1), children: h(SessionNote, { session: 1 }),
+    });
+  }
+  root = createRoot(document.body.appendChild(document.createElement("div")));
+  await act(async () => root!.render(h(Host)));
+  await press(t.actionOf(t.add, 1));
+  await type("Sačuvaj nacrt.");
+  await save();
+  for (const message of [t.checking, t.unavailableHistory, mode === "withdrawal" ? t.locked : t.unavailableHistory]) {
+    expect(document.body.textContent).toContain(message);
+    expect(button(t.save).getAttribute("aria-disabled")).toBe("true");
+    await save();
+    expect(m.sent).toHaveLength(1);
+    expect(document.querySelector("textarea")!.value).toBe("Sačuvaj nacrt.");
+    if (message === t.checking) await act(async () => release());
+    else await press(t.verify);
+  }
+  await save();
+  expect(m.sent).toHaveLength(2);
+  expect(m.rows.map(r => r.text)).toEqual(["Sačuvaj nacrt."]);
+});
+
+it("invalidates a held send if the verified ranges change", async () => {
+  const m = memory();
+  let release!: () => void;
+  const pending = new Promise<void>(resolve => { release = resolve; });
+  let held = false;
+  const port: SessionNotesPort = {
+    list: m.port.list,
+    send: async (id, input, current) => {
+      held = true;
+      await pending;
+      if (!current?.()) return { kind: "unavailable" };
+      return m.port.send(id, input);
+    },
+  };
+  root = createRoot(document.body.appendChild(document.createElement("div")));
+  const render = (split: boolean) => act(async () => root!.render(h(VerifiedPhaseActivity.Provider, {
+    value: split ? { total: 10, sessions: [
+      { ...sessions[0]!, activeMinutes: 8, parts: [{ firstIndex: 0, lastIndex: 0, activeMinutes: 3 }, { firstIndex: 1, lastIndex: 1, activeMinutes: 5 }] },
+      { ...sessions[1]!, activeMinutes: 2 },
+    ] } : null,
+  }, h(SessionNotes, { documentId: "ogledni-rad", sessions, own: true, port, children: h(SessionNote, { session: 1 }) }))));
+  await render(false);
+  await press(t.actionOf(t.add, 1));
+  await press(t.phases.final);
+  await save();
+  expect(held).toBe(true);
+  await render(true);
+  await act(async () => release());
+  expect(m.sent).toEqual([]);
+  expect(document.querySelector("textarea")).not.toBeNull();
 });

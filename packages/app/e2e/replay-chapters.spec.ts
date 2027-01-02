@@ -269,6 +269,7 @@ test("the student saves a note on the chosen session and sees it after reloading
 });
 
 test("the student of a submitted work reads why a note can no longer be written", async ({ page }) => {
+  await page.route("**/api/v1/works/*/revision-due", route => route.fulfill({ json: { returned: null } }));
   const made = await open(page, "student", 360);
   const panel = page.locator("[data-session-panel]");
   await expect(page.getByText("Rad je predan. Objašnjenja i bilješke više se ne mijenjaju.").first()).toBeVisible();

@@ -2,7 +2,7 @@
 // of the work (work.event-explanations.*): only ever added, so a changed note names the one it replaces and that one stays.
 // A note is bound to a segment of the record, never to a session's number: however the record is later parted into sessions, it
 // stands with the part that holds its segment. The phase is only ever what the student chose; nothing here works one out.
-import { createApi } from "./api";
+import { browserTransport, createApi } from "./api";
 
 type Api = ReturnType<typeof createApi>;
 
@@ -25,7 +25,7 @@ export type NoteSendOutcome = { readonly kind: "ok" } | { readonly kind: "signed
 
 export interface SessionNotesPort {
   list(documentId: string): Promise<NotesOutcome>;
-  send(documentId: string, input: NoteInput): Promise<NoteSendOutcome>;
+  send(documentId: string, input: NoteInput, current?: () => boolean): Promise<NoteSendOutcome>;
 }
 
 export type Segments = { readonly firstIndex: number; readonly lastIndex: number };
@@ -126,5 +126,11 @@ export function createSessionNotes(call: Api): SessionNotesPort {
 /** The page's own port; the client is made at the first call, when there is a page. */
 export const sessionNotes: SessionNotesPort = {
   list: (documentId) => createSessionNotes(createApi()).list(documentId),
-  send: (documentId, input) => createSessionNotes(createApi()).send(documentId, input),
+  send: (documentId, input, current) => createSessionNotes(createApi({
+    fetchImpl: async (target, init) => {
+      // createApi may wait for a second factor and repeat a refused request.
+      if (!current?.()) throw new Error("stale_session_note");
+      return browserTransport(target, init);
+    },
+  })).send(documentId, input),
 };

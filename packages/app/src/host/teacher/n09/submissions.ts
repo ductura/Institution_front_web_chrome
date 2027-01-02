@@ -3,7 +3,7 @@
 // The submitted versions on the track and in the list. The server's history of submissions names a revision of the work, and
 // every revision is one segment of its record (the commit writes both together, revision 0 is the empty work), so a version stands
 // at the last change of its own segment. Nothing here reads or changes the record.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { createApi } from "@/client/api";
 import type { ReplayPlayer } from "@/client/replay-record/replay-player";
@@ -32,22 +32,41 @@ export function standingSubmission(events: readonly SubmissionEvent[], returnedA
     && (returnedAt === null || Date.parse(e.at ?? "") > Date.parse(returnedAt)));
 }
 
-/**
- * `standingSubmission` for the open work. The history of submissions does not name a return, so it is read beside it;
- * a known submission stays locked while a possible return is being checked.
- */
-export function useStandingSubmission(events: readonly SubmissionEvent[], documentId: string, current: () => boolean, refresh = 0): boolean {
-  const submitted = standingSubmission(events, null);
-  const [read, setRead] = useState<{ of: string; at: string | null; events: readonly SubmissionEvent[]; refresh: number } | null>(null);
+export type SubmissionAccess = "checking" | "unavailable" | "closed" | "open";
+export type StudentHistory = () => Promise<readonly SubmissionEvent[] | null>;
+
+/** A failed or pending history read cannot establish that the work is still editable.
+ * The same checked history supplies the student's submission marks and the lock. */
+export function useStudentSubmissions(read: StudentHistory | undefined, documentId: string, ready: boolean,
+  current: () => boolean, refresh: number, due = readRevisionDue) {
+  const request = useMemo(() => ({ read, documentId, ready, current, refresh, due }), [read, documentId, ready, current, refresh, due]);
+  const [result, setResult] = useState<{ request: typeof request; events: readonly SubmissionEvent[]; access: SubmissionAccess } | null>(null);
   useEffect(() => {
-    if (!submitted || !current()) return;
+    if (!ready || !current()) return;
     let live = true;
-    void readRevisionDue(documentId).then((due) => {
-      if (live && current() && due.kind === "ready") setRead({ of: documentId, events, refresh, at: due.returned?.returnedAt ?? null });
-    });
+    const valid = () => live && current();
+    const update = (access: SubmissionAccess, events = NO_EVENTS) => {
+      if (valid()) setResult({ request, access, events });
+    };
+    void (async () => {
+      const history = await read?.();
+      if (!valid()) return;
+      if (!history) return update("unavailable");
+      const events = history.filter(e => e.documentId === undefined || e.documentId === documentId);
+      if (!standingSubmission(events, null)) return update("open", events);
+      update("checking", events);
+      const answer = await due(documentId);
+      if (!valid()) return;
+      if (answer.kind !== "ready") return update("unavailable", events);
+      const at = answer.returned?.returnedAt ?? null;
+      if (at !== null && (!Number.isFinite(Date.parse(at)) || events.some(e => e.kind === "submission" && !Number.isFinite(Date.parse(e.at ?? ""))))) {
+        return update("unavailable", events);
+      }
+      update(standingSubmission(events, at) ? "closed" : "open", events);
+    })().catch(() => update("unavailable"));
     return () => { live = false; };
-  }, [submitted, documentId, current, events, refresh]);
-  return submitted && (read?.of !== documentId || read.events !== events || read.refresh !== refresh || standingSubmission(events, read.at));
+  }, [request, read, documentId, ready, current, due]);
+  return result?.request === request && current() ? result : { events: NO_EVENTS, access: "checking" as const };
 }
 
 /**
@@ -71,15 +90,15 @@ export function submissionSteps(events: readonly SubmissionEvent[], record: Pick
 }
 
 /** The history once the record is on the page; until then, and when it cannot be read, there is none and the replay goes on. */
-export function useSubmissions(read: ReadSubmissions | undefined, documentId: string, ready: boolean, current: () => boolean, refresh = 0): readonly SubmissionEvent[] {
+export function useSubmissions(read: ReadSubmissions | undefined, documentId: string, ready: boolean, current: () => boolean): readonly SubmissionEvent[] {
   const [events, setEvents] = useState(NO_EVENTS);
   useEffect(() => {
-    if (!refresh || !ready) setEvents(NO_EVENTS);
+    setEvents(NO_EVENTS);
     if (read === undefined || !ready || !current()) return;
     let live = true;
     void read().then((next) => { if (live && current()) setEvents(next.filter((e) => e.documentId === undefined || e.documentId === documentId)); }, () => undefined);
     return () => { live = false; };
-  }, [read, documentId, ready, current, refresh]);
+  }, [read, documentId, ready, current]);
   return events;
 }
 

@@ -20,14 +20,14 @@ import { EmptyReplay } from "./EmptyReplay";
 import type { ReplaySession } from "@/client/replay";
 import { N09Player } from "./ReplayPage";
 import { usePageShape } from "../../editor/page-format/use-page-shape";
-import { useStandingSubmission, useSubmissions, type ReadSubmissions } from "./submissions";
+import { useStudentSubmissions, type StudentHistory } from "./submissions";
 import { stepExplanationHr } from "./step-explanation.messages.hr";
 import type { Exit } from "./TopBar";
 import { usePasteThreshold } from "./usePasteThreshold";
 
 const t = messagesHr.replay;
 
-type StudentReplayProps = { assignmentId?: string; Openings?: React.ComponentType<{ documentId: string; sessions: readonly ReplaySession[]; current: () => boolean }>; /** The student's own history of submissions; keep the function's identity while the work is the same. */ readSubmissions?: ReadSubmissions; /** The page the replay was opened from. */ exit?: Exit; /** The title of the work; the student's own name is not shown to them. */ title?: string | null; submitted?: { assignmentId: string; revision: number }; documentId: string; session: SessionMark | null; target?: ReplayTarget | null };
+type StudentReplayProps = { assignmentId?: string; Openings?: React.ComponentType<{ documentId: string; sessions: readonly ReplaySession[]; current: () => boolean }>; /** The student's own history of submissions; keep the function's identity while the work is the same. */ readSubmissions?: StudentHistory; /** The page the replay was opened from. */ exit?: Exit; /** The title of the work; the student's own name is not shown to them. */ title?: string | null; submitted?: { assignmentId: string; revision: number }; documentId: string; session: SessionMark | null; target?: ReplayTarget | null };
 
 // Scope the summary and submission reads to the session that opened the work.
 export default function StudentReplay(props: StudentReplayProps | { beforeStart: string; documentId?: never }) {
@@ -41,10 +41,8 @@ function StudentReading({ assignmentId, Openings, documentId, title = null, sess
   const { outcome, retry: reload, current, denyReceipt } = useReplay(documentId, session, submitted && { ...submitted, role: "student" });
   const pasteAbove = usePasteThreshold(documentId, outcome.kind === "ok", current);
   const [refresh, setRefresh] = useState(0);
-  const submissions = useSubmissions(readSubmissions, documentId, outcome.kind === "ok", current, refresh);
-  // R-4: after submission the student reads their explanations and writes none.
-  const standing = useStandingSubmission(submissions, documentId, current, refresh);
-  const closed = submitted !== undefined || standing;
+  const { events: submissions, access } = useStudentSubmissions(readSubmissions, documentId, outcome.kind === "ok", current, refresh);
+  const closed = submitted !== undefined || access === "closed";
   const format = usePageShape(documentId, submitted?.revision, current);
   // R-203: the student reads the same words about the state of the record as the teacher.
   const { record, retry } = useReplayRecordState(documentId, current, reload);
@@ -60,7 +58,7 @@ function StudentReading({ assignmentId, Openings, documentId, title = null, sess
     const openings = Openings && <Openings key={JSON.stringify(["openings", documentId, scope])} documentId={documentId} sessions={sessions} current={current} />;
     body = !hasPlayer
       ? <><EmptyReplay {...(format && { format })} />{openings}</>
-      : <>{closed && <p className="meta">{stepExplanationHr.closed}</p>}<SessionContext key={JSON.stringify([documentId, scope])} documentId={documentId} sessions={sessions} own={!closed} closed={closed} current={current} onConflict={() => setRefresh(n => n + 1)}
+      : <>{closed && <p className="meta">{stepExplanationHr.closed}</p>}<SessionContext key={JSON.stringify([documentId, scope])} documentId={documentId} sessions={sessions} own={!closed && access === "open"} closed={closed} current={current} checking={!closed && access === "checking"} unavailable={!closed && access === "unavailable"} onConflict={() => setRefresh(n => n + 1)}
             later={player.entries.some(e => e.entry === "gap" && e.gap === "starts_later")}>
             <N09Player recordNotice={state} openings={openings}
               practiceCurrent={submitted && session ? current : undefined}

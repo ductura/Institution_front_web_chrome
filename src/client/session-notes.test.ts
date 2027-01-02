@@ -2,7 +2,8 @@
 import { describe, expect, it, vi } from "vitest";
 
 import { createApi } from "./api";
-import { createSessionNotes, MAX_NOTE_LENGTH, nextNote, nextPhase, noteText, phaseIn, trailsIn, type NoteRow } from "./session-notes";
+import { holdRequests, endHold, onSecondFactorAsked } from "./second-factor-signal";
+import { sessionNotes, createSessionNotes, MAX_NOTE_LENGTH, nextNote, nextPhase, noteText, phaseIn, trailsIn, type NoteRow } from "./session-notes";
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
 const row = (n: number, eventId: string, text: string, supersedes: number | null = null): NoteRow => ({ id: id(n), eventId, text, supersedes: supersedes === null ? null : id(supersedes), at: "2026-10-14T09:00:00.000Z" });
@@ -81,4 +82,31 @@ describe("the port over the server's routes", () => {
     const notes = createSessionNotes(createApi({ baseUrl: "https://ductura.example.invalid", fetchImpl: async () => { throw new TypeError("offline"); } }));
     expect([await notes.list("ogledni-rad"), await notes.send("ogledni-rad", nextNote([], part, "Uvod"))]).toEqual([{ kind: "unavailable" }, { kind: "unavailable" }]);
   });
+});
+
+it.each(["held", "refused"])("checks authority again after a second factor (%s)", async mode => {
+  const request = vi.fn(async () => Response.json({ code: "forbidden", reason: "second_factor_required" }, { status: 403 }));
+  vi.stubGlobal("location", { origin: "https://ductura.example.invalid" });
+  vi.stubGlobal("fetch", request);
+  let current = true;
+  const off = onSecondFactorAsked(() => {
+    holdRequests();
+    current = false;
+    queueMicrotask(() => endHold(true));
+  });
+  try {
+    if (mode === "held") holdRequests();
+    const pending = sessionNotes.send(id(1), nextPhase([], part, "draft"), () => current);
+    if (mode === "held") {
+      current = false;
+      endHold(true);
+    }
+    expect(await pending).toEqual({ kind: "unavailable" });
+    expect(current).toBe(false);
+    expect(request).toHaveBeenCalledTimes(mode === "held" ? 0 : 1);
+  } finally {
+    off();
+    endHold(false);
+    vi.unstubAllGlobals();
+  }
 });

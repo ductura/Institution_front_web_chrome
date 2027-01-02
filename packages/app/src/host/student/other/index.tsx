@@ -243,7 +243,7 @@ function ReadyReplay({ id, session, entry }: { id: string; session: SessionMark;
   const work = useWorkDocument(id, "reprodukcija", 0, entry.submittedRevision);
   const readSubmissions = useCallback(async () => {
     const read = await readStudentHistory(createApi(), id);
-    return read?.kind === "ready" ? read.history.events : [];
+    return read?.kind === "ready" ? read.history.events : null;
   }, [id]);
   if (work?.kind === "notFound") notFound();
   if (work?.kind === "denied") return <Denied base={base} />;

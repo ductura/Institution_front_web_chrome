@@ -1,7 +1,7 @@
 "use client";
 
 // R-52 and R-84: what the student says of a session. Only the student whose work it is can write.
-import { createContext, useCallback, useContext, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { createContext, useCallback, useContext, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
 
 import type { ReplaySession } from "@/client/replay";
 import {
@@ -15,27 +15,29 @@ import { Choice, CloseButton, ReplayDialog } from "./ReplayDialog";
 import { sessionNotesMessages as t } from "./session-notes.messages.hr";
 import panel from "./Panel.module.css";
 
-type Value = {
+type Check = { checking?: boolean; unavailable?: boolean; onConflict?: () => void };
+type Value = Check & {
   rows: readonly NoteRow[] | null; failed: boolean; own: boolean; closed: boolean;
   sessions: readonly ReplaySession[]; ranges: readonly PhaseRange[];
-  read: () => Promise<NotesOutcome>; send: (input: NoteInput) => Promise<NoteSendOutcome>;
+  read: () => Promise<NotesOutcome>; send: (input: NoteInput, live: () => boolean) => Promise<NoteSendOutcome>;
 };
 const Notes = createContext<Value | null>(null);
 const mounted = () => true;
 
-export function SessionNotes({ documentId, sessions, own = false, closed = false, current = mounted, onConflict, port = sessionNotes, children }: {
+export function SessionNotes({ documentId, sessions, own = false, closed = false, current = mounted, checking, unavailable, onConflict, port = sessionNotes, children }: Check & {
   documentId: string; sessions: readonly ReplaySession[]; own?: boolean; closed?: boolean; current?: () => boolean;
-  onConflict?: () => void; port?: SessionNotesPort; children: ReactNode;
+  port?: SessionNotesPort; children: ReactNode;
 }) {
   const [state, setState] = useState<{ of: string; rows: readonly NoteRow[] | null; failed: boolean }>({ of: documentId, rows: null, failed: false });
   const activity = useContext(VerifiedPhaseActivity);
   const scope = useMemo(() => ({ documentId, current, port, sessions }), [documentId, current, port, sessions]);
   const active = useRef<typeof scope | null>(null);
   const ticket = useRef(0);
-  const latestActivity = useRef(activity);
-  latestActivity.current = activity;
-  const editable = useRef(false);
-  editable.current = own && !closed;
+  const writable = own && !closed && !checking && !unavailable;
+  // A new authorization or split never revives a POST held under an earlier one.
+  const permission = useMemo(() => ({ writable, scope, activity }), [writable, scope, activity]);
+  const latest = useRef<typeof permission | null>(null);
+  useLayoutEffect(() => { latest.current = permission; return () => { latest.current = null; }; }, [permission]);
   const read = useCallback(async (): Promise<NotesOutcome> => {
     if (active.current !== scope || !current()) return { kind: "forbidden" };
     const number = ++ticket.current;
@@ -53,11 +55,11 @@ export function SessionNotes({ documentId, sessions, own = false, closed = false
   const rows = state.of === documentId && current() ? state.rows : null;
   const ranges = useMemo(() => phaseRanges(sessions, rows ?? [], activity), [sessions, rows, activity]);
   const value: Value = {
-    rows, failed: state.of === documentId && state.failed, own: own && !closed, closed, sessions, ranges, read,
-    send: async input => {
-      if (active.current !== scope || !editable.current || !current()) return { kind: "forbidden" };
-      if (latestActivity.current !== activity) return { kind: "changed" };
-      const result = await port.send(documentId, input);
+    rows, failed: state.of === documentId && state.failed, own: writable, closed, sessions, ranges, read, checking, unavailable, onConflict,
+    send: async (input, live) => {
+      const allowed = () => live() && active.current === scope && latest.current === permission && writable && current();
+      if (!allowed()) return { kind: "changed" };
+      const result = await port.send(documentId, input, allowed);
       if (active.current === scope && current()) {
         if (result.kind === "changed") onConflict?.();
         if (result.kind === "signedOut" || result.kind === "forbidden") {
@@ -89,6 +91,14 @@ export function SessionNotesState() {
   );
 }
 
+function SubmissionNotice({ notes }: { notes: Value }) {
+  if (notes.checking) return <p role="status">{t.checking}</p>;
+  if (!notes.closed && !notes.unavailable) return null;
+  return <div><p role="status">{notes.closed ? t.locked : t.unavailableHistory}</p>
+    {notes.onConflict && <button type="button" className="btn secondary" onClick={notes.onConflict}>{t.verify}</button>}
+  </div>;
+}
+
 /** The student's words about one session, and for the student the way to write them. */
 export function SessionNote({ session }: { session: number }) {
   const notes = useContext(Notes);
@@ -116,7 +126,7 @@ export function SessionNote({ session }: { session: number }) {
         </div>;
       })}
       {activity && !notes.failed && <PhaseSummary ranges={notes.ranges} total={activity.total} />}
-      {notes.closed && <p>{t.locked}</p>}
+      {!open && <SubmissionNotice notes={notes} />}
       {notes.own && ranges.length > 0 && <button type="button" className="btn secondary" aria-label={t.actionOf(action, session)} onClick={event => {
         event.currentTarget.focus();
         setOpen(true);
@@ -147,16 +157,47 @@ function fields(rows: readonly NoteRow[], ranges: readonly PhaseRange[]) {
   });
 }
 
+type Attempt = { input: NoteInput; accepted: boolean };
+
+/** A later read may advance a field only by the exact correction this dialog sent.
+ * An answer lost in transit is safe to retry if the original predecessor still stands. */
+function follows(before: readonly NoteRow[], after: readonly NoteRow[], part: ReplaySession, sent: Attempt[]) {
+  const heads = (rows: readonly NoteRow[]) =>
+    [...trailsIn(rows, "note", part), ...trailsIn(rows, "phase", part)].map(trail => trail.head);
+  const old = new Map(heads(before).map(r => [r.eventId, r]));
+  const rows = heads(after);
+  const next = new Map(rows.map(r => [r.eventId, r]));
+  if (next.size !== rows.length) return false;
+  const kept = new Map(after.map(r => [r.id, r]));
+  const attempts = new Map(sent.map(s => [s.input.eventId, s]));
+  for (const key of new Set([...old.keys(), ...next.keys(), ...attempts.keys()])) {
+    const prior = old.get(key);
+    if (prior) {
+      const previous = kept.get(prior.id);
+      if (previous?.eventId !== key || previous.text !== prior.text || previous.supersedes !== prior.supersedes) return false;
+    }
+    const row = next.get(key);
+    const attempt = attempts.get(key);
+    if (prior?.id === row?.id) {
+      if (attempt?.accepted) return false;
+    } else if (!attempt || !row || row.text !== attempt.input.text ||
+      row.supersedes !== attempt.input.supersedes || row.supersedes !== (prior?.id ?? null)) return false;
+  }
+  return true;
+}
+
 function NoteDialog({ notes, part, ranges, onClose }: { notes: Value; part: ReplaySession; ranges: PhaseRange[]; onClose: () => void }) {
   const activity = useContext(VerifiedPhaseActivity);
-  const [start] = useState(() => trailsIn(notes.rows ?? [], "note", part).at(-1)?.head);
-  const had = start?.text ?? "";
-  const [choices] = useState(() => fields(notes.rows ?? [], ranges));
+  const [baseline, setBaseline] = useState(() => notes.rows ?? []);
+  const attempts = useRef<Attempt[]>([]);
+  const had = trailsIn(baseline, "note", part).at(-1)?.head.text ?? "";
+  const [original] = useState(ranges);
+  const choices = fields(baseline, original);
   const [bounds] = useState(() => ranges.map(r => [r.firstIndex, r.lastIndex]));
   const valid = bounds.length === ranges.length && ranges.every((r, i) =>
     r.firstIndex === bounds[i]![0] && r.lastIndex === bounds[i]![1]);
   const live = useRef(false);
-  useEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
+  useLayoutEffect(() => { live.current = true; return () => { live.current = false; }; }, []);
   const [picked, setPicked] = useState<Record<number, Picked>>({});
   const changed = choices.filter(c => picked[c.index] !== undefined && picked[c.index] !== c.value);
   const [typed, setTyped] = useState(had);
@@ -170,55 +211,65 @@ function NoteDialog({ notes, part, ranges, onClose }: { notes: Value; part: Repl
     const text = noteText(typed);
     if (blank && had !== "") { setError(t.keep); return; }
     if (!blank && text === null) { setError(t.tooLong); return; }
-    if (blank && changed.length === 0) { setError(t.empty); return; }
+    if (blank && !changed.length && !attempts.current.length && error !== t.failed.unavailable) { setError(t.empty); return; }
     setBusy(true);
     setError(null);
-    // Read first: an earlier send whose answer was lost, or another tab, may already have written this.
     const fresh = await notes.read();
     let failed: Exclude<NoteSendOutcome["kind"], "ok"> | null = fresh.kind === "ok" ? null : fresh.kind;
     if (!live.current) return;
     if (fresh.kind === "ok") {
-      const now = trailsIn(fresh.rows, "note", part).at(-1)?.head;
-      const sends: { input: NoteInput; stale: boolean }[] = [];
-      if (text !== null && text !== had && text !== now?.text) {
-        sends.push({ input: nextNote(fresh.rows, part, text), stale: now?.id !== start?.id });
-      }
-      const freshRanges = phaseRanges(notes.sessions, fresh.rows, activity).filter(r => r.session === part.number);
-      const latest = fields(fresh.rows, freshRanges);
-      if (changed.length && latest.some(c => !choices.some(before => c.index === before.index))) failed = "changed";
-      for (const choice of changed) {
-        const { index, range, head } = choice;
-        const value = picked[index]!;
-        if (value === "previous") continue;
-        const current = latest.find(c => c.index === index);
-        if (!current || current.range.firstIndex !== range.firstIndex || current.range.lastIndex !== range.lastIndex) {
-          failed = "changed";
-          break;
+      if (!follows(baseline, fresh.rows, part, attempts.current)) failed = "changed";
+      else {
+        setBaseline(fresh.rows);
+        attempts.current = [];
+        const now = trailsIn(fresh.rows, "note", part).at(-1)?.head;
+        if (blank && now) { setBusy(false); setError(t.keep); return; }
+        const sends: NoteInput[] = [];
+        if (text !== null && text !== now?.text) sends.push(nextNote(fresh.rows, part, text));
+        const latest = fields(fresh.rows, phaseRanges(notes.sessions, fresh.rows, activity).filter(r => r.session === part.number));
+        for (const choice of choices) {
+          const value = picked[choice.index] ?? choice.value;
+          const current = latest.find(c => c.index === choice.index);
+          if (!current || current.range.firstIndex !== choice.range.firstIndex || current.range.lastIndex !== choice.range.lastIndex) {
+            failed = "changed";
+            break;
+          }
+          if (current.value === value) continue;
+          if (value === "previous") { failed = "changed"; break; }
+          const anchor = { firstIndex: choice.index, lastIndex: choice.index };
+          sends.push(nextPhase(fresh.rows, anchor, value === "none" ? null : value));
         }
-        if (current.value === value) continue;
-        const anchor = { firstIndex: index, lastIndex: index };
-        sends.push({ input: nextPhase(fresh.rows, anchor, value === "none" ? null : value), stale: head?.id !== current.head?.id });
+        if (!failed) for (const input of sends) {
+          if (!live.current) break;
+          const result = await notes.send(input, () => live.current);
+          if (result.kind === "ok" || result.kind === "unavailable") {
+            attempts.current.push({ input, accepted: result.kind === "ok" });
+          }
+          if (result.kind !== "ok") { failed = result.kind; break; }
+        }
+        if (sends.length && failed !== "forbidden" && failed !== "signedOut") {
+          const after = await notes.read();
+          if (!live.current) return;
+          if (after.kind !== "ok") failed ??= after.kind;
+          else if (!follows(fresh.rows, after.rows, part, attempts.current)) failed = "changed";
+          else {
+            setBaseline(after.rows);
+            attempts.current = [];
+          }
+        }
       }
-      // Never over words the student has not seen.
-      if (failed || sends.some((s) => s.stale)) failed = "changed";
-      else for (const { input } of sends) {
-        if (!live.current) break;
-        const outcome = await notes.send(input);
-        if (outcome.kind !== "ok") { failed = outcome.kind; break; }
-      }
-      if (sends.length > 0 && failed !== "forbidden" && failed !== "signedOut") await notes.read();
     }
     setBusy(false);
     if (failed === null) onClose();
     else setError(t.failed[failed]);
   };
   return (
-    <ReplayDialog title={t.title(part.number)} onClose={onClose} initialFocus={field} unsaved={typed !== had || changed.length > 0}>
+    <ReplayDialog title={t.title(part.number)} onClose={onClose} initialFocus={field} unsaved={attempts.current.length > 0 || typed !== had || changed.length > 0}>
       <div className={panel.noteForm}>
         <label htmlFor={id}>{t.field}</label>
         <textarea ref={field} id={id} rows={4} value={typed} readOnly={busy || !notes.own} aria-invalid={error !== null} aria-describedby={error === null ? `${id}-hint` : `${id}-error ${id}-hint`} onChange={(e) => setTyped(e.currentTarget.value)} />
         <p id={`${id}-error`} role="alert">{error}</p>
-        {notes.closed && <p>{t.locked}</p>}
+        <SubmissionNotice notes={notes} />
         {choices.map(({ index, value, range, head }) => <Choice<Picked> key={index}
           label={`${t.phase}, ${t.range(range.firstIndex, range.lastIndex)}${head ? ", " + t.segment(index) : ""}`}
           value={picked[index] ?? value}

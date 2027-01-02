@@ -14,6 +14,9 @@ export const sessionNotesMessages = {
   overview: "Aktivno vrijeme po fazama za cijeli rad",
   unknown: "Nerazvrstano",
   minutes: (n: number) => `${n} min`,
+  checking: "Provjeravamo je li rad predan.",
+  unavailableHistory: "Stanje predaje nije potvrđeno. Spremanje čeka provjeru.",
+  verify: "Ponovno provjeri predaju",
   locked: "Dok je rad predan, zapisi se ne mogu mijenjati.",
   earlier: (n: number): string => `Prijašnji zapisi: ${n}`,
   /** The day the note was written, which may be long after the session. */
