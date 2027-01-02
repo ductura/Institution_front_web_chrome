@@ -91,7 +91,7 @@ export function useRailPreferences(owner:string|undefined,role:string|null,items
   },[chosen,key]);
   const modal=chosen!==null&&key&&data.key===key?createPortal(
     <dialog ref={dialog} className={s.dialog} aria-label="Uredi navigaciju" onCancel={()=>select(null)}>
-      <header><strong>{focus?.label??"Uredi navigaciju"}</strong><button type="button" onClick={()=>select(null)}>Gotovo</button></header>
+      <header><strong>{focus?.label??"Uredi navigaciju"}</strong><button type="button" aria-label="Zatvori" onClick={()=>select(null)}><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" aria-hidden="true"><path d="M4 4l12 12M16 4 4 16" /></svg><span>Zatvori</span></button></header>
       <div className={s.body}>
       {temporary&&<small role="status">Promjene vrijede dok je stranica otvorena.</small>}
       {focus?<div className={s.actions}>

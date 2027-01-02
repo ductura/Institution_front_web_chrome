@@ -15,3 +15,16 @@
 .row>button{padding:0;min-width:36px;font-size: var(--fs-title-sm)}
 .row>div{flex:1;overflow-wrap:anywhere;padding-inline:5px}
 .row>div button{display:block;min-height:28px;background:none;color:var(--ink-2);font-size: var(--fs-xs);padding:0 3px}
+
+.dialog header strong{min-width:0;overflow-wrap:anywhere}
+.dialog header button{display:flex;align-items:center;justify-content:center;flex-shrink:0;gap:6px;min-height:44px}
+.dialog :is(button,select):focus-visible{outline:2px solid var(--accent,currentColor);outline-offset:2px}
+.row>div{min-width:0}
+@media(max-width:640px){
+  .dialog header button{min-width:44px;padding:0}
+  .dialog header button span{display:none}
+}
+@media(pointer:coarse){
+  .dialog :is(button,select),.row>div button{min-height:44px}
+  .row>button{min-width:44px}
+}
