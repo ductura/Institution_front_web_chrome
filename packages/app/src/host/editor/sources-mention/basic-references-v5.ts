@@ -23,7 +23,7 @@ function addedDetails(s: DocumentSourceV5) {
   return [s.thesisKind && thesisKindNames[s.thesisKind], s.institution, s.gazette, named("broj", s.gazetteIssue),
     named("CELEX", s.celex), named("ELI", s.eli), s.court, named("broj predmeta", s.caseNumber),
     named("datum odluke", s.decisionDate), named("ECLI", s.ecli), s.archive, s.collection, named("signatura", s.signature),
-    named("broj norme", s.standardNumber), named("broj patenta", s.patentNumber), s.office, s.repository,
+    named("oznaka norme", s.standardNumber), named("broj patenta", s.patentNumber), s.office, s.repository,
     named("verzija", s.version), named("Razgovor vodi", people(s.interviewer)), named("datum razgovora", s.interviewDate),
     s.medium, s.holder, named("trajanje", s.duration)];
 }
@@ -60,8 +60,11 @@ export function basicReferencesV5(atoms: readonly InlineNodeV4[], sources: reado
       literature.push("[" + numbers.get(source.id) + "] " + description(source));
     }
     // TEH-18: a standard is cited by its designation.
-    const named = source?.type === "standard" && source.standardNumber || source?.title;
-    const label = source ? ["[" + numbers.get(source.id) + "]", !part.suppressAuthor && people(source.authors), named, source.year]
+    const designation = source?.type === "standard" ? source.standardNumber : undefined;
+    const named = designation || source?.title;
+    // A designation that already carries the year is not followed by it again.
+    const year = designation?.includes(":" + source?.year) ? undefined : source?.year;
+    const label = source ? ["[" + numbers.get(source.id) + "]", !part.suppressAuthor && people(source.authors), named, year]
       .filter(Boolean).join(" ") : MISSING_SOURCE;
     const at = part.locator && locator[part.locatorKind ?? "page"] + " " + part.locator;
     return [part.prefix, withVia(label, part.via), at, part.suffix].filter(Boolean).join(" ");

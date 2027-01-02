@@ -20,8 +20,12 @@ describe("TEH-18 a standard as a source", () => {
   });
 
   it("is cited by its designation, with the point or the article of it", () => {
-    expect(cited(standard, { locatorKind: "point" })).toBe("[1] HRN EN 1234:2020 2020 t. 4.2");
-    expect(cited(standard, { locatorKind: "article" })).toBe("[1] HRN EN 1234:2020 2020 čl. 4.2");
+    expect(cited(standard, { locatorKind: "point" })).toBe("[1] HRN EN 1234:2020 t. 4.2");
+    expect(cited(standard, { locatorKind: "article" })).toBe("[1] HRN EN 1234:2020 čl. 4.2");
+  });
+
+  it("keeps the year of a standard whose designation does not carry it", () => {
+    expect(cited({ ...standard, standardNumber: "HRN EN 1234" } as DocumentSourceV5, { locatorKind: "point" })).toBe("[1] HRN EN 1234 2020 t. 4.2");
   });
 
   it("keeps the title of a standard recorded without a designation", () => {
