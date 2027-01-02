@@ -318,7 +318,18 @@ for (const width of [1440, 820, 390]) {
         await expect(dialog.getByRole("button", { name: option, exact: true })).toBeVisible();
       }
       await dialog.getByRole("button", { name: choice, exact: true }).press("Space");
-      await dialog.getByRole("button", { name: "Spremi" }).press("Enter");
+      const save = dialog.getByRole("button", { name: "Spremi" });
+      await save.focus();
+      await expect(save).toBeFocused();
+      if (action === "Dodaj") await page.mouse.move(0, 0);
+      else await save.hover();
+      for (const theme of ["light", "dark"] as const) {
+        await setTheme(page, theme);
+        await expect(save).toBeVisible();
+        expect(await save.evaluate(el => el.matches(":hover"))).toBe(action === "Uredi");
+        await axe(page, info, `phase-dialog-${action}-${width}-${theme}`, { singleDocument: true });
+      }
+      await save.press("Enter");
       await expect(dialog).toHaveCount(0);
       await expect(shown.locator("strong")).toHaveText(choice);
     }
