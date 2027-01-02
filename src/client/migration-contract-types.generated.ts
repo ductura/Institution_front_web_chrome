@@ -1,8 +1,8 @@
-// AR0.2: collaboration.shared-suggestions.post from Institution_server 46f4d150 (API 1.671.0).
-// AR0.2: student.work.revision-share.delete from Institution_server 46f4d150 (API 1.671.0).
-// AR0.2: student.work.revision-shares.post from Institution_server 46f4d150 (API 1.671.0).
-// AR0.2: student.work.revision-shares.get from Institution_server 46f4d150 (API 1.671.0).
-// AR0.2: teacher.work.live.get from Institution_server 46f4d150 (API 1.671.0).
+// AR0.2: collaboration.shared-suggestions.post from Institution_server 8732c97c (API 1.671.0).
+// AR0.2: student.work.revision-share.delete from Institution_server 8732c97c (API 1.671.0).
+// AR0.2: student.work.revision-shares.post from Institution_server 8732c97c (API 1.671.0).
+// AR0.2: student.work.revision-shares.get from Institution_server 8732c97c (API 1.671.0).
+// AR0.2: teacher.work.live.get from Institution_server 8732c97c (API 1.671.0).
 // ED-POB-62: work.imports.review-file.post from Institution_server 3b1a0b78 (API 1.670.0).
 // ED-POB-62: work.imports.file.post from Institution_server 3b1a0b78 (API 1.670.0).
 // ED-POB-57: collaboration.placed-comment.post from Institution_server c61c55df (API 1.668.0).
@@ -1099,7 +1099,7 @@ export type MigrationOperations = {
     params: undefined;
     query: undefined;
     body: { "documentId": string };
-    success: { status: 200; body: { "summary": { "summaryFormat": "ductus-process-summary-v1"; "sessions": { "evidenceKind": "observed"; "breakAboveMinutes": number; "count": number; "items": ({ "from": string; "to": string })[] }; "pastes": { "evidenceKind": "observed"; "listedAboveCharacters": number; "listed": ({ "at": { "from": string; "to": string }; "characters": number; "origin": "not_observed" })[]; "smallerCount": number }; "gaps": { "evidenceKind": "observed"; "items": ({ "previousEndedAt": string; "nextStartedAt": string })[] }; "stepsNotReceived"?: { "evidenceKind": "declared"; "items": ({ "previousEndedAt"?: string; "nextStartedAt": string; "interruption"?: { "cause": "offline" | "unclean_close"; "statedBy": "client" } })[] }; "recordState": "complete" | "has_gaps" }; "activeEditingMinutes": number; "keyEvents": ({ "kind": "import" | "ai-transfer"; "at": { "from": string; "to": string } })[]; "largestPasteCharacters"?: number; "deletionCount"?: number; "sessionWords"?: ({ "from": string; "to": string; "wordsAdded"?: number; "wordsDeleted"?: number })[]; "sessionRestores"?: ({ "from": string; "to": string; "restored": boolean })[] | null }; headers: {  } };
+    success: { status: 200; body: { "summary": { "summaryFormat": "ductus-process-summary-v1"; "sessions": { "evidenceKind": "observed"; "breakAboveMinutes": number; "count": number; "items": ({ "from": string; "to": string })[] }; "pastes": { "evidenceKind": "observed"; "listedAboveCharacters": number; "listed": ({ "at": { "from": string; "to": string }; "characters": number; "origin": "not_observed" })[]; "smallerCount": number }; "gaps": { "evidenceKind": "observed"; "items": ({ "previousEndedAt": string; "nextStartedAt": string })[] }; "stepsNotReceived"?: { "evidenceKind": "declared"; "items": ({ "previousEndedAt"?: string; "nextStartedAt": string; "interruption"?: { "cause": "offline" | "unclean_close"; "statedBy": "client" } })[] }; "recordState": "complete" | "has_gaps" }; "replayActivity"?: { "segmentHash": string; "segmentCount": number; "sessions": ({ "firstIndex": number; "lastIndex": number; "activeMinutes"?: number; "parts"?: ({ "firstIndex": number; "lastIndex": number; "activeMinutes": number })[] })[] }; "activeEditingMinutes": number; "keyEvents": ({ "kind": "import" | "ai-transfer"; "at": { "from": string; "to": string } })[]; "largestPasteCharacters"?: number; "deletionCount"?: number; "sessionWords"?: ({ "from": string; "to": string; "wordsAdded"?: number; "wordsDeleted"?: number })[]; "sessionRestores"?: ({ "from": string; "to": string; "restored": boolean })[] | null }; headers: {  } };
     errorCode: "origin_missing" | "origin_mismatch" | "cross_site" | "body_too_large" | "body_timeout" | "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "unauthorized" | "unsupported_media_type" | "invalid_json" | "invalid_input" | "not_found" | "unavailable" | "forbidden";
   };
   "projection.process-summary.post": {
