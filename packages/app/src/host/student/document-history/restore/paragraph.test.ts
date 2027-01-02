@@ -65,20 +65,20 @@ describe("one removed paragraph comes back at the end of the work (R19, R-12)", 
   it("goes to the end with the origin of that version, and neither the rest nor the version changes", () => {
     const s = sheet({ [A]: "Ostao.", [D]: "Novi." });
     const before = structuredClone(earlier);
-    expect(insertParagraph(s.e, earlier, C)).not.toBeNull();
-    expect(insertParagraph(s.e, earlier, B)).not.toBeNull();
+    expect(insertParagraph(s.e, earlier, 4, C)).not.toBeNull();
+    expect(insertParagraph(s.e, earlier, 4, B)).not.toBeNull();
     expect(s.texts()).toEqual(["Ostao.", "Novi.", "Prvi.", "Obrisan."]);
     expect(s.kinds()).toEqual([[C, "pasted_unknown"], [B, "pasted_unknown"]]);
     expect(earlier).toEqual(before);
-    expect(insertParagraph(s.e, earlier, B)).toBeNull();
+    expect(insertParagraph(s.e, earlier, 4, B)).toBeNull();
   });
 
   it("is undone as the exact insert; a paragraph changed meanwhile stays", () => {
     const s = sheet({ [A]: "Ostao." });
-    const undo = insertParagraph(s.e, earlier, B)!;
+    const undo = insertParagraph(s.e, earlier, 4, B)!;
     expect(undo()).toBe(true);
     expect(s.texts()).toEqual(["Ostao."]);
-    const again = insertParagraph(s.e, earlier, B)!;
+    const again = insertParagraph(s.e, earlier, 4, B)!;
     s.e.view.dispatch(s.e.state.tr.insertText("Uz to. ", s.e.state.doc.child(0).nodeSize + 1));
     expect(again()).toBe(false);
     expect(s.texts()).toEqual(["Ostao.", "Uz to. Obrisan."]);
@@ -92,14 +92,14 @@ describe("one removed paragraph comes back at the end of the work (R19, R-12)", 
     ] } as never };
     const s = sheet({ [A]: "Ostao." });
     expect(missingParagraphs(s.e, noted)).toEqual([{ id: B, text: "S bilješkom.", whole: false }, { id: C, text: "", whole: false }]);
-    expect(insertParagraph(s.e, noted, B)).toBeNull();
+    expect(insertParagraph(s.e, noted, 4, B)).toBeNull();
     expect(s.texts()).toEqual(["Ostao."]);
   });
 
   it("does nothing on a work that cannot be written", () => {
     const s = sheet({ [A]: "Ostao." });
     s.e.setEditable(false);
-    expect(insertParagraph(s.e, earlier, B)).toBeNull();
+    expect(insertParagraph(s.e, earlier, 4, B)).toBeNull();
     expect(s.texts()).toEqual(["Ostao."]);
   });
 

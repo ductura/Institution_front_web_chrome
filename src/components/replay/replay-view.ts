@@ -184,7 +184,8 @@ export const sourceLabel = (source: EvidenceSourceV4): string => t.sources[sourc
 export function annotationLabel({ restore, suggestion, studio }: ReplayAnnotation = {}): string | null {
   const labels = [];
   if (studio) labels.push("Iz Studija");
-  if (restore) labels.push(fill("Vraćena verzija {from} kao verzija {to}", { from: restore.restoredFromRevision, to: restore.revision }));
+  if (restore?.blockId !== undefined) labels.push(fill("Vraćen odlomak iz verzije {from}", { from: restore.restoredFromRevision }));
+  else if (restore) labels.push(fill("Vraćena verzija {from} kao verzija {to}", { from: restore.restoredFromRevision, to: restore.revision }));
   if (suggestion) labels.push("Prihvaćen prijedlog nastavnika");
   return labels.length === 0 ? null : labels.join("; ");
 }

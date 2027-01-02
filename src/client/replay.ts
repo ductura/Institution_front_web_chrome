@@ -30,6 +30,7 @@ import { sha256WebCrypto } from "../../packages/editor-core/src/document/forensi
 
 import { type ArrivalMark, replayMarks, replayResolutions, type RestoreMark, type StepsNotReceivedMark, type SuggestionMark } from "./replay-marks";
 import { browserTransport, createApi, type ProtocolVersion } from "./api";
+import { readParagraphRestores } from "./paragraph-restores";
 import type { ReplayPlayer, ReplayRecord } from "./replay-record/replay-player";
 import { runReplay } from "./replay-record/replay-run";
 import type { ReplayProgress } from "./replay-record/replay-timeline";
@@ -424,6 +425,14 @@ export type ReplayOutcome =
   | { kind: "notFound" }
   | ReplayUnavailable;
 
+/** R-205: the record with the paragraphs put back beside it; the same record when there are none or they cannot be read. */
+export async function withParagraphRestores(
+  documentId: string, record: ReplayRecord, current: () => boolean, fetcher: Transport = browserTransport,
+): Promise<ReplayRecord> {
+  const paragraphRestores = await readParagraphRestores(documentId, record, current, fetcher);
+  return Object.keys(paragraphRestores).length === 0 ? record : { ...record, paragraphRestores };
+}
+
 /**
  * The one entry both views call: the record read and verified, then replayed.
  * There is no input about who looks; a record that fails any check is
@@ -440,7 +449,7 @@ export async function loadReplay(
 ): Promise<ReplayOutcome> {
   const read = await fetchReplayRecord(documentId, current, fetcher, undefined, showBeginning);
   if (read.kind !== "ok") return read;
-  const player = await runReplay(read.record, progress);
+  const player = await runReplay(await withParagraphRestores(documentId, read.record, current, fetcher), progress);
   return player.ok ? { kind: "ok", player, sessions: read.sessions } : refusalOf(player, read.record);
 }
 

@@ -2,6 +2,7 @@ import { beforeAll, describe, expect, it, vi } from "vitest";
 import { REVISION_ZERO_NODE_ID } from "@/domain/document/revision-zero";
 import { canonicalizeJcs, type JcsJsonValue } from "@/domain/forensics/jcs";
 import { fetchReplayRecord, loadReplay, REPLAY_PAGE_FORMAT } from "../replay";
+import { PARAGRAPH_RESTORES_TIMEOUT_MS, readParagraphRestores } from "../paragraph-restores";
 import type { RestoreMark, SuggestionMark } from "../replay-marks";
 import { buildReplayPlayer, type ReplayRecord } from "./replay-player";
 import { createBrowserReplayStepsV1, createBrowserReplayStepsV4 } from "./replay-steps";
@@ -204,7 +205,8 @@ describe("server annotations explain verified events without replacing their sou
       .mockResolvedValueOnce(Response.json(pageOf(unmarked)));
     const outcome = await loadReplay(V4_DOCUMENT_ID, () => true, fetcher);
     if (outcome.kind !== "ok") throw new Error(outcome.kind);
-    expect(fetcher).toHaveBeenCalledTimes(3);
+    // The last request asks about single paragraphs put back: the restarted record no longer explains its unattributed change.
+    expect(fetcher.mock.calls.map(([url]) => String(url).includes("/paragraph-restores"))).toEqual([false, false, false, true]);
     expect(outcome.player.entries.every(entry => entry.entry === "gap" || (!entry.change.restore && !entry.change.suggestion))).toBe(true);
   });
 });
@@ -306,5 +308,74 @@ describe("the document before a change", () => {
     expect(player.documentBefore(2)).not.toEqual(player.documentAt(1));
     expect(player.entries).toContainEqual({ entry: "gap", gap: "resumed", beforeIndex: 2 });
     for (const index of [0, -1, 1.5, 3, Number.NaN]) expect(() => player.documentBefore(index)).toThrow(RangeError);
+  });
+});
+
+// R-205: the marks of single paragraphs are read beside the record, so nothing about them can refuse it.
+describe("one paragraph put back from an earlier version", () => {
+  const blockId = REVISION_ZERO_NODE_ID;
+  const mark = { revision: 3, restoredFromRevision: 1, blockId };
+  const plain = () => { const { restores: _restores, suggestions: _suggestions, ...rest } = record; return rest as ReplayRecord; };
+  const marksOf = (player: Awaited<ReturnType<typeof play>>) => {
+    if (!player.ok) throw new Error(player.reason);
+    return player.entries.flatMap(entry => entry.entry === "change" ? [entry.change.restore] : []);
+  };
+  const answering = (restores: () => Response | Promise<Response>) => vi.fn<typeof fetch>(async (input) =>
+    String(input instanceof Request ? input.url : input).endsWith("/paragraph-restores") ? restores() : Response.json(pageOf(plain())));
+  const row = (at: number, fields = {}) => ({ segmentHash: built.hashes[at]!, ...mark, ...fields });
+
+  it("marks only the change that put it back, also in the history of that paragraph", async () => {
+    const fetchImpl = answering(() => Response.json({ restores: [row(2)] }));
+    const outcome = await loadReplay(V4_DOCUMENT_ID, () => true, fetchImpl);
+    if (outcome.kind !== "ok") throw new Error(outcome.kind);
+    // The transaction has two steps, as a whole version put back can; the typing in the same segment has no mark.
+    expect(marksOf(outcome.player)).toEqual([undefined, undefined, undefined, undefined, mark, mark]);
+    const history = outcome.player.paragraphHistory(blockId);
+    expect(history.at(-1)).toMatchObject({ entry: "change", restore: mark });
+    expect(fetchImpl).toHaveBeenCalledTimes(2);
+  });
+
+  it.each([
+    ["a segment the record does not have", () => row(2, { segmentHash: "a".repeat(64) })],
+    ["a segment that ends with typing", () => row(1)],
+    ["a paragraph the change did not touch", () => row(2, { blockId: "aaaaaaaa-0000-4000-8000-00000000000a" })],
+  ])("leaves out a mark of %s and still plays the record", async (_name, of) => {
+    const outcome = await loadReplay(V4_DOCUMENT_ID, () => true, answering(() => Response.json({ restores: [of()] })));
+    if (outcome.kind !== "ok") throw new Error(outcome.kind);
+    expect(marksOf(outcome.player).every(found => found === undefined)).toBe(true);
+  });
+
+  it.each([
+    ["an older server", () => Response.json({ error: "not_found" }, { status: 404 })],
+    ["a server that cannot answer", () => Response.json({ error: "unavailable" }, { status: 503 })],
+    ["another shape", () => Response.json({ restores: [{ ...row(2), extra: true }] })],
+    ["a lost connection", () => Promise.reject(new Error("offline"))],
+  ])("plays the record without the mark after %s", async (_name, answer) => {
+    const outcome = await loadReplay(V4_DOCUMENT_ID, () => true, answering(answer));
+    if (outcome.kind !== "ok") throw new Error(outcome.kind);
+    expect(marksOf(outcome.player).every(found => found === undefined)).toBe(true);
+  });
+
+  it("does not wait for the marks without an end", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const reading = readParagraphRestores(V4_DOCUMENT_ID, plain(), () => true, () => new Promise(() => undefined));
+      await vi.advanceTimersByTimeAsync(PARAGRAPH_RESTORES_TIMEOUT_MS);
+      expect(await reading).toEqual({});
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("asks nothing when no segment can hold one, or once the session has ended", async () => {
+    const fetchImpl = vi.fn<typeof fetch>();
+    expect(await readParagraphRestores(V4_DOCUMENT_ID, { segments: plain().segments.slice(0, 2) }, () => true, fetchImpl)).toEqual({});
+    expect(await readParagraphRestores(V4_DOCUMENT_ID, plain(), () => false, fetchImpl)).toEqual({});
+    // Its one candidate already is a whole version put back.
+    expect(await readParagraphRestores(V4_DOCUMENT_ID, record, () => true, fetchImpl)).toEqual({});
+    expect(fetchImpl).not.toHaveBeenCalled();
+  });
+
+  it("keeps the whole version where the server names both", async () => {
+    const player = await play({ ...record, paragraphRestores: { [built.hashes[2]!]: mark } });
+    expect(marksOf(player).at(-1)).toEqual({ revision: 3, restoredFromRevision: 1 });
   });
 });

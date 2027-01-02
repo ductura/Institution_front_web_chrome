@@ -8,6 +8,7 @@ import type { Node as PmNode } from "@tiptap/pm/model";
 import type { OriginSegment } from "../../../../../../../src/client/origin-segments.ts";
 import { asAppChange, asRestore, canonicalTextBlocks } from "@/components/editor/origin/origin-tracker";
 import type { SheetDocument } from "@/components/editor/evidence-session";
+import { asParagraphRestore } from "@/components/editor/paragraph-restore";
 import { insertStoredParagraph } from "@/editor";
 
 import { restoredDocumentTransaction } from "./restore-editor";
@@ -43,13 +44,13 @@ export function missingParagraphs(editor: Editor, version: StoredVersion): reado
   return missing(editor, version).map((node) => ({ id: node.attrs.nodeId as string, text: node.textContent, whole: isWhole(node) }));
 }
 
-/** Inserts the paragraph at the end of the work and returns the undo of exactly that insert; null when nothing was inserted. */
-export function insertParagraph(editor: Editor, version: StoredVersion, id: string): (() => boolean) | null {
+/** Inserts the paragraph of version `revision` at the end of the work and returns the undo of exactly that insert; null when nothing was inserted. */
+export function insertParagraph(editor: Editor, version: StoredVersion, revision: number, id: string): (() => boolean) | null {
   if (!editor.isEditable) return null;
   const node = missing(editor, version).find((found) => found.attrs.nodeId === id);
   if (node === undefined || !isWhole(node)) return null;
   const inserted = insertStoredParagraph(editor.view, version.document, id, editor.state.doc.content.size, (tr) => {
-    asRestore(asAppChange(tr), { blocks: canonicalTextBlocks(version.document), segments: version.origins });
+    asRestore(asAppChange(asParagraphRestore(tr, { fromRevision: revision, blockId: id })), { blocks: canonicalTextBlocks(version.document), segments: version.origins });
   });
   if (!inserted) return null;
   return () => {

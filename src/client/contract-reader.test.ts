@@ -73,6 +73,10 @@ const NO_MUTABLE_FIELDS = new Set<string>([
   "work.restore.post recorded-exact-revision",
   "work.restore.post already-recorded-exact-revision",
   "work.restore.post no-matching-exact-revision",
+  // work.paragraph-restores.post (R-205): the same union for one paragraph.
+  "work.paragraph-restores.post already-recorded",
+  "work.paragraph-restores.post no-matching-revision",
+  "work.paragraph-restores.post recorded",
   // work.checkpoints.post (ED-CIJELI): saved/already_saved with a revision, or no_saved_revision alone; the first
   // branch's `outcome` is itself a union of two consts, so the vector has no unique discriminator to mutate.
   "work.checkpoints.post already-saved",

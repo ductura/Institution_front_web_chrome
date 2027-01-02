@@ -47,6 +47,7 @@ import {
 } from "@/lib/journal/local-document-saver";
 import type { DrainRunner } from "@/lib/sync/drain-runner";
 import { canonicalizeJcs } from "../../../packages/editor-core/src/document/forensics/jcs";
+import { paragraphRestoreOf, type ParagraphRestore } from "./paragraph-restore";
 import type { EditBoundary } from "./isolated-edit";
 
 /** A document without its block ids, which differ when the same text came another way; anything else that differs counts. */
@@ -158,7 +159,7 @@ export type EvidenceSessionDeps = {
    * Records only an exact revision whose receipt the journal already verified. `final`: the server will never take
    * this label; the restored text is signed and saved already, so the intent is let go instead of asked forever.
    */
-  recordRestore?: (fromRevision: number, revision: number) => Promise<RestoreLabelAnswer>;
+  recordRestore?: (fromRevision: number, revision: number, blockId?: string) => Promise<RestoreLabelAnswer>;
 };
 
 /** The session's snapshot; `closedBy` tells the editor to turn read-only (3d-2c2b). */
@@ -280,6 +281,8 @@ export class EvidenceSession {
   /** R-143: the cause of that mark, when the journal shows it. */
   private interruption: "offline" | undefined;
   private restoreFromRevision: number | null = null;
+  /** R-205: paragraphs put back whose segment is not saved yet, in the order of the changes. */
+  private paragraphRestores: ParagraphRestore[] = [];
   private restoreFlight: Promise<void> | null = null;
   private restoreAgain = false;
   private restoreTimer: unknown = null;
@@ -571,7 +574,8 @@ export class EvidenceSession {
           for (const intent of intents) {
             if (this.closed || this.paused || !this.deps.network.online()) return;
             if (intent.confirmedRevision === null) continue;
-            const answer = await recordRestore(intent.fromRevision, intent.confirmedRevision);
+            const answer = await (intent.blockId === undefined ? recordRestore(intent.fromRevision, intent.confirmedRevision)
+              : recordRestore(intent.fromRevision, intent.confirmedRevision, intent.blockId));
             if (answer === "retry") { failed = true; break; }
             if (this.closed || this.paused) return;
             // A final refusal ends the intent too: it holds no text of the work, and kept it would block the
@@ -630,8 +634,16 @@ export class EvidenceSession {
     if (!this.recorder || this.stopped || this.halted || this.closedBy) return null;
     if (!transactions.some((tr) => tr.docChanged)) return null;
     this.recorded += 1;
+    // R-205: a paragraph put back is a segment of its own, so its revision holds exactly the text that came back.
+    const paragraph = this.deps.journal.readRestoreIntents && this.deps.journal.completeRestoreIntent ? paragraphRestoreOf(transactions) : null;
     try {
-      return recordWithSource(this.recorder, transactions, observation, at);
+      if (paragraph) this.recorder.sealSegment();
+      const source = recordWithSource(this.recorder, transactions, observation, at);
+      if (paragraph) {
+        this.recorder.sealSegment();
+        this.paragraphRestores.push(paragraph);
+      }
+      return source;
     } catch (error) {
       if (!(error instanceof CaptureError)) throw error;
       this.stopped = error.code;
@@ -860,7 +872,9 @@ export class EvidenceSession {
         ...built, offline: !this.deps.network.online(), ...(resolution === null ? {} : { resolution }),
         ...(this.stepsNotReceived ? { stepsNotReceived: true as const, ...(this.interruption && { interruption: this.interruption }) } : {}),
       };
-      const input = restoreFromRevision === null ? resolved : { ...resolved, restoreFromRevision };
+      const paragraph = restoreFromRevision === null ? this.paragraphRestoredBy(built.document, snapshot) : null;
+      const input = restoreFromRevision !== null ? { ...resolved, restoreFromRevision }
+        : paragraph !== null ? { ...resolved, restoreFromRevision: paragraph.fromRevision, restoreBlockId: paragraph.blockId } : resolved;
       const result = this.verified
         ? await journal.saveSegment(this.id, input, this.now().toISOString(), this.seq, this.verified)
         : await journal.saveSegment(this.id, input, this.now().toISOString(), this.seq);
@@ -869,6 +883,7 @@ export class EvidenceSession {
       this.stepsNotReceived = false;
       this.interruption = undefined;
       this.restoreFromRevision = null;
+      this.paragraphRestores = this.paragraphRestores.filter((restore) => restore !== paragraph);
       this.seq = result.localSeq;
       this.stored = result.meta.state;
       this.syncedHere = false;
@@ -884,11 +899,22 @@ export class EvidenceSession {
     return true;
   }
 
+  /** R-205: the paragraph put back by the segment that leads from `snapshot` to `document`, or null. */
+  private paragraphRestoredBy(document: Uint8Array, snapshot: { revision: number; document: unknown }): ParagraphRestore | null {
+    if (this.paragraphRestores.length === 0) return null;
+    const ids = (doc: unknown) => new Set(((doc as { nodes?: { id?: string }[] }).nodes ?? []).map((node) => node.id));
+    const before = ids(snapshot.document);
+    const after = ids(JSON.parse(decoder.decode(document)));
+    return this.paragraphRestores.find(({ fromRevision, blockId }) =>
+      fromRevision <= snapshot.revision && after.has(blockId) && !before.has(blockId)) ?? null;
+  }
+
   private async saveUncovered(doc: SheetDocument, reason: EvidenceStop): Promise<boolean> {
     // §4: nothing is written once the session closed.
     if (this.ended) return false;
     this.stopped = reason;
     this.restoreFromRevision = null;
+    this.paragraphRestores = [];
     const meta = this.verified
       ? await this.deps.journal.saveUncovered(this.id, doc as VersionedDocument, reason, this.now().toISOString(), this.seq, this.verified)
       : await this.deps.journal.saveUncovered(this.id, doc as CanonicalDocument, reason, this.now().toISOString(), this.seq);

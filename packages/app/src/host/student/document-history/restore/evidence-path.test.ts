@@ -321,7 +321,9 @@ describe("restoring the exact canonical version", () => {
 // replaying them shows the deletion and then the return, so the record never says the paragraph had stayed.
 describe("one deleted paragraph comes back through the save path (R19)", () => {
   const E = "ffffffff-0000-4000-8000-00000000000f";
-  it.each([V3, V4, V5])("is deleted, restored with its id and replayed as both, then undone in one step (v$schemaVersion)", async (base) => {
+  /** The real editor, session, journal and drain over one document: a paragraph that stays and one that goes. */
+  async function mounted(base: typeof V3 | typeof V4 | typeof V5) {
+    const recordRestore = vi.fn(async (_from: number, _revision: number, _blockId?: string) => "recorded" as const);
     const version = base.schemaVersion;
     const kit = KIT[version];
     const current = { ...base, sources: [], nodes: [CURRENT.nodes[1]!, { type: "paragraph", id: E, children: text("Obrisani odlomak.") }] } as typeof base;
@@ -340,6 +342,7 @@ describe("one deleted paragraph comes back through the save path (R19)", () => {
         transport: createEvidenceTransport(net.fetchImpl, undefined, verified), verifyFor: evidenceVerifierFor(opened),
         now: () => 0, jitter: () => 0.5,
       }),
+      recordRestore,
       network: { online: () => true, onOnline: () => () => undefined }, clock: () => 0,
       setTimer: () => ({}), clearTimer: () => undefined,
     });
@@ -361,15 +364,22 @@ describe("one deleted paragraph comes back through the save path (R19)", () => {
     };
     const save = async () => { await session.propose(written()); await session.settled(); };
     const saveUncovered = vi.spyOn(journal, "saveUncovered");
+    const remove = async () => {
+      const first = editor.state.doc.child(0).nodeSize;
+      editor.view.dispatch(editor.state.tr.delete(first, editor.state.doc.content.size));
+      await save();
+    };
+    return { version, current, net, session, editor, tracker, written, save, remove, saveUncovered, recordRestore };
+  }
 
-    const first = editor.state.doc.child(0).nodeSize;
-    editor.view.dispatch(editor.state.tr.delete(first, editor.state.doc.content.size));
-    await save();
+  it.each([V3, V4, V5])("is deleted, restored with its id and replayed as both, then undone in one step (v$schemaVersion)", async (base) => {
+    const { version, current, net, session, editor, tracker, written, save, remove, saveUncovered, recordRestore } = await mounted(base);
+    await remove();
     const without = written();
     expect(without.nodes.map((n) => n.id)).toEqual([B]);
 
     const origins = [{ blockId: E, start: 0, end: "Obrisani odlomak.".length, kind: "pasted_unknown" as const }];
-    expect(insertParagraph(editor, { document: current, origins }, E)).not.toBeNull();
+    expect(insertParagraph(editor, { document: current, origins }, 1, E)).not.toBeNull();
     expect(written()).toEqual(current);
     expect(tracker.segmentsFor(new Map([[E, "Obrisani odlomak."]])).map((s) => [s.blockId, s.kind])).toEqual([[E, "pasted_unknown"]]);
     await save();
@@ -383,7 +393,40 @@ describe("one deleted paragraph comes back through the save path (R19)", () => {
     const afterReturn = await replayEvidenceSegmentsV2(current as never, segments, createBrowserAcademicReplayer(version));
     expect(afterReturn).toMatchObject({ ok: true, documentSha256: sha256(jcsUtf8Bytes(current)) });
 
+    // R-205: the record is told, once the signed revision is there, which paragraph came back and from where.
+    await vi.waitFor(() => expect(recordRestore.mock.calls).toEqual([[1, R0 + 2, E]]));
+
     expect(editor.commands.undo()).toBe(true);
     expect(written()).toEqual(without);
+  });
+
+  it("names only the revision of the paragraph itself when the student types right before and after it (R-205)", async () => {
+    const { current, net, session, editor, save, remove, saveUncovered, recordRestore } = await mounted(V5);
+    await remove();
+    editor.view.dispatch(editor.state.tr.insertText("Prije. ", 1));
+    expect(insertParagraph(editor, { document: current, origins: [] }, 1, E)).not.toBeNull();
+    editor.view.dispatch(editor.state.tr.insertText("Poslije. ", 1));
+    await save();
+    await vi.waitFor(() => expect(recordRestore).toHaveBeenCalled());
+    await session.settled();
+    expect(saveUncovered).not.toHaveBeenCalled();
+    const documents = net.calls.map((call) => new TextDecoder().decode(decodeBase64(call.body.document)!));
+    expect(documents.map((document) => [document.includes(E), document.includes("Prije."), document.includes("Poslije.")]))
+      .toEqual([[false, false, false], [false, true, false], [true, true, false], [true, true, true]]);
+    expect(recordRestore.mock.calls).toEqual([[1, R0 + 3, E]]);
+  });
+
+  it("gives no label to the same paragraph brought back again by redo (R-205)", async () => {
+    const { current, editor, save, remove, written, recordRestore } = await mounted(V5);
+    await remove();
+    expect(insertParagraph(editor, { document: current, origins: [] }, 1, E)).not.toBeNull();
+    await save();
+    await vi.waitFor(() => expect(recordRestore).toHaveBeenCalledTimes(1));
+    expect(editor.commands.undo()).toBe(true);
+    await save();
+    expect(editor.commands.redo()).toBe(true);
+    await save();
+    expect(written()).toEqual(current);
+    expect(recordRestore).toHaveBeenCalledTimes(1);
   });
 });

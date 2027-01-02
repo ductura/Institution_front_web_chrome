@@ -1,5 +1,5 @@
 // R-12: a paragraph the work no longer has comes back from "Povijest rada" to the end of the text. The record then says
-// that it was added with no observed source, never that it was typed or pasted, for the student and for the teacher.
+// that it was put back and from which version (R-205), never that it was typed or pasted, for the student and for the teacher.
 // Segments are the editor's own; every text here is invented.
 import { createHash } from "node:crypto";
 
@@ -22,13 +22,14 @@ const WITH_NOTE = "Ogledni odlomak s bilješkom.";
 type Segment = { documentId: string; events: { source: string }[] };
 
 for (const { width, height } of [{ width: 1440, height: 900 }, { width: 390, height: 844 }]) {
-  test(`a lost paragraph comes back, can be undone and is replayed as added with no observed source, ${width} px`, async ({ page, context }, info) => {
+  test(`a lost paragraph comes back, can be undone and is replayed as put back from its version, ${width} px`, async ({ page, context }, info) => {
     test.setTimeout(150_000);
     await page.setViewportSize({ width, height });
     const fake = generatedServer("puno");
     const signer = receiptSigner();
     const segments: string[] = [];
     const restores: string[] = [];
+    const paragraphs: { fromRevision: number; revision: number; blockId: string }[] = [];
     let earlier = { revision: 0, document: "" };
     await page.route("**/api/v1/**", (route) => {
       const request = route.request();
@@ -39,6 +40,11 @@ for (const { width, height } of [{ width: 1440, height: 900 }, { width: 390, hei
         }) });
       }
       if (path.endsWith("/restores")) restores.push(path);
+      if (path.endsWith("/paragraph-restores") && request.method() === "POST") {
+        const body = request.postDataJSON() as (typeof paragraphs)[number];
+        paragraphs.push(body);
+        return route.fulfill({ json: { outcome: "recorded", revision: body.revision } });
+      }
       if (request.method() === "GET" && /\/versions(-v2)?$/u.test(path)) {
         return route.fulfill({ json: { nextBeforeRevision: null, versions: [
           { kind: "checkpoint", revision: earlier.revision, savedMinute: "2026-11-02T10:00:00.000Z", name: "Prije kraćenja" },
@@ -123,7 +129,11 @@ for (const { width, height } of [{ width: 1440, height: 900 }, { width: 390, hei
     await expect.poll(sentText, { timeout: 30_000 }).toContain(LOST);
     const returned = segments.slice(cut).flatMap((text) => (JSON.parse(text) as Segment).events.map((event) => event.source));
     expect(returned).toEqual(["unattributed"]);
+    // One paragraph is recorded by its own route, after the receipt of the segment that put it back.
     expect(restores).toEqual([]);
+    await expect.poll(() => paragraphs.length, { timeout: 30_000 }).toBe(1);
+    const [{ blockId, ...mark }] = paragraphs as [(typeof paragraphs)[number]];
+    expect(mark).toEqual({ fromRevision: earlier.revision, revision: segments.length });
     const recorded = await play(segments);
 
     // Ctrl+Z takes back exactly the return.
@@ -140,15 +150,17 @@ for (const { width, height } of [{ width: 1440, height: 900 }, { width: 390, hei
       await replay.setViewportSize({ width, height });
       await installDefaultRoutes(replay);
       const { total } = recorded.player;
-      const { path } = await serveReplay(replay, role, { workId: documentId, total, record: recorded.record });
+      const { path } = await serveReplay(replay, role, { workId: documentId, total, record: { ...recorded.record, paragraphRestores: {
+        [recorded.record.head.segmentHash]: { revision: mark.revision, restoredFromRevision: mark.fromRevision, blockId },
+      } } });
       await replay.goto(`${path}?promjena=${total}`);
       const shown = replay.locator("[data-rp-window]");
       await expect(shown.getByRole("document")).toContainText(LOST, { timeout: 30_000 });
       // The window joins related steps, so its last change has a number of its own.
       const step = shown.getByRole("status").filter({ hasText: /Promjena (\d+) od \1,/u });
-      await expect(step).toContainText("izvor ove promjene: izvor nije opažen");
+      await expect(step).toContainText(`izvor ove promjene: Vraćen odlomak iz verzije ${mark.fromRevision}`);
       await expect(step).not.toContainText(/upisano|zalijepljeno/iu);
-      await expect(shown.getByRole("button", { name: /^Dodavanje teksta Zaključak, odlomak 2\b/u }).first()).toBeAttached();
+      await expect(shown.getByRole("button", { name: new RegExp(`^Vraćen odlomak iz verzije ${mark.fromRevision} Zaključak, odlomak 2\\b`, "u") }).first()).toBeAttached();
       await replay.close();
     }
   });

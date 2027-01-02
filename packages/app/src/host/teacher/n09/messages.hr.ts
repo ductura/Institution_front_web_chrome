@@ -172,7 +172,7 @@ export const n09Messages = {
     paste: "Tekst koji je u rad došao lijepljenjem ili ispuštanjem.",
     suggestion: "Izmjena iz prihvaćenog prijedloga.",
     studio: "Tekst prenesen iz Studija.",
-    restore: "Vraćena ranija verzija rada.",
+    restore: "Vraćena ranija verzija rada ili jedan njezin odlomak.",
     paragraph: "Dodan prazan odlomak.",
     insert: "Slika, graf ili formula dodana, uklonjena ili zamijenjena.",
     format: "Promijenjen je oblik teksta, a ne riječi.",
@@ -308,7 +308,7 @@ export const railMessages = {
   legendPaste: "Lijepljenje",
   legendDelete: "Brisanje",
   legendReplace: "Izmjena",
-  legendRestore: "Vraćanje verzije",
+  legendRestore: "Vraćanje iz verzije",
   legendStudio: "Iz Studija",
   legendSuggestion: "Prihvaćen prijedlog",
   legendEmpty: "Nema takvih oznaka u ovom radu.",
@@ -359,7 +359,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
 export const kindMessages = {
   title: {
     type: "Upisano u Ducturi", add: "Dodavanje teksta", replace: "Izmjena", delete: "Brisanje", change: "Izmjena, izvor nije opažen", paste: "Lijepljenje", suggestion: "Prihvaćen prijedlog",
-    studio: "Iz Studija", restore: "Vraćanje verzije", paragraph: "Novi odlomak", insert: "Slika ili formula", format: "Oblikovanje",
+    studio: "Iz Studija", restore: "Vraćanje iz verzije", paragraph: "Novi odlomak", insert: "Slika ili formula", format: "Oblikovanje",
   },
   done: {
     type: "upisano", add: "dodano", replace: "izmijenjeno", delete: "izbrisano", change: "izmijenjeno, izvor nije opažen", paste: "zalijepljeno", suggestion: "prijedlog",

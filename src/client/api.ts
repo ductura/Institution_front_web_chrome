@@ -103,6 +103,8 @@ export const AHEAD_OF_PACKAGE: ReadonlySet<string> = new Set([
   "teacher.comment-bank.post", "teacher.comment-bank-entry.put",
   // The exact committed restore revision is optional in server API 1.356.0; the installed package predates it.
   "work.restore.post",
+  // R-205: the package has no route for one paragraph put back.
+  "work.paragraph-restores.post", "work.paragraph-restores.get",
   "collaboration.comments.post", "student.access-log.get", "auth.login.get",
   // The canonical server accepts optional task details and the existing team document mode.
   "work.consultation-tasks.post", "institution.assignment-team-setting.put",
