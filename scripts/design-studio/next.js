@@ -2,7 +2,7 @@ import {rules} from './rules4.js';
 import {appearanceState} from './personal.js';
 import {chooser} from './choose.js';
 import {focusPreview,targets} from './focus.js';
-import {match,extend,renderRules,gestures} from './extended.js';
+import {isHex,match,extend,renderRules,gestures} from './extended.js';
 import {studio,inspectScreen,contrast} from './studio.js';
 // Standalone copy used by the chooser. Draft rendering must not persist to B.
 let previewing=false;
@@ -407,7 +407,8 @@ export function configure(d,panel,el){
  const viewport=device==='0'?(width<600?3:width<1000?2:1):device;
  const cascade=['global',roleKey,'device:'+device,...(device==='0'?['device:'+role+':'+viewport]:[]),deviceKey,routeKey];
  const looks=appearanceState(d,role,screen);
- const valid=(v,i)=>defs[i]?.[2].some(([key])=>key===v);
+ const custom=(v,i)=>extra[i-sources.length]?.[3]==='@hex'&&isHex(v);
+ const valid=(v,i)=>custom(v,i)||defs[i]?.[2].some(([key])=>key===v);
  for(const row of [rules[0],rules[viewport]])for(const [i,v] of Object.entries(row))if(valid(v,+i))base[i]=v;
  const accept=a=>Array.isArray(a)&&a.length===defs.length&&a.every(valid);
  const upgrade=a=>{
@@ -516,14 +517,14 @@ export function configure(d,panel,el){
   Object.assign(vals,overlay);
   if(trialFrame)sheet.previewValues=vals.slice();
   looks.theme();
-  const diff=vals.map((v,i)=>v!==(model.rules.global?.[i]??base[i])?defs[i][1]+' · '+defs[i][2].find(x=>x[0]===v)?.[1]:null).filter(Boolean);
+  const diff=vals.map((v,i)=>v!==(model.rules.global?.[i]??base[i])?defs[i][1]+' · '+(defs[i][2].find(x=>x[0]===v)?.[1]??v):null).filter(Boolean);
   review.textContent=diff.length?diff.join('  /  '):'Nema razlika prema standardu.';
   sources.forEach((s,i)=>{if(s.value!==vals[i]){s.value=vals[i];s.onchange()}});
   const reduced=vals[5]==='Instant'||vals[6]!=='Prati sustav'||d.defaultView.matchMedia('(prefers-reduced-motion: reduce)').matches;
   const output=renderRules(d,extra,vals.slice(sources.length),reduced);
   specials=output.special;
   if(sheet.textContent!==output.css)sheet.textContent=output.css;
-  for(const [s,i] of mirrors){if(s.value!==vals[i])s.value=vals[i];const locked=i in (model.locks||{});if(s.disabled!==locked)s.disabled=locked}
+  for(const [s,i] of mirrors){if(custom(vals[i],i)&&![...s.options].some(o=>o.value===vals[i]))make(s,"option",vals[i]).value=vals[i];if(s.value!==vals[i])s.value=vals[i];const locked=i in (model.locks||{});if(s.disabled!==locked)s.disabled=locked}
   for(const [b,i] of resets)b.disabled=i in (model.locks||{})||model.rules[b.ownerDocument===d?roleKey:scope]?.[i]==null;
   tools30.refresh();
   undo.disabled=!prev.length;redo.disabled=!next.length;
@@ -590,7 +591,7 @@ export function configure(d,panel,el){
  }
  preset(presets);const nativeStyles=el('details');nativeStyles.append(el('summary','Stilovi sučelja'));embedded.after(nativeStyles);preset(nativeStyles);
  const download=(file,obj)=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(obj,null,2)],{type:'application/json'}));a.download=file;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
- btn(group,'Izvezi JSON',()=>download('Ductura-izgled.json',{version:2,model,values:effective(),labels:defs.map(([,name,opts],i)=>[name,opts.find(([v])=>v===effective()[i])[1]])}));
+ btn(group,'Izvezi JSON',()=>download('Ductura-izgled.json',{version:2,model,values:effective(),labels:defs.map(([,name,opts],i)=>[name,opts.find(([v])=>v===effective()[i])?.[1]??effective()[i]])}));
  const file=make(group,'input');file.type='file';file.accept='.json';file.hidden=true;
  btn(group,'Uvezi cijeli profil',()=>file.click());file.onchange=async()=>{try{const f=file.files[0];if(!f||f.size>3000000)throw Error();const v=JSON.parse(await f.text());if(v.version===1)use(upgrade(v.values));else if(v.version===2){const nextModel=parse(v.model);change(()=>model=nextModel,'Uvezen cijeli profil. Poništi vraća prethodni.')}else throw Error()}catch{info('Neispravan JSON.')}finally{file.value=''}};
  const links=make(ui,'details');make(links,'summary','Postojeći alati Izgleda');

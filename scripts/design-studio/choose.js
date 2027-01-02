@@ -1,5 +1,5 @@
 import {snapshot,position} from './focus.js';
-import {renderRules} from './extended.js';
+import {renderRules,isHex,lightFilter} from './extended.js';
 import {record,timeline,readWork,writeWork} from './history4.js';
 import {combinedReview} from './combine.js';
 import {appearanceHome} from './personal.js';
@@ -216,7 +216,8 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
  q('.inherit37').onclick=()=>{
   delete chosen[index];persist(scopeIndex());show(index);
  };
- const label=(i,v)=>defs[i][2].find(([k])=>k===v)?.[1]||'Zadano';
+ const customHex=(i,v)=>extra[i-23]?.[3]==='@hex'&&isHex(v);
+ const label=(i,v)=>customHex(i,v)?v:defs[i][2].find(([k])=>k===v)?.[1]||'Zadano';
  const category=i=>clean(groups[defs[i][0]]);
  const indices=groups.flatMap((_,g)=>defs.flatMap(([n],i)=>n===g?[i]:[]));
  const names=defs.map(([,name],i)=>i>=8&&i<=15&&i!==10?'Trajanje · '+name.toLocaleLowerCase('hr'):name.replace(' · tekst',' · debljina teksta').replace(' · rub',' · debljina ruba').replace(' · odmak',' · bočni razmak'));
@@ -264,7 +265,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
    try{
     const data=JSON.parse(localStorage.getItem(storedKey(n))||'{}');
     allRows[n]={};
-    for(const i of indices)if((n%stride===0||data[i]!=='')&&defs[i][2].some(([v])=>v===data[i]))allRows[n][i]=data[i];
+    for(const i of indices)if((n%stride===0||data[i]!=='')&&(customHex(i,data[i])||defs[i][2].some(([v])=>v===data[i])))allRows[n][i]=data[i];
    }catch{failed.add(n)}
   });
   let saved;
@@ -277,7 +278,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
    index=saved.index;device=saved.device;
    display=saved.display===1?1:saved.display===2?2:display;bindTone(Math.max(0,tones.indexOf(saved.theme)));
    if([...route.options].some(o=>o.value===saved.path))route.value=saved.path;
-   if(defs[index][2].some(([v])=>v===saved.trial)&&(!device||saved.trial!==''))draft=saved;
+   if((customHex(index,saved.trial)||defs[index][2].some(([v])=>v===saved.trial))&&(!device||saved.trial!==''))draft=saved;
   }
   bindTone(tone);previous=allRows.map(r=>({...r}));
   chosen=choices[device];local=!failed.size&&progressOK;
@@ -415,8 +416,31 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
   const enlarged=/^border.*width$/.test(p)||p==='outline'||p==='text-decoration-thickness';
   if(enlarged&&extra[i-23][4].some(x=>String(x).includes('0.5px')))q('.intro p').textContent+=' Detalj crte povećan je 4 puta.';
   if(['inline-size','grid-template-columns','max-inline-size'].includes(p))q('.intro p').textContent+=' Primjer je umanjen.';
+  const level=p==='@brightness',hex=p==='@hex';
+  if(level||hex){
+   q('.intro p').textContent=level?'Priguši bijelu ili posvijetli tamnu temu. 100 % je izvorni prikaz.':'Vlastita boja ima prednost pred paletom. Za povratak odaberi Naslijedi.';
+   const bar=document.createElement('div'),input=document.createElement('input');
+   bar.style.cssText='display:flex;align-items:center;width:100%;gap:10px;padding:3px';
+   input.type=level?'range':'color';input.setAttribute('aria-label',names[i]);
+   input.style.cssText='flex:1;min-width:0;height:32px;accent-color:#79bcff;cursor:pointer';
+   const change=v=>{before=false;carry=true;trial=v;draft=!personal&&trial!==selectedValue(i);remember();paint()};
+   bar.append(input);picks.append(bar);
+   if(level){
+    input.min=70;input.max=110;input.step=1;
+    input.oninput=()=>change(String(+input.value-70));
+   }else{
+    const code=document.createElement('input');code.type='text';code.maxLength=7;
+    code.style.cssText='width:92px;background:#151e2b;color:white;border:1px solid #53667c;border-radius:8px;padding:7px';
+    code.setAttribute('aria-label','HEX boja');bar.append(code);
+    input.oninput=()=>change(input.value);
+    code.oninput=()=>{const v='#'+code.value.replace(/^#/,'');code.setCustomValidity(isHex(v)?'':'Upiši šest HEX znamenki');if(isHex(v))change(v)};
+    code.onblur=()=>{code.setCustomValidity('');code.value=input.value};
+   }
+  }
   for(const [v,t] of defs[i][2]){
-   if(device&&v===''&&trial!=='')continue;
+   if(level&&v!==''&&![70,85,94,100,110].includes(+v+70))continue;
+   if(hex&&v!=='')continue;
+   if(!level&&!hex&&device&&v===''&&trial!=='')continue;
    const b=button(picks,v===''?'Naslijedi':t,()=>{before=false;carry=true;trial=v;draft=!personal&&trial!==(selectedValue(i));remember();paint()});b.dataset.value=v;
    if(i===0){
     b.style.setProperty('--swatch',colors[+v]);b.className='swatch';b.title=t;b.setAttribute('aria-label',t);
@@ -432,8 +456,16 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
  }
  function paint(){
   const i=index;themeUI();
-  for(const b of picks.children)b.setAttribute('aria-pressed',String(b.dataset.value===trial));
-  q('.meta output').textContent=i===0?label(i,trial):'';
+  const slider=picks.querySelector('input[type=range]'),picker=picks.querySelector('input[type=color]');
+  if(slider)slider.value=trial===''?100:70+Number(trial);
+  if(picker){
+   picker.value=isHex(trial)?trial:trial===''?'#489eff':extra[i-23][4][+trial];
+   const code=picks.querySelector('input[type=text]');
+   if(document.activeElement!==code)code.value=picker.value;
+  }
+  if(slider||picker)q('.meta span').textContent=slider?'Svjetlina':'Boja naglaska';
+  for(const b of picks.querySelectorAll('button'))b.setAttribute('aria-pressed',String(b.dataset.value===trial));
+  q('.meta output').textContent=i===0||slider||picker?label(i,trial):'';
   if(i===1)q('.intro p').textContent=[current(i),trial].some(v=>label(i,v)==='Helvetica')
    ?'Ako Helvetica nije instalirana, koristi se Helvetica Neue, Arial ili zamjenski font uređaja.'
    :help[i];
@@ -905,7 +937,7 @@ export function chooser({preview,d,defs,groups,extra,base,model,download,curves,
    preview:row=>preview({...values(size()),...row}),save(row,n=size()){
    for(const [id,v] of Object.entries(row)){
     const i=+id;
-    if(!defs[i]?.[2].some(([k])=>k===v))continue;
+    if(!customHex(i,v)&&!defs[i]?.[2].some(([k])=>k===v))continue;
     layer(n,0)[i]=v;seen.add(i);later.delete(i);
     if(index===i&&device===n)draft=false;
    }
@@ -934,6 +966,7 @@ html[data-theme=light] .glass{background:linear-gradient(125deg,#a4bcdd,#e4edff 
 function draw(doc,i,id,rule,label,keys,curves,starts){
  const [g,name,,p,opts]=rule||[];let v=id!==''&&rule?opts[+id]:null;
  const root=doc.documentElement;
+ root.style.removeProperty('filter');
  keys.forEach(k=>delete root.dataset[k]);if(i<5&&id!=='0')root.dataset[keys[i]]=id;
  doc.body.innerHTML='<main><div class="x">Spremi promjene</div></main>';
  const area=doc.querySelector('main'),x=area.firstChild,s=x.style;
@@ -944,6 +977,13 @@ function draw(doc,i,id,rule,label,keys,curves,starts){
   if(ms>0&&!matchMedia('(prefers-reduced-motion: reduce)').matches)el.animate(frames,{duration:ms,delay,easing,fill:'both'});
  };
  const book='<svg data-art width="56" height="56" viewBox="0 0 32 32" fill="none" stroke="#aad8ff" stroke-width="1.5"><rect x="5" y="4" width="21" height="24" rx="4" fill="#337ccb"/><path d="M10 4v24h-1a4 4 0 0 1-4-4V8a4 4 0 0 1 4-4Z" fill="#82c5fc"/><path d="M14 11h8m-8 5h6" fill="none" stroke="white"/></svg>';
+ if(p==='@brightness'||p==='@hex'){
+  if(p==='@brightness')root.style.filter=lightFilter(v);
+  const accent=isHex(id)?id:v;
+  if(p==='@hex'&&isHex(accent))s.setProperty('--accent',accent);
+  stack();html('<strong>Moji zadaci</strong><b>Za predaju · 3</b><span>Pregled rada</span>');
+  s.borderBottom='3px solid var(--accent)';return;
+ }
  if(i===0){html('<b>✓　Za predaju</b>');s.borderBottom='3px solid var(--accent)';s.background='color-mix(in srgb,var(--accent) 15%,transparent)';return}
  if(i===1){flat();html('<h3>Moji zadaci</h3><p>Četvrtak, 12. ožujka</p>');s.fontSize='19px';return}
  if(i===2){flat();html(book);return}

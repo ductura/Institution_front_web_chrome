@@ -121,6 +121,16 @@ export function extend(add, groups, {px,space,steps,tints,intensity,labels,shado
  field('Boja napretka','accent-color',colors,names);
  field('Zaobljenje koraka','border-radius',radius);
  field('Pozadina koraka','background-color',tints,intensity);
+ // Append to preserve existing profile IDs, display in Izgled.
+ const levels=Array.from({length:41},(_,i)=>i+70);
+ add(0,'Svjetlina sučelja','main,section,button','@brightness',levels,levels.map(x=>x+' %'));
+ add(0,'Vlastita boja naglaska','button,a,[role=tab]','@hex',colors,names);
+}
+
+export const isHex=v=>typeof v==='string'&&/^#[a-f0-9]{6}$/i.test(v);
+export function lightFilter(n){
+ if(!Number.isInteger(n)||n<70||n>110||n===100)return 'none';
+ return n<100?'brightness('+n+'%)':'contrast('+(200-n)+'%) brightness('+n+'%)';
 }
 
 const guard=':not(aside[data-here],aside[data-here] *,[class*="_taskDock_"] *,[data-rail-art],.ds21,.ds21 *,.ProseMirror,.ProseMirror *,[contenteditable],[contenteditable] *,aside[data-open] *,[data-sidebar],[data-sidebar] *,[data-side-shell-nav],[data-side-shell-nav] *)';
@@ -136,6 +146,19 @@ export function renderRules(d,extra,values,stop){
  extra.forEach(([,name,selector,p,opts],i)=>{
   if(values[i]==='')return;
   const v=opts[+values[i]],s='html[data-design-variant=b] '+match(selector);
+  if(p==='@brightness'){
+   if(v&&v!==100)rule('html[data-design-variant=b]','filter:'+lightFilter(v));
+   return;
+  }
+  if(p==='@hex'){
+   const color=isHex(values[i])?values[i]:v;
+   if(isHex(color)){
+    const r='html[data-design-variant=b][data-design-variant=b]';
+    rule(r+','+r+' :is(body,[data-page=true],[data-task-desk],.appearancePanel,dialog[open],[data-center])',
+     '--ds21:'+color+';--ds21light:'+color+';--accent:'+color+';--page-accent:'+color+';--motion-blue:'+color+';--accent-soft:color-mix(in srgb,'+color+' 15%,transparent);--study-tint:color-mix(in srgb,'+color+' 14%,transparent);--task-tint:var(--study-tint);--accent-hover:color-mix(in srgb,'+color+' 84%,var(--ink))');
+   }
+   return;
+  }
   if(p.startsWith('@'))special[p]=v;
   if(stop&&['transition-duration','scroll-behavior','@enter','@delay'].includes(p))return;
   switch(p){
