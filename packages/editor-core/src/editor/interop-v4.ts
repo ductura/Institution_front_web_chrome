@@ -37,6 +37,7 @@ import {
   type CanonicalDocumentV5,
   type CoverV4,
   type ParagraphStyle,
+  type BibliographyGroups,
   type FormulaMacro,
   type DocumentNodeV4,
   type InlineNodeV4,
@@ -66,7 +67,7 @@ import {
 
 export type TiptapDocumentJSONV4 = {
   type: "doc";
-  attrs: { sources: CanonicalDocumentV4Plus["sources"]; cover: CoverV4 | null; paragraphStyles?: ParagraphStyle[] | null; formulaMacros?: FormulaMacro[] | null };
+  attrs: { sources: CanonicalDocumentV4Plus["sources"]; cover: CoverV4 | null; paragraphStyles?: ParagraphStyle[] | null; formulaMacros?: FormulaMacro[] | null; bibliographyGroups?: BibliographyGroups | null };
   content: TiptapNodeJSON[];
 };
 
@@ -279,7 +280,7 @@ export function canonicalToTiptapV4(doc: CanonicalDocumentV4Plus): TiptapDocumen
       cover: doc.cover === undefined ? null : structuredClone(doc.cover),
       // v5 only (§2.24): the v4 editor has no such attribute.
       ...(doc.schemaVersion === DOCUMENT_SCHEMA_VERSION_V5
-        ? { paragraphStyles: structuredClone(doc.paragraphStyles ?? null), formulaMacros: structuredClone((doc as CanonicalDocumentV5).formulaMacros ?? null) }
+        ? { paragraphStyles: structuredClone(doc.paragraphStyles ?? null), formulaMacros: structuredClone((doc as CanonicalDocumentV5).formulaMacros ?? null), bibliographyGroups: (doc as CanonicalDocumentV5).bibliographyGroups ?? null }
         : {}),
     },
     content: doc.nodes.map((node) => nodeToTiptapV4(node, version)),
@@ -594,6 +595,7 @@ function projectDocument(
   let cover: CoverV4 | undefined;
   let paragraphStyles: ParagraphStyle[] | null = null;
   let formulaMacros: FormulaMacro[] | undefined;
+  let bibliographyGroups: unknown;
   if (json.attrs !== undefined) {
     if (!isPlainObject(json.attrs)) {
       errors.push({ path: "$.attrs", code: "TIPTAP_ATTRS_NOT_OBJECT" });
@@ -615,6 +617,8 @@ function projectDocument(
         paragraphStyles = validateParagraphStyles(json.attrs.paragraphStyles, styleErrors);
         errors.push(...styleErrors);
       }
+      // Judged by the validator below; `null` is none.
+      if (version === 5) bibliographyGroups = json.attrs.bibliographyGroups ?? undefined;
       const macros = json.attrs.formulaMacros;
       if (version === 5 && macros !== undefined && macros !== null) {
         const macroErrors: ValidationError[] = [];
@@ -633,6 +637,7 @@ function projectDocument(
       ...(cover ? { cover } : {}),
       ...(paragraphStyles ? { paragraphStyles } : {}),
       ...(formulaMacros ? { formulaMacros } : {}),
+      ...(bibliographyGroups === undefined ? {} : { bibliographyGroups }),
     } as CanonicalDocumentV4Plus,
     uuidFn,
   );

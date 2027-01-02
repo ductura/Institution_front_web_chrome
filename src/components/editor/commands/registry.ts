@@ -27,6 +27,13 @@ export const COMMANDS: Record<CommandId, RegisteredCommand> = {
   cut: { id: "cut", name: names.cut, keys: (mac) => mac ? "Cmd+X" : "Ctrl+X", places: BOTH, usable: onSelection },
 };
 
+export type MarkId = "bold" | "italic" | "underline";
+
+const mark = (id: MarkId, letter: string) => ({ name: names[id], keys: (mac: boolean) => `${mac ? "Cmd" : "Ctrl"}+${letter}` });
+
+/** The marks of the selected text; each surface takes the name and the keys from here. */
+export const MARK_COMMANDS = { bold: mark("bold", "B"), italic: mark("italic", "I"), underline: mark("underline", "U") } as const;
+
 /** A command that changes the kind of the block. `tool` is its id in the palette and in All tools, `slash` what is typed after "/". */
 export type BlockCommand = { tool: keyof typeof names; name: string; slash: string };
 

@@ -92,6 +92,7 @@ export function normalizeDocumentV4<D extends CanonicalDocumentV4Plus = Canonica
       ? { paragraphStyles: structuredClone(doc.paragraphStyles) }
       : {}),
     ...("formulaMacros" in doc ? { formulaMacros: structuredClone(doc.formulaMacros) } : {}),
+    ...("bibliographyGroups" in doc ? { bibliographyGroups: doc.bibliographyGroups } : {}),
   } as D;
 }
 

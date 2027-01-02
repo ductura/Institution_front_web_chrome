@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-// OC-53: the course's AI rule and the student's statement beside the criteria. Invented data only.
+// OC-53: the AI rule of the course or the assignment, and the student's statement beside the criteria. Invented data only.
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it, vi } from "vitest";
@@ -71,7 +71,23 @@ describe("AiContext", () => {
       : ok(id === "institution.ai-levels.get"
         ? { levels }
         : { courses: [{ aiPolicy: "partially_allowed", aiLevelKey, assignments: [{ id: "a1" }] }] })) as unknown as Call;
-    expect(await mount(withLevel)).toContain(`${t.levelLabel}: ${shown}`);
+    expect(await mount(withLevel)).toContain(`${t.courseLevelLabel}: ${shown}`);
+  });
+
+  it.each([
+    [{ aiPolicy: "prohibited", aiLevelKey: "bez-ai" }, t.policy.prohibited, "Bez AI-ja"],
+    [{ aiPolicy: "prohibited", aiLevelKey: null }, t.policy.prohibited, null],
+  ])("names the assignment's own rule before the course's (%o)", async (own, policy, level) => {
+    readTeacher.mockResolvedValue({ kind: "pending" });
+    const stricter = vi.fn(async (id: string) => id === "teacher.work.get"
+      ? ok({ documentId: "d1", assignmentId: "a1" })
+      : ok(id === "institution.ai-levels.get"
+        ? { levels: [{ key: "bez-ai", nameHr: "Bez AI-ja" }, { key: "partially_allowed", nameHr: "Djelomično" }] }
+        : { courses: [{ aiPolicy: "partially_allowed", assignments: [{ id: "a1", ...own }] }] })) as unknown as Call;
+    const text = await mount(stricter);
+    expect(text).toContain(`${t.assignmentPolicyLabel}: ${policy}`);
+    if (level === null) expect(text).not.toContain(t.levelLabel);
+    else expect(text).toContain(`${t.levelLabel}: ${level}`);
   });
 
   it("says that the rule was not loaded when a route fails", async () => {

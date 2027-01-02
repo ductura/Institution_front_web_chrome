@@ -293,6 +293,12 @@ export function createBrowserAcademicReplayer(version: AcademicSchemaVersion): A
           doc = await applySourceStep(doc, step);
           continue;
         }
+        if (step.stepType === "bibliographyGroupsSet") {
+          const next = step.bibliographyGroups ?? null;
+          if ((doc.attrs.bibliographyGroups ?? null) === next) refuse("step_changes_nothing");
+          doc = doc.type.create({ ...doc.attrs, bibliographyGroups: next }, doc.content);
+          continue;
+        }
         if (step.stepType === "formulaMacrosSet") {
           doc = await applyFormulaMacrosStep(doc, step);
           continue;

@@ -35,9 +35,9 @@ export const SHORTCUTS: readonly ShortcutDefinition[] = [
   // ED-OGL-20-RUCNA-KOPIJA (sample: "Ctrl / ⌘ S, Spremi radnu kopiju"): "Ručna kopija" in the work's history
   // (host/editor/work-history/manual-copy.ts); not for a submitted work.
   { id: "manualCopy", group: "writing", label: "Spremi radnu kopiju", keys: "Mod+S", writes: true, app: true },
-  { id: "bold", group: "writing", label: "Podebljano", keys: "Mod+B", writes: true },
-  { id: "italic", group: "writing", label: "Kurziv", keys: "Mod+I", writes: true },
-  { id: "underline", group: "writing", label: "Podcrtano", keys: "Mod+U", writes: true, v4: true },
+  { id: "bold", group: "writing", label: names.bold, keys: "Mod+B", writes: true },
+  { id: "italic", group: "writing", label: names.italic, keys: "Mod+I", writes: true },
+  { id: "underline", group: "writing", label: names.underline, keys: "Mod+U", writes: true, v4: true },
   { id: "pastePlain", group: "writing", label: "Zalijepi kao običan tekst", keys: "Mod+Shift+V", writes: true },
   { id: "citeKey", group: "writing", label: "Navod iz Vaših izvora", keys: "@", writes: true },
   { id: "slashKey", group: "writing", label: "Naredbe u tekstu: /tablica, /slika, /fusnota, /fraza", keys: "/", writes: true },

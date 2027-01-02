@@ -24,8 +24,8 @@ export const selectionBubbleHr = {
     remove: "Ukloni",
   },
   actions: {
-    bold: "Podebljano",
-    italic: "Kurziv",
+    bold: names.bold,
+    italic: names.italic,
     cite: "Navod",
     stash: names.stash,
     clipboard: "U međuspremnik",
