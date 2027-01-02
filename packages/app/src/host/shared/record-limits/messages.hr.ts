@@ -12,7 +12,7 @@ export const recordLimitsMessages = {
   title: "Što zapis ne vidi i ne pokazuje",
   notSeen: "U zapis ne ulazi",
   notSeenItems: [
-    "koja je tipka pritisnuta ni koliko je držana",
+    "koja je tipka pritisnuta ni koliko je držana. U zapisu se može vidjeti i promjena jednog znaka",
     "druge kartice, aplikacije i zaslon, ni je li prozor preko cijelog zaslona",
     clipboard,
     "IP adresa i podaci o uređaju",
@@ -23,6 +23,7 @@ export const recordLimitsMessages = {
   notShownItems: [
     "tko je sjedio za uređajem. Ductura ne prepoznaje osobu po glasu ni rukopisu",
     "zašto je nešto promijenjeno ni koliko je truda uloženo",
+    "je li tekst generirala umjetna inteligencija. Diktiranje samo po sebi to ne dokazuje",
     "što znači stanka, brzina pisanja ili velik umetak. Stanka i nalet teksta nisu znak da je nešto pogrešno",
     "je li lijepljenje, uvoz ili dio povijesti koji nedostaje išta nedopušteno. Zalijepljen ili uvezen tekst može biti studentov",
   ],
