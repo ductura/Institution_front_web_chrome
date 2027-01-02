@@ -79,11 +79,13 @@ export type CanonicalCandidateV5 =
 
 type Version = 4 | 5;
 
-export type BlockAtomType = "table" | "image" | "formula" | "pageBreak" | "music";
+export type BlockAtomType = "table" | "image" | "formula" | "pageBreak" | "music" | "horizontalRule";
+/** The atom blocks v4 does not have; v5 alone reads, draws and pastes them. */
+export const isV5Atom = (type: BlockAtomType): type is "music" | "horizontalRule" => type === "music" || type === "horizontalRule";
 export type BlockAtomNode = Extract<DocumentNodeV4, { type: BlockAtomType }>;
 
 /** The fields of each atom block of v4, in the order of the editor's attributes. */
-export const BLOCK_ATOM_FIELDS: Readonly<Record<Exclude<BlockAtomType, "music">, readonly string[]>> = {
+export const BLOCK_ATOM_FIELDS: Readonly<Record<Exclude<BlockAtomType, "music" | "horizontalRule">, readonly string[]>> = {
   table: ["rows", "header", "stripes", "landscape", "headerFill", "cellFills", "merges", "title", "source"],
   image: ["attachmentId", "attachmentSha256", "crop", "widthPercent", "align", "landscape", "title", "source"],
   formula: ["tex"],
@@ -95,10 +97,11 @@ export const BLOCK_ATOM_FIELDS_V5: Readonly<Record<BlockAtomType, readonly strin
   table: [...BLOCK_ATOM_FIELDS.table, ...TABLE_ADDED_FIELDS_V5, ...TABLE_NOTE_FIELDS, ...TABLE_FORMULA_FIELDS],
   image: [...BLOCK_ATOM_FIELDS.image, "alt", "wrap", "chartSource", "usageRight", "group", "license", "scale", "annotations"],
   music: ["notation", "source", "caption"],
+  horizontalRule: [],
 };
 /** The fields of `type` in `version`; a type the version does not have holds none. */
 const atomFields = (type: BlockAtomType, version: Version): readonly string[] =>
-  version === 5 ? BLOCK_ATOM_FIELDS_V5[type] : type === "music" ? [] : BLOCK_ATOM_FIELDS[type];
+  version === 5 ? BLOCK_ATOM_FIELDS_V5[type] : isV5Atom(type) ? [] : BLOCK_ATOM_FIELDS[type];
 
 const OPTIONAL_FIELDS = new Set([
   "headerFill", "cellFills", "merges", "title", "source", "attachmentId", "attachmentSha256", "crop", "alt",
@@ -442,7 +445,7 @@ function projectBlockV4(raw: unknown, path: string, ctx: Ctx): DocumentNodeV4 | 
     return null;
   }
   const type = raw.type;
-  if (typeof type !== "string" || !(TEXT_BLOCKS.has(type) || type === "box" || (isBlockAtomType(type) && (type !== "music" || ctx.version === 5)))) {
+  if (typeof type !== "string" || !(TEXT_BLOCKS.has(type) || type === "box" || (isBlockAtomType(type) && (!isV5Atom(type) || ctx.version === 5)))) {
     errors.push({ path: `${path}.type`, code: "TIPTAP_UNKNOWN_NODE_TYPE" });
     return null;
   }

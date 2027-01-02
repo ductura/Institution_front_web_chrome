@@ -937,6 +937,8 @@ export type CodeBlockNodeV5 = CodeBlockNode & {
 export type BoxNode = { type: "box"; id: NodeId; kind: BoxKind; children: ParagraphNodeV4[] };
 export type FormulaNode = { type: "formula"; id: NodeId; tex: string };
 export type PageBreakNode = { type: "pageBreak"; id: NodeId };
+/** v5 only (§2.36): a line from margin to margin between two blocks, at the top level alone. */
+export type HorizontalRuleNode = { type: "horizontalRule"; id: NodeId };
 /** v5 only (ED-POB-159): the notations a score is written in. */
 export const MUSIC_NOTATIONS = ["abc", "musicxml"] as const;
 export type MusicNotation = (typeof MUSIC_NOTATIONS)[number];
@@ -956,6 +958,7 @@ export type DocumentNodeV4 =
   | FormulaNode
   | PageBreakNode
   | MusicNode
+  | HorizontalRuleNode
   | TableNode
   | ImageNode;
 
