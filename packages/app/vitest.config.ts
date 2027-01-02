@@ -11,6 +11,8 @@ const include = ["src/**/*.test.{ts,tsx}", "test-fakes/**/*.test.ts", "e2e/refer
 // plain-object checks), so they keep the default forks pool and run exactly
 // as before. Every file matches exactly one project.
 const forksOnly = [
+  // PL-E03: the projection checks the prototype of the cloned footnote.
+  "src/host/editor/chapter-length/work-total.dom.test.ts",
   "src/host/editor/image/image-host.test.tsx",
   // SL-1: the dialog hashes the picture with WebCrypto.
   "src/host/editor/image/image-space.dom.test.ts",

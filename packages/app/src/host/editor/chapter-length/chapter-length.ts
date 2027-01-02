@@ -20,16 +20,32 @@ export function chapterWordCounts(document: VersionedDocument | CanonicalDocumen
 }
 
 type EditorDocument = { toJSON(): unknown };
-const editorCounts = new WeakMap<EditorDocument, readonly number[]>();
+type WordCounts = { readonly words: readonly number[]; readonly total: number };
+const editorCounts = new WeakMap<EditorDocument, WordCounts | null>();
+
+/** One projection per immutable document. The body counts omit the preamble and headings,
+ * so only these blocks remain to be counted for the whole work (including a work without headings). */
+export function editorWordCounts(document: EditorDocument): WordCounts | null {
+  const cached = editorCounts.get(document);
+  if (cached !== undefined) return cached;
+  const canonical = tiptapToCanonicalV5(document.toJSON());
+  if (!canonical.ok) {
+    editorCounts.set(document, null);
+    return null;
+  }
+  const { doc } = canonical;
+  const words = [...chapterWordCounts(doc).values()];
+  const first = doc.nodes.findIndex(node => node.type === "heading");
+  const nodes = first < 0 ? doc.nodes : doc.nodes.filter((node, i) => i < first || node.type === "heading");
+  const total = words.reduce((sum, n) => sum + n, documentWordCountV4({ nodes }));
+  const counts = { words, total };
+  editorCounts.set(document, counts);
+  return counts;
+}
 
 /** Counts stay in projection order, including headings whose block ids are being minted. */
 export function editorChapterWordCounts(document: EditorDocument): readonly number[] {
-  const cached = editorCounts.get(document);
-  if (cached) return cached;
-  const canonical = tiptapToCanonicalV5(document.toJSON());
-  const counts = canonical.ok ? [...chapterWordCounts(canonical.doc).values()] : [];
-  editorCounts.set(document, counts);
-  return counts;
+  return editorWordCounts(document)?.words ?? [];
 }
 
 export type ChapterTargets = ReadonlyMap<string, WordRange>;

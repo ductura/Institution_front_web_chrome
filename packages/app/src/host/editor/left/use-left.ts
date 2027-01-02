@@ -10,7 +10,7 @@ import { currentHeading } from "../../../../../editor-core/src/editor/outline";
 import { useLocalEditor } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import { TEXT_READ_DELAY_MS, useEditorRead } from "../../../../../../src/components/editor/use-editor-read.ts";
 import { readStashRange, readStashSelection } from "./stash-selection";
-import { chapterHoles, chapterWords } from "./word-counts";
+import { chapterHoles, workWordCounts } from "./word-counts";
 import { keepVariant, parseStash, readJson, storageKey, writeJson, type StashItem } from "./left-model";
 
 export type Figure = { readonly kind: "table" | "figure" | "footnote"; readonly pos: number; readonly text: string; readonly image?: PmNode };
@@ -84,9 +84,9 @@ function readSnapshot(instance: Editor): WorkSnapshot {
         ...(kind === "figure" && node.attrs.attachmentId && node.attrs.attachmentSha256 ? { image: node } : {}),
       });
     });
-    const words = chapterWords(doc);
+    const { words, total } = workWordCounts(doc);
     return {
-      headings, words, holes: chapterHoles(doc), total: words.reduce((sum, n) => sum + n, 0), figures,
+      headings, words, holes: chapterHoles(doc), total, figures,
       current: currentHeading(headings, selection.from),
     };
   }
