@@ -52,6 +52,7 @@ import {
   MAX_INLINE_FORMULA_TEX_CODE_POINTS,
   type CoverV4,
   type ParagraphStyle,
+  type BibliographyGroups,
   type FormulaMacro,
   type MarkV4Type,
   isHeadingLevel,
@@ -308,13 +309,16 @@ export type EditStepParagraphStylesSet = {
 };
 /** Sets the whole `formulaMacros` of a document v5 or, without them, removes the list (server v5 §9). */
 export type EditStepFormulaMacrosSet = { formulaMacros?: FormulaMacro[]; removedSha256?: string; stepType: "formulaMacrosSet" };
+/** Sets `bibliographyGroups` of a document v5 or, without it, removes the field (server v5 §9). */
+export type EditStepBibliographyGroupsSet = { bibliographyGroups?: BibliographyGroups; stepType: "bibliographyGroupsSet" };
 export type EditStepV5 =
   | ContentStepV4
   | EditStepSourceSet<DocumentSourceV5>
   | EditStepSourceRemove
   | EditStepCoverSet
   | EditStepParagraphStylesSet
-  | EditStepFormulaMacrosSet;
+  | EditStepFormulaMacrosSet
+  | EditStepBibliographyGroupsSet;
 export type EditStepV4 = ContentStepV4 | EditStepSourceSet | EditStepSourceRemove | EditStepCoverSet;
 
 export const EDIT_STEP_REJECTIONS = [
@@ -1505,6 +1509,13 @@ function formulaMacrosSetStep(value: unknown, path: string, budget: Budget): Edi
   return { formulaMacros, ...(hash === null ? {} : { removedSha256: hash }), stepType: "formulaMacrosSet" };
 }
 
+function bibliographyGroupsSetStep(value: unknown, path: string): EditStepV5 {
+  const own = fields(value, path, ["stepType"], ["bibliographyGroups"]);
+  if (!("bibliographyGroups" in own)) return { stepType: "bibliographyGroupsSet" };
+  if (own.bibliographyGroups !== "sourceType") reject("invalid_value", `${path}.bibliographyGroups`);
+  return { bibliographyGroups: own.bibliographyGroups, stepType: "bibliographyGroupsSet" };
+}
+
 /** Contract v4 §9, point 7: the whole cover, or none (then the old one's hash). */
 function coverSetStep(value: unknown, path: string, budget: Budget): EditStepV4 {
   const own = fields(value, path, ["stepType"], ["cover", "removedSha256"]);
@@ -1588,6 +1599,8 @@ function stepShape(value: unknown, path: string, budget: Budget): EditStepV5 {
       return budget.version >= 5 ? paragraphStylesSetStep(value, path, budget) : unknownStep(value, path);
     case "formulaMacrosSet":
       return budget.version === 5 ? formulaMacrosSetStep(value, path, budget) : unknownStep(value, path);
+    case "bibliographyGroupsSet":
+      return budget.version === 5 ? bibliographyGroupsSetStep(value, path) : unknownStep(value, path);
     default:
       return unknownStep(value, path);
   }
