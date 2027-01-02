@@ -102,7 +102,7 @@ const openGroup = (id: ProvjeraGroup): void => {
 
 const browserStorage =(): TermStorage | null => { try { return typeof window === "undefined" ? null : window.localStorage; } catch { return null; } };
 
-export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds = null, wordRange = null, upute, personal = false, commitPersonal }: {
+export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds = null, wordRange = null, abstractMax = null, upute, personal = false, commitPersonal }: {
   /**
    * ED-CIJELI B24/B42 (prototype right.js `pre [nacrt, upute]`): the "Upute" card, a view of this group, not a tab of its own.
    * It stays mounted while another view shows, so the number of findings that block the submission stays on the tab.
@@ -110,6 +110,8 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
   upute?: ReactNode;
   /** The assignment's word range (student.assignment-requirements.get); null when it was not read. */
   wordRange?: { readonly min: number | null; readonly max: number | null } | null;
+  /** ED-POB-23: from the assignment's faculty profile. */
+  abstractMax?: { readonly hr: number | null; readonly en: number | null } | null;
   editor: Editor | null | undefined;
   documentId: string;
   /** The work's assignment; without it the quote check (ED-40) is not shown. */
@@ -200,7 +202,7 @@ export function PregledGroup({ editor, documentId, assignmentId, enabledCheckIds
       {view === "oblik" && <OblikRecenica text={blockTextAt(doc, snapshot.from)} />}
       {view === "provjere" && <div className={v.view}>
         <Suspense fallback={<p role="status">{messagesHr.workspace.panelLoading}</p>}>
-          <ReviewPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} wordRange={wordRange ?? undefined} beforeJump={toSheet} onOpenFinding={() => { requestPanel("review"); requestPregledView("provjere"); }} />
+          <ReviewPanel editor={editor} documentId={documentId} enabledCheckIds={enabledCheckIds} wordRange={wordRange ?? undefined} abstractMax={abstractMax} beforeJump={toSheet} onOpenFinding={() => { requestPanel("review"); requestPregledView("provjere"); }} />
           {!personal && assignmentId && editor.isEditable && <FrequentMistakes key={`mistakes:${documentId}`} documentId={documentId} doc={doc} enabledCheckIds={enabledCheckIds} />}
           <PersonalDataCheck key={documentId} doc={snapshot.doc} onJump={pos => {
             if (!editor.isDestroyed && editor.state.doc === snapshot.doc) jumpToBlock(editor, pos);

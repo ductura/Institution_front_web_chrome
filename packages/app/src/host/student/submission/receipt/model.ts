@@ -1,4 +1,5 @@
 import { atOf, utcAtOf, zonedOf } from "../steps/time";
+import type { UnconfirmedReceipt } from "../../../../../../../src/client/unconfirmed-receipt";
 import type { ReceiptRead } from "../../../../../../../src/components/predaja/ReceiptPanel";
 import type { ReceiptWords } from "../receipt-words";
 import { receiptText } from "./messages.hr";
@@ -69,6 +70,17 @@ export function receiptView(read: ReceiptRead, code: string | null = null, dueAt
       { id: "signed", label: t.signingStarted, value: zoned(p.signedAt) },
     ],
     utc: utcRows(utcAt, [["requestedAt", t.submittedAt, p.requestedAt], ["dueAt", t.dueAt, p.dueAt], ["signedAt", t.signingStarted, p.signedAt]]),
+  };
+}
+
+/** R-203: the receipt that confirms the submission and its time, and says that the continuity of the record is not confirmed. */
+export function unconfirmedView(p: UnconfirmedReceipt, words: Words = HR) {
+  const { receipt: t, at, zoned, utcAt } = words;
+  const times = [["requested", t.submittedAt, p.requestedAt], ["due", t.dueAt, p.dueAt], ["signed", t.signingStarted, p.signedAt]] as const;
+  return {
+    title: (p.afterDeadline ? t.titleAfterDeadline : t.titleSubmitted).replace("{when}", at(p.requestedAt)),
+    at: at(p.requestedAt), afterDeadline: p.afterDeadline, fingerprint: p.artifactSha256,
+    rows: times.map(([id, label, iso]) => ({ id, label, value: zoned(iso) })), utc: utcRows(utcAt, times),
   };
 }
 

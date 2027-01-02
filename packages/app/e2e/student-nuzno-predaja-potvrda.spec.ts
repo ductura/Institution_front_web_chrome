@@ -132,6 +132,40 @@ for (const width of [390, 1280]) {
   }
 }
 
+/** R-203: the submission stays without the receipt of a confirmed record; the server signed the one that says so. */
+async function unconfirmed(page: Page) {
+  await student(page);
+  const requestedAt = "2026-11-12T20:15:00.123456Z";
+  const payload = {
+    receiptSchema: "ductus-submission-receipt-v4", submissionId: "c4a1e9d2-7b3f-4a65-8e0c-1f2d3b4c5a69",
+    evidenceDomainId: "d21fe0a3-103c-42e5-a29e-c102f9030af5", principalId: "72cd1705-85fc-4754-a382-c2500d038368",
+    assignmentId: T3, assignmentVersion: 1, documentId: "doc-1", evidencePackageId: "evidence-1", revision: 7,
+    artifactSha256: "b".repeat(64), evidenceRecord: "continuity_not_confirmed", requestedAt,
+    dueAt: "2026-11-15T22:59:00.000000Z", afterDeadline: false, signedAt: "2026-11-12T20:16:00.654321Z",
+  };
+  const signature = { algorithm: "Ed25519", keyId: "synthetic-test-key", keyVersion: "1", signatureEncoding: "raw", signatureBase64Url: "A".repeat(86) };
+  await page.route(`**/assignments/${T3}/submission`, (route) => route.fulfill({ json: { state: "ceka", revision: 7, requestedAt } }));
+  await page.route(`**/assignments/${T3}/submission/unconfirmed-receipt`, (route) => route.fulfill({
+    json: { receipt: { payload, payloadDigestSha256: "c".repeat(64), signature } },
+  }));
+  await page.goto(`/aplikacija/student/radni-prostor/${T3}/predaja/potvrda`);
+}
+
+for (const width of [390, 1280]) {
+  for (const theme of ["light", "dark"] as const) {
+    test(`R-203: a submission whose record is not confirmed is submitted and has its receipt (${width} px, ${theme})`, async ({ page }, info) => {
+      await page.setViewportSize({ width, height: 900 });
+      await unconfirmed(page);
+      await setTheme(page, theme);
+      await expect(main(page).getByRole("heading", { name: "Predano 12. 11. 2026. u 21:15" })).toBeVisible();
+      await expect(main(page).getByText("Neprekinutost zapisa nastanka nije potvrđena.", { exact: false })).toBeVisible();
+      await expect(main(page).getByText(/Predaja u obradi|ima praznine/)).toHaveCount(0);
+      await expect(main(page).getByRole("link", { name: /^Preuzmi zapis/ })).toHaveCount(0);
+      await axe(page, info, `potvrda-nepotvrden-zapis-${width}-${theme}`);
+    });
+  }
+}
+
 test("S-08 K1, K2: the SHA-256 fingerprint is not shown in any form; the note and the copy button stay", async ({ page }) => {
   await student(page);
   await page.goto(`/aplikacija/student/radni-prostor/${T3}/predaja/potvrda`);

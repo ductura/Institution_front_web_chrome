@@ -16,6 +16,7 @@ import look from "../../look/look.module.css";
 import { FlowFoot, FlowLoading, FlowNote, FlowStep } from "../steps/Flow";
 import flow from "../steps/flow.module.css";
 import StepLink from "../steps/StepLink";
+import { checkAnswer } from "../submit/check-answer";
 import { atOf, fill, nextOf, thousands, type Answer, type Line } from "../submit/model";
 import OutcomePanel, { OUTCOME_ID } from "../submit/OutcomePanel";
 import { submitText as t } from "../submit/messages.hr";
@@ -106,13 +107,13 @@ export default function SheetSubmit({ assignmentId, title, dueAt, timing, refres
     }
   }
   const state = async () => target ? forTarget(target, await stateOf(assignmentId)) : { kind: "nepoznato" as const };
-  const recheck = useRecheck(next?.recheck === true, state, (answer) => void follow({ kind: "check", state: answer }));
+  const recheck = useRecheck(next?.recheck === true, state, (answer) => void checkAnswer(assignmentId, answer).then(follow));
   const saved = useSavedOnServer(next?.offer === "retryWhenSaved" && target ? target.documentId : null, hasHold);
   async function check() {
     if (next?.recheck) return recheck.readNow();
     if (checking) return;
     setChecking(true);
-    await follow({ kind: "check", state: await state() });
+    await follow(await checkAnswer(assignmentId, await state()));
     if (live.current) setChecking(false);
   }
 

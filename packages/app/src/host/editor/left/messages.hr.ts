@@ -103,7 +103,6 @@ export const leftHr = {
   },
   chapterQuestion: {
     label: "Pitanje poglavlja",
-    add: "+ Pitanje poglavlja",
     edit: "Uredi pitanje",
     hint: "Vidite samo Vi; ne ulazi u tekst ni izvoz.",
     save: "Spremi",

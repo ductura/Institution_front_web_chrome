@@ -17,6 +17,7 @@ import { requestPanel } from "../../../../../../src/components/editor/layout-pre
 import { useReportGroupCount } from "../../../../../../src/components/editor/layout-prefs/panel-counts";
 import { readIgnored, splitIgnored } from "../../../../../../src/components/editor/review/ignored";
 import { useChecks } from "../../../../../../src/components/editor/review/use-checks";
+import { useAbstractMax } from "./use-abstract-max";
 import { CheckCountAnnouncement } from "./CheckCountAnnouncement";
 import { requestPregledView } from "./pregled-view";
 import { HIDDEN_VIEW_DELAY_MS, useSettledValue, ViewShownContext } from "./use-settled-value";
@@ -36,10 +37,11 @@ export function UputeGroup({ editor, assignmentId, documentId, task, wordRange =
   task: ReactNode;
 }) {
   const [ids, setIds] = useState<readonly string[] | null>(null);
+  const [profile, setProfile] = useState<string | null>(null);
   useEffect(() => {
     let live = true;
     void fetchTextCheckConfig(assignmentId).then((outcome) => {
-      if (live) setIds(outcome.kind === "ok" ? outcome.config.enabledCheckIds : null);
+      if (live) { setIds(outcome.kind === "ok" ? outcome.config.enabledCheckIds : null); setProfile(outcome.kind === "ok" ? outcome.config.lektaProfileId : null); }
     }).catch(() => { if (live) setIds(null); });
     return () => { live = false; };
   }, [assignmentId]);
@@ -48,7 +50,7 @@ export function UputeGroup({ editor, assignmentId, documentId, task, wordRange =
   const shown = useContext(ViewShownContext);
   const doc = useSettledValue(useSettledDoc(editor), shown ? 0 : HIDDEN_VIEW_DELAY_MS);
   // PERF-12: the checks run in a worker; `undefined` until its first answer.
-  const findings = useChecks(doc, ids, wordRange);
+  const findings = useChecks(doc, ids, wordRange, "upute", useAbstractMax(profile));
   const summary = useMemo(() => {
     if (!findings) return null;
     const { open } = splitIgnored(findings, readIgnored(storage(), documentId));
