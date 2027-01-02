@@ -18,10 +18,10 @@ export const flagOf = (flag: Flag, own: ParagraphLayoutValue | null | undefined,
 export const sameValue = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 /** The paragraph's own layout with the changes; only what differs from its style or the default is written. */
-export function withLayout(own: ParagraphLayoutValue | null, style: ParagraphStyle | undefined, changed: readonly (readonly [Flag | SpacingKey, unknown])[]) {
+export function withLayout(own: ParagraphLayoutValue | null, style: ParagraphStyle | undefined, changed: readonly (readonly [Flag | SpacingKey | "tabStops", unknown])[]) {
   const next: Record<string, unknown> = { ...own };
   for (const [key, value] of changed) {
-    const inherited = (LAYOUT_FLAGS as readonly string[]).includes(key) ? flagOf(key as Flag, null, style) : style?.layout?.[key as SpacingKey];
+    const inherited = (LAYOUT_FLAGS as readonly string[]).includes(key) ? flagOf(key as Flag, null, style) : style?.layout?.[key as SpacingKey | "tabStops"];
     if (value === undefined || sameValue(value, inherited)) delete next[key];
     else next[key] = value;
   }

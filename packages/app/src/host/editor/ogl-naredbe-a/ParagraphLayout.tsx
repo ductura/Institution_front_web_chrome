@@ -2,7 +2,7 @@ import { lazy, Suspense, useState } from "react";
 import type { Editor } from "@tiptap/core";
 import { closeHistory } from "@tiptap/pm/history";
 import { MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS, type ParagraphAlign, type ParagraphStyle } from "../../../../../editor-core/src/document/document/schema";
-import { LAYOUT_FLAGS } from "../../../../../editor-core/src/document/document/layout-v5";
+import { LAYOUT_FLAGS, type TabStop } from "../../../../../editor-core/src/document/document/layout-v5";
 import { PARAGRAPH_DEFINITIONS } from "../../../../../editor-core/src/document/document/section-v5";
 import { isEditorV5 } from "../../../../../editor-core/src/editor/extensions-v5";
 import { styleOf } from "../../../../../editor-core/src/editor/paragraph-styles";
@@ -24,13 +24,14 @@ const NONE = "none";
 function selected(editor: Editor) {
   if (editor.isDestroyed || !isEditorV5(editor)) return null;
   const { doc, selection } = editor.state;
-  const rows: { pos: number; alignment: ParagraphAlign; indent: number; style?: ParagraphStyle; definition: string; flags: Record<Flag, boolean>; spacing: Spacing }[] = [];
+  const rows: { pos: number; alignment: ParagraphAlign; indent: number; style?: ParagraphStyle; definition: string; flags: Record<Flag, boolean>; spacing: Spacing; tabs?: TabStop[] }[] = [];
   doc.nodesBetween(selection.from, selection.to, (node, pos) => {
     if (node.type.name !== "paragraph") return;
     // Ending exactly at the start of the next paragraph leaves that paragraph alone.
     if (!selection.empty && pos + 1 === selection.to) return false;
     const style = styleOf(doc, node);
     rows.push({ pos, alignment: node.attrs.align ?? style?.align ?? "left", indent: node.attrs.indent ?? style?.indent ?? 0, style, definition: node.attrs.definition ?? NONE,
+      tabs: node.attrs.layout?.tabStops ?? style?.layout?.tabStops,
       flags: Object.fromEntries(LAYOUT_FLAGS.map((flag) => [flag, flagOf(flag, node.attrs.layout, style)])) as Record<Flag, boolean>,
       spacing: Object.fromEntries(SPACING_KEYS.map((key) => [key, node.attrs.layout?.[key] ?? style?.layout?.[key]])) as Spacing });
     return false;
@@ -43,6 +44,8 @@ function selected(editor: Editor) {
     definition: rows.every((r) => r.definition === first.definition) ? first.definition : "",
     flags: Object.fromEntries(LAYOUT_FLAGS.map((flag) => [flag, rows.every((r) => r.flags[flag] === first.flags[flag]) ? first.flags[flag] : null])) as Flags,
     spacing: Object.fromEntries(SPACING_KEYS.map((key) => [key, rows.every((r) => sameValue(r.spacing[key], first.spacing[key])) ? first.spacing[key] : null])) as Spacing,
+    // `null`: the selected paragraphs have different stops.
+    tabs: rows.every((r) => sameValue(r.tabs, first.tabs)) ? first.tabs : null,
   };
 }
 
@@ -77,6 +80,8 @@ export function ParagraphLayout({ editor, onClose, assignmentId }: { editor: Edi
   const [flags, setFlags] = useState<Flags | undefined>(target?.flags);
   const [spacing, setSpacing] = useState<Spacing | undefined>(target?.spacing);
   const [stale, setStale] = useState(false);
+  // Untouched until a stop is edited; `invalid` holds the dialog back.
+  const [tabs, setTabs] = useState<TabStop[] | undefined | "invalid" | "same">("same");
   // ED-POB-63: a work from before document v5 says why the two fields are missing here.
   if (!editor.isDestroyed && !isEditorV5(editor)) return <p className={styles.older} data-layout-older="">{t.older}</p>;
   if (!target || !flags || !spacing) return null;
@@ -100,6 +105,7 @@ export function ParagraphLayout({ editor, onClose, assignmentId }: { editor: Edi
           return value === null || value === row.flags[flag] ? [] : [[flag, value] as const];
         }),
         ...spaced.filter((key) => !sameValue(spacing[key], row.spacing[key])).map((key) => [key, spacing[key]] as const),
+        ...(Array.isArray(tabs) || tabs === undefined ? (sameValue(tabs, row.tabs) ? [] : [["tabStops", tabs] as const]) : []),
       ];
       if (next === row.alignment && depth === row.indent && kind === row.definition && !changed.length) continue;
       // Only what is changed is written: a value the paragraph takes from its style stays the style's.
@@ -137,7 +143,8 @@ export function ParagraphLayout({ editor, onClose, assignmentId }: { editor: Edi
       </select>
     </OglField>
     <Suspense fallback={null}>
-      <ParagraphSpacing assignmentId={assignmentId} values={spacing} onChange={(key, value) => setSpacing({ ...spacing, [key]: value })} />
+      <ParagraphSpacing assignmentId={assignmentId} values={spacing} onChange={(key, value) => setSpacing({ ...spacing, [key]: value })}
+        tabs={target.tabs} onTabs={setTabs} />
     </Suspense>
     <fieldset className={styles.pagination}>
       <legend>{t.pagination}</legend>
@@ -148,7 +155,7 @@ export function ParagraphLayout({ editor, onClose, assignmentId }: { editor: Edi
       </label>)}
     </fieldset>
     <button type="button" className={oglStyles.primary} onClick={apply}
-      disabled={stale || (alignment === target.alignment && indent === target.indent && definition === target.definition && LAYOUT_FLAGS.every((flag) => flags[flag] === target.flags[flag]) && !spaced.length)}>{t.apply}</button>
+      disabled={stale || tabs === "invalid" || (alignment === target.alignment && indent === target.indent && definition === target.definition && LAYOUT_FLAGS.every((flag) => flags[flag] === target.flags[flag]) && !spaced.length && (tabs === "same" || sameValue(tabs, target.tabs)))}>{t.apply}</button>
     {stale && <span role="alert">{t.changed}</span>}
   </section>;
 }

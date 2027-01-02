@@ -52,6 +52,18 @@ export function insertPageBreakAfter(editor: Editor, target?: ManualBreak): bool
     ? selection.to : afterBlock(editor)).insertPageBreak().run();
 }
 
+/** ED-POB-121: a horizontal line after the caret's block, and the caret in a new paragraph under it. */
+export function insertHorizontalRule(editor: Editor): boolean {
+  const { horizontalRule, paragraph } = editor.schema.nodes;
+  if (editor.isDestroyed || !editor.isEditable || !horizontalRule || !paragraph) return false;
+  const at = afterBlock(editor);
+  const rule = horizontalRule.create();
+  return editor.chain().focus().command(({ tr }) => {
+    closeHistory(tr).insert(at, [rule, paragraph.create()]);
+    return true;
+  }).setTextSelection(at + rule.nodeSize + 1).run();
+}
+
 export type ManualBreak = { doc: Editor["state"]["doc"]; at: number };
 
 /** A selected break, a break immediately after the current block, or the break

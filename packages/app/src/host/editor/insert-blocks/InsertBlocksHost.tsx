@@ -9,7 +9,7 @@ import { useCallback, useState, type ReactNode } from "react";
 
 import { MarkerPalette } from "../../../../../../src/components/editor/addons/MarkerPalette.tsx";
 import { useEscLayer } from "../../../../../../src/components/editor/esc-layers.ts";
-import { nearbyBreak, removeManualBreak, type ManualBreak, blocksAvailability, insertPageBreakAfter, insertVariant, markerAvailable, paintMarker } from "./insert-blocks-model.ts";
+import { nearbyBreak, removeManualBreak, type ManualBreak, blocksAvailability, insertHorizontalRule, insertPageBreakAfter, insertVariant, markerAvailable, paintMarker } from "./insert-blocks-model.ts";
 import { insertBlocksHr as t } from "./messages.hr.ts";
 
 export type InsertBlockItem = { id: string; label: string; disabled: boolean; hint?: string };
@@ -35,12 +35,14 @@ export function useInsertBlocks(editor: Editor | null, schemaVersion: number | u
   const items: InsertBlockItem[] = [
     { id: "pageBreak", label: t.pageBreak, disabled: false, ...off },
     { id: "variant", label: t.variant, disabled: false, ...off },
+    ...(editor?.schema.nodes.horizontalRule ? [{ id: "horizontalRule", label: t.horizontalRule, disabled: false, ...off }] : []),
   ];
 
   const run = useCallback((id: string) => {
-    if (id !== "pageBreak" && id !== "variant") return false;
+    if (id !== "pageBreak" && id !== "variant" && id !== "horizontalRule") return false;
     if (!editor || editor.isDestroyed || !blocksAvailability(editor, schemaVersion).enabled) return true;
-    if (id === "pageBreak") {
+    if (id === "horizontalRule") insertHorizontalRule(editor);
+    else if (id === "pageBreak") {
       const target = nearbyBreak(editor);
       if (target) setPage({ ...target, selection: editor.state.selection });
       else if (insertPageBreakAfter(editor)) toast(t.pageBreakDone);

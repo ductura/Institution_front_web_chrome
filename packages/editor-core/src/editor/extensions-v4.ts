@@ -530,7 +530,7 @@ export const Table = blockAtom("table").extend({
 export const Image = blockAtom("image");
 export const Formula = blockAtom("formula");
 export const PageBreak = blockAtom("pageBreak");
-/** v5 only (§2.36): opened and kept; no command writes one yet (ED-POB-121). */
+/** v5 only (§2.36). */
 export const HorizontalRule = blockAtom("horizontalRule");
 /** v5 only (ED-POB-159): opened, kept, cut and pasted inside the editor; no command writes one yet. */
 export const Music = blockAtom("music").extend({

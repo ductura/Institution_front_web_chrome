@@ -812,6 +812,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     { id: "image", label: t.toolbar.insertItems.image, disabled: !writeOk || !image.availability.enabled, hint: image.availability.enabled ? undefined : image.availability.reason },
     // Tablica and Inačica odlomka are main's own items above and below (TableHost, paragraph-tools); only Prijelom stranice is added here.
     ...blocks.items.filter((i) => i.id === "pageBreak").map((i) => ({ ...i, disabled: i.disabled || !writeOk, label: insertBlocksHr.pageBreak })),
+    ...blocks.items.filter((i) => i.id === "horizontalRule").map((i) => ({ ...i, disabled: i.disabled || !writeOk })),
     // ED-POB-123: head and foot by section; only a work whose headings can keep one.
     ...(editor?.schema.nodes.heading?.spec.attrs?.section ? [{ id: "running", label: pagedHr.running.title, disabled: !writeOk }] : []),
     { id: "smith", label: smithMenuLabel, disabled: !writeOk || !image.availability.enabled, hint: image.availability.enabled ? undefined : image.availability.reason },
@@ -963,7 +964,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         else if (id === "newSkeleton" && writeOk) setDialog("newSkeleton");
         else if (id === "missingStructure" && writeOk) setDialog("missingStructure");
         else if (id === "fillHole" && writeOk) { if (hasHoleToFill(editor)) setDialog("fillHole"); else toast(fillHoleHr.none, "error"); }
-        else if (id === "pageBreak") blocks.run(id);
+        else if (id === "pageBreak" || id === "horizontalRule") blocks.run(id);
         else if (id === "running" && writeOk) setDialog("running");
         else if (id === "hole") insertHole(editor);
         else if (id === "smith" && writeOk) smith.open(assignmentIdFromPath(window.location.pathname));

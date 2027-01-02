@@ -58,6 +58,7 @@ import {
   V4_CORE_EXTENSIONS,
 } from "./extensions-v4";
 import { BulletItemV5, Field, HardBreak, ImageV5, IndexTerm, LetterSpacing, OrderedItemV5, ParagraphV5, SchemaV5Marker, SmallCaps, Strike, TableV5, TextColor, UnderlineStyled } from "./extensions-v5";
+import { TabStops } from "./tab-stops";
 import { ParagraphWithLook } from "./paste-look";
 import { FindReplaceHistory } from "./find-replace";
 import { Quote } from "./quote";
@@ -447,7 +448,7 @@ const CitationV5 = CitationV3.extend({
 });
 
 /** Every extension name registered by `createEditorExtensionsV5`. */
-export const V5_EXTENSION_NAMES = [...V4_EXTENSION_NAMES, "underlineStyle", "strike", "smallCaps", "textColor", "letterSpacing", "indexTerm", "horizontalRule", "music", "hardBreak", "field", "schemaV5"] as const;
+export const V5_EXTENSION_NAMES = [...V4_EXTENSION_NAMES, "underlineStyle", "strike", "smallCaps", "textColor", "letterSpacing", "indexTerm", "horizontalRule", "music", "hardBreak", "field", "schemaV5", "tabStops"] as const;
 
 /**
  * The extensions of the v5 editor (ED-OGL-POPISI): the v4 set with the list
@@ -475,5 +476,5 @@ export function createEditorExtensionsV5(placeholder: string = DEFAULT_PLACEHOLD
   // Only the v5 heading has a place for a line break or a field; up to v4 it holds text alone.
   const extensions = createEditorExtensionsV4(placeholder).flatMap((extension) =>
     extension.name === NodeIdentity.name ? [NodeIdentity.configure({ types: ID_CARRYING_TYPES_V5 })] : extension.name === "heading" ? [extension.extend({ content: "(text | hardBreak | field)*" })] : swap.get(extension) ?? [extension]);
-  return [...extensions, HardBreak, Field, SchemaV5Marker];
+  return [...extensions, HardBreak, Field, SchemaV5Marker, TabStops];
 }
