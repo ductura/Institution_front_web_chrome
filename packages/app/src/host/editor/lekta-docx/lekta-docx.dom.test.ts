@@ -88,6 +88,32 @@ describe("LEKTA-D0 equality", () => {
     expect(sent).toBe(0);
   }, 30_000);
 
+  it("goes to the block of every kind of finding that has a place", async () => {
+    const texts = ["Prvi odlomak", "Drugi odlomak", "Treći odlomak"];
+    const editor = { state: { doc: { forEach: (f: (n: { textContent: string }, o: number) => void) => texts.forEach((t, i) => f({ textContent: t }, i * 100)) } } };
+    const found = (title: string, more: object) => ({ severity: "warning", category: "structure", title, detail: "", ...more });
+    const listed = found("Popis", { paragraphs: [1] });
+    const named = found("Opis", { detail: "odlomak 2: x" });
+    const older = found("Detalji", {});
+    const report = {
+      issues: [listed, named, older],
+      checks: [{ id: "structure.heading.word-styles", issue: older }],
+      details: { headingStructure: { candidates: [{ paragraphIndex: 3 }] } },
+      preview: { paragraphs: texts.map((text, i) => ({ index: i + 1, text })) },
+    };
+    const onJump = vi.fn();
+    const fake = { ...steps(), lekta: async () => ({ ...LEKTA, analyze: async () => report as never }) };
+    host = document.createElement("div");
+    document.body.append(host);
+    root = createRoot(host);
+    await act(async () => { root!.render(createElement(LektaDocxCheck, { editor: editor as never, documentId: "d-mjesta", assignmentId: "a1", onJump, steps: fake })); });
+    await act(async () => { [...host!.querySelectorAll("button")].find((b) => b.textContent === "Provjeri rad")!.click(); });
+    await vi.waitFor(() => expect(host!.querySelectorAll("[data-lekta-finding]")).toHaveLength(3), { timeout: 30_000 });
+    for (const b of [...host.querySelectorAll("button")].filter((x) => x.textContent?.startsWith("Idi na odlomak"))) await act(async () => { b.click(); });
+    expect(onJump.mock.calls.map((c) => c[0])).toEqual([0, 100, 200]);
+    expect(host.textContent).not.toContain("Za cijeli rad");
+  }, 30_000);
+
   it("keeps the findings when the window closes for a jump and opens again", async () => {
     const editor = { state: { doc: { forEach: (f: (n: { textContent: string }, o: number) => void) => WORK.forEach((t, i) => f({ textContent: t }, i * 100)) } } };
     const analyze = vi.fn(LEKTA.analyze);

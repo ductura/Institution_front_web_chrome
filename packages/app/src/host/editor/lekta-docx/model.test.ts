@@ -28,6 +28,18 @@ describe("findingsOf", () => {
     expect(found.map((f) => f.severity)).toEqual(["warning", "warning", "error"]);
   });
 
+  it("takes the paragraphs of the finding itself, else those its text names, except for formatting", () => {
+    const listed = { ...issue("Popis"), paragraphs: [4, 2, 4, 0], detail: "odlomak 9" };
+    const named = { ...issue("Opis"), detail: "odlomak 3: a; Odlomak 8" };
+    const format = { ...issue("Font"), category: "formatting", detail: "odlomak 3" };
+    const report = {
+      issues: [listed, named, format],
+      checks: [{ id: "structure.heading.word-styles", issue: listed }],
+      details: { headingStructure: { candidates: [{ paragraphIndex: 7 }] } },
+    } as unknown as LektaReport;
+    expect(findingsOf(report).map((f) => f.paragraphs)).toEqual([[2, 4], [3, 8], []]);
+  });
+
   it("shows a finding for the whole work when its check is unknown or its details are missing", () => {
     const a = issue("A");
     const report = { issues: [a], checks: [{ id: "structure.heading.word-styles", issue: a }], details: {} } as unknown as LektaReport;
