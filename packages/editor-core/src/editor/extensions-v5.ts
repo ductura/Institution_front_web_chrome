@@ -22,7 +22,7 @@ import { Extension, Mark, mergeAttributes, Node, type Editor } from "@tiptap/cor
 import { Fragment, Slice, type Node as PmNode } from "@tiptap/pm/model";
 
 import { FIELD_LABELS } from "../document/document/fields";
-import { isCrossReferenceForm, isDocumentColor, isFieldKind, isNodeId, isSourceId, MAX_LIST_LEVEL, MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS, TABLE_FORMULA_FIELDS, textColorCss, type FieldKind } from "../document/document/schema";
+import { isCrossReferenceForm, isDocumentColor, isUnderlineStyle, underlineCss, isFieldKind, isNodeId, isSourceId, MAX_LIST_LEVEL, MAX_PARAGRAPH_INDENT, PARAGRAPH_ALIGNMENTS, TABLE_FORMULA_FIELDS, textColorCss, type FieldKind } from "../document/document/schema";
 import { attributeRule, validateMarksV4 } from "../document/document/validate-marks-v4";
 import { TABLE_NOTE_FIELDS } from "../document/document/schema";
 import { TABLE_ADDED_FIELDS_V5 } from "../document/document/validate-table-v4";
@@ -232,6 +232,40 @@ export const Strike = Mark.create({
   },
 });
 
+/** A line under the text of its own kind or color (§3). It and the plain `underline` take each other off. */
+export const UnderlineStyled = Mark.create({
+  name: "underlineStyle",
+  excludes: "underline underlineStyle",
+  addAttributes() {
+    return {
+      style: {
+        isRequired: true,
+        parseHTML: (element: HTMLElement) => element.getAttribute("data-underline-style"),
+        renderHTML: () => ({}),
+      },
+      color: {
+        default: null,
+        parseHTML: (element: HTMLElement) => element.getAttribute("data-underline-color"),
+        renderHTML: () => ({}),
+      },
+    };
+  },
+  // Only what this editor copied; a value the validator refuses is no mark and the text stays.
+  parseHTML: () => [{ tag: "span[data-underline-style]", getAttrs: (element: HTMLElement) => {
+    const color = element.getAttribute("data-underline-color");
+    const style = element.getAttribute("data-underline-style");
+    return validateMarksV4([{ type: "underlineStyle", style, ...(color === null ? {} : { color }) }], "$", [], 5) ? null : false;
+  } }],
+  renderHTML: ({ mark, HTMLAttributes }) => {
+    const { style, color } = mark.attrs;
+    if (!isUnderlineStyle(style)) return ["span", HTMLAttributes, 0];
+    const named = isDocumentColor(color) ? color : null;
+    const css = underlineCss(style, named);
+    return ["span", { ...HTMLAttributes, "data-underline-style": style, ...(named ? { "data-underline-color": named } : {}),
+      style: `text-decoration-line:underline;text-decoration-style:${css.textDecorationStyle}${"textDecorationColor" in css ? `;text-decoration-color:${css.textDecorationColor}` : ""}` }, 0];
+  },
+});
+
 /** Small capitals and the space between letters are read only from the editor's own HTML, never a pasted page's. */
 export const SmallCaps = Mark.create({
   name: "smallCaps",
@@ -254,7 +288,7 @@ export const LetterSpacing = Mark.create({
   renderHTML: ({ HTMLAttributes }) => ["span", HTMLAttributes, 0],
 });
 
-/** The color of the text by name (§2.18); no command sets it yet, so it is only kept and shown. */
+/** The color of the text by name (§2.18). */
 export const TextColor = Mark.create({
   name: "textColor",
   addAttributes() {

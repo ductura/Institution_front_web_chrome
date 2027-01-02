@@ -77,7 +77,8 @@ test("the place in the text belongs to the person: a sign-out in one tab empties
   await skipGuide(page);
   await sheet(page).locator("p[data-node-id]").first().click();
   await page.keyboard.type(" Ovdje je autor stao.");
-  await expect.poll(async () => (await places(page)).device.length).toBe(1);
+  // The place itself; ED-POB-10.b keeps a second key beside it, which the sign-out below has to empty too.
+  await expect.poll(async () => (await places(page)).device.filter((key) => !key.endsWith(".server")).length).toBe(1);
 
   const other = await context.newPage();
   await serve(other, first, () => signedIn);

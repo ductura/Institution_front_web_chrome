@@ -65,6 +65,16 @@ describe("groupChanges", () => {
     expect(groups.map((g) => [g.first, g.last, groupTitle(g)])).toEqual([[1, 1, "Upisano u Ducturi"], [2, 3, "Dodavanje teksta"]]);
   });
 
+  // R-139: a fix by a tool is recorded with no source observed, so it is never shown as the student's own edit.
+  it("names a change with no source observed apart from the student's own edits, and never merges the two", () => {
+    const own = new Map([[1, text("a", "b")], [2, text("c", "d")], [3, text("e", "")], [4, text("f", "")]]);
+    const groups = groupChanges([change(1), change(2, "unattributed"), change(3, "unattributed"), change(4)], own, []);
+    expect(groups.map((g) => [g.first, g.last, g.kind, groupTitle(g)])).toEqual([
+      [1, 1, "replace", "Izmjena"], [2, 2, "replace", "Izmjena, izvor nije opažen"],
+      [3, 3, "delete", "Izmjena, izvor nije opažen"], [4, 4, "delete", "Brisanje"],
+    ]);
+  });
+
   it("merges neighbouring typing and deletions but keeps pastes alone", () => {
     const g = groupChanges(changes, texts, []);
     expect(g.map((x) => [x.first, x.last, x.kind])).toEqual([[1, 2, "type"], [3, 3, "type"], [4, 4, "paste"], [5, 5, "type"], [6, 7, "delete"]]);

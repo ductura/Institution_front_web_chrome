@@ -571,6 +571,7 @@ function markV4(value: unknown, path: string, version: StepVersion = 4): EditSte
       out[name] = given as string | number;
     }
   }
+  if (type === "underlineStyle" && out.style === "single" && (out.color ?? null) === null) reject("invalid_value", `${path}.attrs.style`);
   return { attrs: out, type: type as MarkV4Type };
 }
 
@@ -595,7 +596,8 @@ function marksV4(value: unknown, path: string, version: StepVersion = 4): EditSt
       reject("invalid_mark", `${path}[${i}]`);
     }
   }
-  if (parsed.some((m) => m.type === "sup") && parsed.some((m) => m.type === "sub")) {
+  const has = (type: MarkV4Type) => parsed.some((m) => m.type === type);
+  if ((has("sup") && has("sub")) || (has("underline") && has("underlineStyle"))) {
     reject("invalid_mark", path);
   }
   return parsed;

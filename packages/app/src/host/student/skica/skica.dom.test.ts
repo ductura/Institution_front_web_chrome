@@ -14,6 +14,8 @@ import { NewSkica } from "./SkicaPage";
 import { useSkice, useSkiceOf, type Skice } from "./use-skice";
 import type { SaveResult, SkicaDoc, SkicaStore } from "./store.ts";
 import { skicaText as t } from "./messages.hr";
+import { requestPregledView } from "../../editor/right/pregled-view";
+import { textFixesMessagesHr as fixText } from "../../../../../../src/components/editor/text-fixes/messages.hr";
 
 vi.mock("next/navigation", () => ({ useRouter: () => ({ replace: () => undefined, push: () => undefined }) }));
 
@@ -214,6 +216,21 @@ describe("skica editor", () => {
     await act(async () => { window.dispatchEvent(new Event("pagehide")); });
     expect(own.docs.get("s1")?.text).toContain("tri dva");
     expect(fetchSpy).not.toHaveBeenCalled();
+  });
+
+  it("one fix from the checks keeps the text before it, and Vrati brings it back", async () => {
+    const own = memory();
+    await own.store.create(1, "", paragraph("jedan  dva"));
+    const host = await open(own.store);
+    const sheet = () => host.querySelector<HTMLElement & { editor: Editor }>('[role="textbox"]')!;
+    await act(async () => { requestPregledView("provjere"); });
+    await vi.waitFor(() => { expect(button(fixText.fixOne)).toBeDefined(); });
+    await press(fixText.fixOne);
+    expect(sheet().textContent).toBe("jedan dva");
+    expect(host.textContent).toContain(t.beforeKept);
+    expect(own.docs.get("s1")?.before).toContain("jedan  dva");
+    await press(t.restore);
+    expect(sheet().textContent).toBe("jedan  dva");
   });
 
   it("says when the device did not keep the copy, and still brings the text back", async () => {

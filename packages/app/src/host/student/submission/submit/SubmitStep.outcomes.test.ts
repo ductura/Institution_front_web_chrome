@@ -142,6 +142,19 @@ describe("PR-8 a refused submission is a panel of its own", () => {
     expect(submitWork).toHaveBeenCalledTimes(1);
   });
 
+  it("a recorded submission says its receipt is being prepared, and offers no second sending (R-203)", async () => {
+    const state = { kind: "ceka", revision: 2, requestedAt: "2026-11-20T09:00:00.000000Z" } as const;
+    submitWork.mockResolvedValue({ kind: "stanje", revision: 2, state });
+    const host = await mount();
+    await submit(host);
+    expect(host.textContent).toContain("Predaja je zabilježena 20. 11. 2026. u 10:00.");
+    expect(host.textContent).toContain("Potvrda se još priprema. Rad ne trebate slati ponovno");
+    expect(host.textContent).not.toContain(t.incompleteTitle);
+    expect(host.textContent).not.toContain(t.unknown);
+    expect(pageSubmit(host)).toBeUndefined();
+    expect(submitWork).toHaveBeenCalledTimes(1);
+  });
+
   it("an unfinished submission names the request time the server holds, and no procedure it does not name", async () => {
     submitWork.mockResolvedValue({ kind: "nedovrseno" });
     readSubmissionState.mockResolvedValue({ kind: "ceka", revision: 2, requestedAt: "2026-11-20T09:00:00.000000Z" });

@@ -9,6 +9,7 @@
 // ED-31 (P2-1b): the context button knows where the cursor is, Prikaz has the text size on the screen, and a
 // phone gets "Brzi alati" above the keyboard. Only actions this editor has are offered; the rest stay hidden.
 import "./text-size.css";
+import "./text-look.css";
 
 import { lazy, startTransition, Suspense, useCallback, useContext, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore, type ComponentType, type ReactNode } from "react";
 import { createPortal } from "react-dom";
@@ -138,6 +139,8 @@ import { ToolbarMenuLayer } from "./ToolbarBehaviour";
 import { InsertPalette } from "./InsertPalette";
 import oglStyles from "../shell/ogl-dialog.module.css";
 import { hasUnderline, listenUnderlineKey, toggleUnderline } from "./underline-tool";
+import { lastTextColor, setTextColor, textLookCan, textLookOffered } from "./text-look";
+import { TextLookDialog, type TextLook } from "./TextLookDialog";
 import { useCarryLook } from "./use-carry-look";
 import { cleanOffered, clearFormatting, formatMarkOffered, formatSnapshot, toggleFormatMark } from "./format-marks";
 import { ToolbarBookmarks } from "./ToolbarBookmarks";
@@ -409,6 +412,12 @@ function useEditorSnapshot(editor: Editor | null, version?: number) {
     numbered: inNumberedList(editor),
     underline: !!editor && !editor.isDestroyed && !!editor.schema.marks?.underline && editor.isActive("underline"),
     marker: editor && !editor.isDestroyed ? (editor.getAttributes("highlight").color as string | undefined) : undefined,
+    underlineStyle: textLookOffered(editor, "underlineStyle", version) && editor.isActive("underlineStyle"),
+    textColor: textLookOffered(editor, "textColor", version) && editor.isActive("textColor"),
+    textLookOff: {
+      underlineStyle: !textLookOffered(editor, "underlineStyle", version) || !textLookCan(editor, "underlineStyle"),
+      textColor: !textLookOffered(editor, "textColor", version) || !textLookCan(editor, "textColor"),
+    },
     undoName: undoNameOf(editor),
     selectionEmpty: !editor || editor.isDestroyed || editor.state.selection.empty,
     variantGroup: currentParagraph(editor)?.node.attrs.variantGroup as string | null | undefined,
@@ -508,6 +517,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   }, [dialog, editor, documentId]);
   const [markerOpen, setMarkerOpen] = useState(false);
   const [unlinkOpen, setUnlinkOpen] = useState(false);
+  const [textLook, setTextLook] = useState<TextLook | null>(null);
   const markerSupported = Boolean(editor && !editor.isDestroyed && editor.schema.marks.highlight);
   const applyMarker = (color: string | null) => {
     setMarkerOpen(false);
@@ -565,6 +575,12 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
     ...(formatMarkOffered(editor, "sub", confirmedWorkSchemaVersion) ? { toggleSub: () => { if (writeOk) toggleFormatMark(editor, "sub", confirmedWorkSchemaVersion); } } : {}),
     ...(formatMarkOffered(editor, "sup", confirmedWorkSchemaVersion) ? { toggleSup: () => { if (writeOk) toggleFormatMark(editor, "sup", confirmedWorkSchemaVersion); } } : {}),
     ...(cleanOffered(editor) ? { clearFormatting: () => { if (writeOk) clearFormatting(editor); } } : {}),
+    // Only where the service takes an underline at all.
+    ...(hasUnderline(editor, underlineAvailable, confirmedWorkSchemaVersion) && textLookOffered(editor, "underlineStyle", confirmedWorkSchemaVersion)
+      ? { openUnderlineStyle: () => { if (writeOk) setTextLook("underline"); } } : {}),
+    ...(textLookOffered(editor, "textColor", confirmedWorkSchemaVersion) ? { openTextColor: () => { if (writeOk) setTextLook("color"); } } : {}),
+    ...(textLookOffered(editor, "textColor", confirmedWorkSchemaVersion) && lastTextColor()
+      ? { applyLastTextColor: () => { if (writeOk) setTextColor(editor, lastTextColor(), confirmedWorkSchemaVersion); } } : {}),
   };
   useWorkPartLinks(editor, writeOk, openWorkParts);
   const toast = useStudentToast();
@@ -1084,7 +1100,9 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
   return (
     <>
       <EditorToolbarHost state={{ ...toolbarStateOf(state, state.numbered), underline: state.underline,
-        strike: state.strike, sub: state.sub, sup: state.sup, look: look.active, formatOff: state.formatOff }}
+        strike: state.strike, sub: state.sub, sup: state.sup, look: look.active,
+        underlineStyle: state.underlineStyle, textColor: state.textColor,
+        formatOff: { ...state.formatOff, ...state.textLookOff, textColorLast: state.textLookOff.textColor } }}
         commands={{ ...toolbarCommands(editor), ...(showUnderline ? { toggleUnderline: onUnderline } : {}), ...formatCommands, carryLook: look.press,
           ...(openStyle ? { openStyle } : {}) }}
         label={KEPT_TOOLBAR_LABEL} labels={KEPT_LABELS} omit={readingMode?.active ? [...omittedTools(editor), ...READING_OMIT] : omittedTools(editor)}
@@ -1127,6 +1145,7 @@ export function StudentToolbar({ workPartsKey, assignmentId, documentId, footnot
         <MarkerPalette current={state.marker}
           onPick={applyMarker} onRemove={() => applyMarker(null)} />
       </Dialog>
+      <TextLookDialog look={textLook} editor={editor} version={confirmedWorkSchemaVersion} onClose={() => setTextLook(null)} />
       {sampleC}
       {dialog === "parts" && editor && <EditorWorkParts editor={editor} storageKey={workPartsKey} initialPart={partTarget} onClose={() => setDialog(null)} />}
       {dialog === "missingStructure" && editor && <MissingStructureDialog editor={editor} profile={workProfile} onClose={() => setDialog(null)} onDone={(n) => toast(missingStructureHr.done(n))} />}

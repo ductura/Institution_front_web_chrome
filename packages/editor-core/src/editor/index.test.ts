@@ -9,7 +9,7 @@ const PUBLIC_NAMES = [
     "markerInk",
     // ED-OGL-POPISI: the document v5 editor (extensions-v5.ts).
     "BLOCK_ATOM_FIELDS_V5", "BulletItemV5", "ID_CARRYING_TYPES_V5", "ImageV5", "MAX_EDITOR_LIST_LEVEL", "Music", "OrderedItemV5", "ParagraphV5",
-    "SchemaV5Marker", "SmallCaps", "Strike", "TableV5", "TextColor", "IndexTerm", "V5_EXTENSION_NAMES", "canonicalToTiptapV5", "createEditorExtensionsV5", "fittingAttrs", "isEditorV5",
+    "SchemaV5Marker", "SmallCaps", "Strike", "TableV5", "TextColor", "UnderlineStyled", "IndexTerm", "V5_EXTENSION_NAMES", "canonicalToTiptapV5", "createEditorExtensionsV5", "fittingAttrs", "isEditorV5",
     "Field", "HardBreak", "plainEnter",
     "listItemBackspaceV5", "listItemEnterV5", "pastedListLevel", "shiftListLevel", "tiptapToCanonicalV5",
     "ArrowCollapse", "BULLET_ITEM", "BULLET_ITEM_HTML_ATTRIBUTE", "BULLET_ITEM_HTML_VALUE", "BULLET_MARKER",
