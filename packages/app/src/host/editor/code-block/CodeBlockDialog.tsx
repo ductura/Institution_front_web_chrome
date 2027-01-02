@@ -10,7 +10,7 @@ import { useEffect, useRef, useState } from "react";
 import { useLocalDocumentId, useLocalEditorIfAny } from "../../../../../../src/components/editor/LocalDocument.tsx";
 import styles from "../shell/ogl-dialog.module.css";
 import { tidyCaption, validCodeBlockProps, type CodeBlockProps } from "./code-commands.ts";
-import { MAX_CODE_CAPTION_CODE_POINTS, isCodeLanguage, languageChoices } from "./highlight.ts";
+import { MAX_CODE_CAPTION_CODE_POINTS, CODE_LANGUAGES, isCodeLanguage } from "./highlight.ts";
 import { CodeFile } from "./CodeFile";
 import { codeBlockHr as t, codeFileHr } from "./messages.hr.ts";
 
@@ -62,7 +62,7 @@ export function CodeBlockDialog({ open, newBlockEditor, initial, onConfirm, onCl
       <label className={styles.field}><span>{t.language}</span>
         <select ref={first} value={language} onChange={(event) => { setLanguage(event.target.value); setRefused(false); }}>
           <option value="">{t.languageNone}</option>
-          {languageChoices(initial?.language ?? null).map((value) => <option key={value} value={value}>{t.languageNames[value]}</option>)}
+          {CODE_LANGUAGES.map((value) => <option key={value} value={value}>{t.languageNames[value]}</option>)}
         </select></label>
       <label className={styles.field}><span>{t.caption}</span>
         <input type="text" value={caption} onChange={(event) => { setCaption(event.target.value); setRefused(false); }} />

@@ -7,7 +7,7 @@
 // institution setting, then the faculty of the work). A server without that route answers from the field above.
 // Only a style the server does not confirm can be chosen by the student (work.citation-style.put); the server keeps
 // the choice and the exports print it. Outcomes, kept apart:
-//  - style: the institution's style;
+//  - style: the institution's style; with `faculty`, the exact style of the faculty it was read for;
 //  - footnote (ED-CIJELI C-63): the footnote system (fusnote); notes are numbered over citations and formatted with the FPZG style;
 //  - unknown: the server knows no style for the faculty; FPZG is shown as provisional until one is chosen;
 //  - fallback: the id is not available here, the default FPZG style is used;
@@ -21,8 +21,8 @@ import type { ApiCall } from "../../shared/api-call.ts";
 import { rulesChanged, useRulesVersion } from "../rules/work-rules/rules-changed";
 
 export type InstitutionStyle =
-  | { readonly kind: "style"; readonly id: StyleId; readonly style: CitationStyle; readonly unconfirmed?: true }
-  | { readonly kind: "footnote"; readonly style: CitationStyle; readonly unconfirmed?: true }
+  | { readonly kind: "style"; readonly id: StyleId; readonly style: CitationStyle; readonly unconfirmed?: true; readonly faculty?: string }
+  | { readonly kind: "footnote"; readonly style: CitationStyle; readonly unconfirmed?: true; readonly faculty?: string }
   | { readonly kind: "unknown" }
   | { readonly kind: "fallback"; readonly id: StyleId; readonly style: CitationStyle }
   | { readonly kind: "error" };
@@ -64,10 +64,12 @@ export async function readWorkStyle(call: WorkStyleCall, documentId: string): Pr
     return { kind: "error" };
   }
   if (!answer.ok || answer.status !== 200) return answer.status === 503 || answer.status === 0 ? { kind: "error" } : null;
-  const { family, confirmed } = answer.body;
+  const { id, family, confirmed } = answer.body;
   const shown = institutionStyleOf(family);
   if (shown.kind !== "style" && shown.kind !== "footnote") return family === null && !confirmed ? { kind: "unknown" } : null;
-  return confirmed ? shown : { ...shown, unconfirmed: true };
+  // `id` is the exact style of the faculty ("hr:*"); the student's own choice comes without it.
+  const own = id === null ? shown : { ...shown, faculty: id };
+  return confirmed ? own : { ...own, unconfirmed: true };
 }
 
 const workDocuments = new Map<string, string>();

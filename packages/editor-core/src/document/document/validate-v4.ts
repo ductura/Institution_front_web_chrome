@@ -105,6 +105,7 @@ const BLOCK_FIELDS_V5: ReadonlyMap<string, ReadonlySet<string>> = new Map([
   ["codeBlock", new Set(["type", "id", "children", "language", "caption", "highlightLines", "origin", "role"])],
   ["image", IMAGE_FIELDS_V5],
   ["music", new Set(["type", "id", "notation", "source", "caption"])],
+      ["horizontalRule", new Set(["type", "id"])],
 ]);
 const TEXT_FIELDS = new Set(["type", "text", "marks"]);
 const FOOTNOTE_FIELDS_V4 = new Set(["type", "text", "content"]);
@@ -193,7 +194,7 @@ function validateBlock(
   const before = errors.length;
   const id = validateId(raw, path, seenIds, errors);
 
-  if (type === "pageBreak") {
+  if (type === "pageBreak" || type === "horizontalRule") {
     return id === null ? null : { type, id };
   }
   if (type === "formula") {

@@ -125,6 +125,7 @@ export function buildTei(doc: Manuscript, title: string, labels: ReadonlyMap<str
       case "paragraph": inline(add(section, "p", undefined, id), node.children); break;
       case "quote": inline(add(section, "quote", undefined, id), node.children); break;
       case "pageBreak": add(section, "pb", undefined, id); break;
+      case "horizontalRule": add(section, "milestone", undefined, { ...id, unit: "rule" }); break;
       case "formula": add(add(section, "p", undefined, id), "formula", node.tex, { notation: "TeX", rend: "display" }); break;
       case "codeBlock": {
         const block = add(section, "ab", undefined, { ...id, type: "code" });

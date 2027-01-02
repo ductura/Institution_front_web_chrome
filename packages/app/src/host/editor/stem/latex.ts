@@ -341,6 +341,7 @@ function block(node: DocumentNodeV4, ctx: Ctx): string {
       return `\\begin{${env}}\\label{${labelOf("box", node.id)}}\n${body}\n\\end{${env}}`;
     }
     case "pageBreak": return "\\newpage";
+    case "horizontalRule": return "\\noindent\\rule{\\linewidth}{0.4pt}";
     case "table": return table(node);
     case "image": return image(node, ctx);
   }

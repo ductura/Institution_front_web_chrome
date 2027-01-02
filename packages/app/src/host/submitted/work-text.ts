@@ -24,7 +24,7 @@ export function workText(document: LiveTextDocument): WorkText {
   for (const node of document.nodes) {
     const id: string = node.id, level = "level" in node && typeof node.level === "number" ? node.level : 0;
     if (node.type !== "orderedItem") counts = [];
-    if (node.type === "pageBreak") continue;
+    if (node.type === "pageBreak" || node.type === "horizontalRule") continue;
     if (node.type === "heading") {
       if (!text.has(id)) continue;
       const number = numbers.get(id), title = text.get(id)!.trim();

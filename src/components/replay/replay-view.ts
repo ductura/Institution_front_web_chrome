@@ -120,6 +120,7 @@ function projectBlock(block: DocumentNodeV4): DocumentNodeV3 {
     case "box": return { type: "paragraph", id, children: block.children.flatMap(p => p.children.map(projectInline)) };
     case "formula":
     case "pageBreak":
+    case "horizontalRule":
     case "music":
     case "image":
     case "table": return { type: "paragraph", id, children: [] };

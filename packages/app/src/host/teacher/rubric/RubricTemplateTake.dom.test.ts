@@ -97,6 +97,7 @@ describe("rubric templates", () => {
     const levels = [1, 2, 3].map((n) => ({ label: `R ${n}`, descriptor: "" }));
     const client = vi.fn(async (id: string) => {
       if (id === "teacher.courses.get") return { ok: true, status: 200, body: { courses: [{ id: "c1", name: "Ogledni kolegij", assignments: [{ id: "b2", title: "Drugi zadatak" }] }] } };
+      if (id === "teacher.assignment-rubric-scale.get") return { ok: true, status: 200, body: { version: 1, scale: [] } };
       await gate;
       return { ok: true, status: 200, body: { version: 1, criteria: [{ id: "k", title: "Tema", levels }] } };
     }) as unknown as Call;
