@@ -41,7 +41,7 @@ html[data-design-variant=b]{
  &[data-ds-density="8"]{--ds-size:76px;--ds-pad:17px}
  &[data-ds-gap],&[data-ds-gap] [data-page=true]{--shape-gap:var(--ds-space)!important;--dens-gap:var(--ds-space)!important;--main-gap:calc(8px + var(--ds-space))!important}
  &[data-ds-density],&[data-ds-density] [data-page=true]{--shape-height:var(--ds-size)!important;--dens-row:var(--ds-size)!important;--row-h:var(--ds-size)!important}
- &[data-ds-gap] :is([data-task-desk] li[data-kind]+li[data-kind],.appearancePanel .settingsPart+.settingsPart,dialog[open] [data-index-study]>div:has(>button),.pfSetting+.pfSetting){margin-top:var(--ds-space)!important}
+ &[data-ds-gap] :is([data-task-desk] [class*="_items_"]>ul+h3,[data-task-desk] li[data-kind]+li[data-kind],.appearancePanel .settingsPart+.settingsPart,dialog[open] [data-index-study]>div:has(>button),.pfSetting+.pfSetting){margin-top:var(--ds-space)!important}
  &[data-ds-density] :is([data-task-desk] li[data-kind]>button[id^=mz-],.appearancePanel .settingsPart .sectionLink,.pfSetting,dialog[open] section :is(button,a):has(>span[aria-hidden]:last-child),dialog[open] [data-study-appearance] [class*="_rows_"] button:first-child){
   min-height:var(--ds-size)!important;padding-block:var(--ds-pad)!important;height:auto!important
  }
