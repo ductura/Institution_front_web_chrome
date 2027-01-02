@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 
-import { appendParagraph, BLOCKED, chipOf, COMMIT_URL, editorOf, LONG_MS, LOCAL, occurrencesOnServer, openWork, recordChip, seedAssignmentId, SYNCED, unique } from './mreza-pomocnici';
-import { app, webOrigin } from './stog';
+import { appendParagraph, BLOCKED, chipOf, COMMIT_URL, editorOf, LONG_MS, LOCAL, openWork, recordChip, seedAssignmentId, SYNCED, textOnServer, unique } from './mreza-pomocnici';
+import { app } from './stog';
 import { describePageOnFailure, signInDemoStudent } from './student';
 
 // E2E-MREZA-KAOS (e2e-mreza-kaos): unstable network over the real v4 editor and the real server,
@@ -15,6 +15,16 @@ import { describePageOnFailure, signInDemoStudent } from './student';
 // „Spremljeno na poslužitelju" without a confirmation the page has verified.
 
 describePageOnFailure();
+
+// Check all paragraphs in the same revision. Opening a separate browser for each line
+// could pass even if the server never held all of them at the same time.
+function expectOnceInOrder(body: string, lines: readonly string[]) {
+  const positions = lines.map((text) => {
+    expect(body.split(text).length - 1, text).toBe(1);
+    return body.indexOf(text);
+  });
+  expect(positions, 'redoslijed odlomaka').toEqual([...positions].sort((a, b) => a - b));
+}
 
 test.describe('nestabilna mreža nad pravim editorom i poslužiteljem (E2E-MREZA-KAOS)', () => {
   let assignmentId: string;
@@ -53,9 +63,12 @@ test.describe('nestabilna mreža nad pravim editorom i poslužiteljem (E2E-MREZA
     dropAnswers = false;
     await expect(chipOf(page)).toHaveText(SYNCED, { timeout: LONG_MS });
     await page.reload();
+    // The empty read-only shell precedes opening the journal, even after a confirmed save.
+    await expect(editorOf(page)).toHaveAttribute('aria-readonly', 'false', { timeout: 30_000 });
     await expect(editorOf(page)).toContainText(text);
+    expectOnceInOrder((await editorOf(page).textContent()) ?? '', [text]);
     // The same text was sent more than once; the server holds it once.
-    expect(await occurrencesOnServer(browser, assignmentId, text)).toBe(1);
+    expectOnceInOrder(await textOnServer(browser, assignmentId), [text]);
   });
 
   test('sporo i isprekidano spajanje: svaki drugi zahtjev pada, tekst stigne jednom', async ({ browser, page }) => {
@@ -83,7 +96,7 @@ test.describe('nestabilna mreža nad pravim editorom i poslužiteljem (E2E-MREZA
     release = true;
     flaky = false;
     await expect(chipOf(page)).toHaveText(SYNCED, { timeout: LONG_MS });
-    for (const text of lines) expect(await occurrencesOnServer(browser, assignmentId, text)).toBe(1);
+    expectOnceInOrder(await textOnServer(browser, assignmentId), lines);
   });
 
   test('dvije kartice istog rada: druga ne može pisati, prva zadržava svoj tekst jednom', async ({ browser, page, context }) => {
@@ -104,8 +117,9 @@ test.describe('nestabilna mreža nad pravim editorom i poslužiteljem (E2E-MREZA
     await expect(editor).not.toContainText(attempt);
     await expect(chipOf(second)).toHaveText(BLOCKED);
     await expect(chipOf(page)).toHaveText(SYNCED);
-    expect(await occurrencesOnServer(browser, assignmentId, attempt)).toBe(0);
-    expect(await occurrencesOnServer(browser, assignmentId, mine)).toBe(1);
+    const confirmed = await textOnServer(browser, assignmentId);
+    expect(confirmed).not.toContain(attempt);
+    expectOnceInOrder(confirmed, [mine]);
 
     // After the first tab lets go of the work, the second takes it and sees the first one's text.
     await page.close();
@@ -115,8 +129,7 @@ test.describe('nestabilna mreža nad pravim editorom i poslužiteljem (E2E-MREZA
     const next = unique('Ogledni odlomak druge kartice');
     await appendParagraph(second, next);
     await expect(chipOf(second)).toHaveText(SYNCED, { timeout: LONG_MS });
-    expect(await occurrencesOnServer(browser, assignmentId, mine)).toBe(1);
-    expect(await occurrencesOnServer(browser, assignmentId, next)).toBe(1);
+    expectOnceInOrder(await textOnServer(browser, assignmentId), [mine, next]);
   });
 
   test('povratak nakon duljeg rada izvan mreže: svi odlomci stignu jednom, redoslijed ostaje', async ({ browser, page, context }) => {
@@ -138,19 +151,7 @@ test.describe('nestabilna mreža nad pravim editorom i poslužiteljem (E2E-MREZA
     await page.reload();
     await expect(editorOf(page)).toHaveAttribute('aria-readonly', 'false', { timeout: 30_000 });
     await expect(chipOf(page)).toHaveText(LOCAL);
-    const fresh = await browser.newContext({ baseURL: webOrigin });
-    try {
-      const other = await fresh.newPage();
-      await signInDemoStudent(other);
-      await openWork(other, assignmentId);
-      const body = (await editorOf(other).textContent()) ?? '';
-      const positions = lines.map((text) => {
-        expect(body.split(text).length - 1, text).toBe(1);
-        return body.indexOf(text);
-      });
-      expect(positions, 'redoslijed odlomaka').toEqual([...positions].sort((a, b) => a - b));
-    } finally {
-      await fresh.close();
-    }
+    expectOnceInOrder((await editorOf(page).textContent()) ?? '', lines);
+    expectOnceInOrder(await textOnServer(browser, assignmentId), lines);
   });
 });

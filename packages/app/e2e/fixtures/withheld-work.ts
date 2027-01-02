@@ -166,6 +166,9 @@ export async function withheldWork(page: Page, { ungraded = 0, before = false }:
   await page.route("**/api/v1/comments/list", (r) => r.fulfill({ json: { comments: [] } }));
   await page.route("**/api/v1/revision-requests/list", (r) => r.fulfill({ json: { requests: [] } }));
   // The bytes of the record name the work, so the server does not find it while the names are hidden.
+  await page.route(`${work}/record-state`, (r) => hidden
+    ? r.fulfill({ status: 404, json: { code: "not_found" } })
+    : r.fulfill({ headers: { "cache-control": "no-store" }, json: { state: handedIn ? "complete" : "not_submitted", affected: null } }));
   await page.route("**/api/v1/evidence/replay", (r) => hidden ? r.fulfill({ status: 404, json: { error: "not_found" } }) : r.fulfill({ json: {
     replayFormat: "ductus-evidence-replay-v1", segmentCount: 0, head: null,
     from: 0, next: null, startDocument: null, segments: [], resumeDocuments: {},

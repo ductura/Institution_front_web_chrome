@@ -1,5 +1,7 @@
 // @vitest-environment jsdom
 // ED-CIJELI owner decision 10: the palette's start/end requests reach the footer.
+import { Editor } from "@tiptap/core";
+import { createEditorExtensionsV4 } from "@/editor";
 import { act, createElement as h } from "react";
 import { createRoot, type Root } from "react-dom/client";
 import { afterEach, describe, expect, it } from "vitest";
@@ -40,6 +42,28 @@ describe("requestWritingSession", () => {
     expect(document.body.textContent).not.toContain("cilj za danas");
     await act(async () => { requestWritingSession("start"); });
     expect(document.querySelectorAll("dialog[open]").length).toBe(1);
+  });
+
+  it("counts a saved revision loaded silently after the session resumes", () => {
+    const sheet = new Editor({ extensions: createEditorExtensionsV4() });
+    try {
+      saveSession(localStorage, "s", "w", {
+        startedAt: Date.now(), goalWords: 150, goalMinutes: 25, startWords: 2, startChapters: {},
+      });
+      const before = JSON.stringify(localStorage);
+      root = createRoot(document.body.appendChild(document.createElement("div")));
+      act(() => root!.render(h(WritingSessionHost, { editor: sheet, scope: "s", workId: "w", readOnly: false })));
+      const progress = () => document.querySelector("[data-session-progress]")?.textContent;
+      act(() => {
+        sheet.commands.setContent("<p>Ogledni početak. Zamišljena rečenica od pet riječi.</p>", { emitUpdate: false });
+      });
+      expect(progress()).toContain("+5 / 150");
+      expect(JSON.stringify(localStorage)).toEqual(before);
+      act(() => { sheet.commands.insertContent("Još "); });
+      expect(progress()).toContain("+6 / 150");
+    } finally {
+      sheet.destroy();
+    }
   });
 
   const task = { id: "private-id", text: "Provjeri izvor ove tvrdnje." };

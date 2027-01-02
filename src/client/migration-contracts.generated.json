@@ -19839,6 +19839,87 @@
                     }
                   }
                 },
+                "replayActivity": {
+                  "additionalProperties": false,
+                  "type": "object",
+                  "required": [
+                    "segmentHash",
+                    "segmentCount",
+                    "sessions"
+                  ],
+                  "properties": {
+                    "segmentHash": {
+                      "pattern": "^[0-9a-f]{64}$",
+                      "type": "string"
+                    },
+                    "segmentCount": {
+                      "minimum": 1,
+                      "maximum": 9007199254740991,
+                      "type": "integer"
+                    },
+                    "sessions": {
+                      "minItems": 1,
+                      "description": "Only for an exact replayHead on a complete, unmasked record from revision zero. Match all inclusive index ranges to evidence.replay.post sessions, never summary ordinals. Observed minutes exclude whole pauses above five minutes. Missing means unavailable, including ambiguous overlaps, not zero.",
+                      "type": "array",
+                      "items": {
+                        "additionalProperties": false,
+                        "type": "object",
+                        "required": [
+                          "firstIndex",
+                          "lastIndex"
+                        ],
+                        "properties": {
+                          "firstIndex": {
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "type": "integer"
+                          },
+                          "lastIndex": {
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "type": "integer"
+                          },
+                          "activeMinutes": {
+                            "minimum": 0,
+                            "maximum": 9007199254740991,
+                            "type": "integer"
+                          },
+                          "parts": {
+                            "minItems": 2,
+                            "description": "Only when a pause above summary.sessions.breakAboveMinutes reliably splits the opening. Contiguous inclusive segment indices in chain order, covering the whole opening. Minutes exclude pauses above five.",
+                            "type": "array",
+                            "items": {
+                              "additionalProperties": false,
+                              "type": "object",
+                              "required": [
+                                "firstIndex",
+                                "lastIndex",
+                                "activeMinutes"
+                              ],
+                              "properties": {
+                                "firstIndex": {
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "type": "integer"
+                                },
+                                "lastIndex": {
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "type": "integer"
+                                },
+                                "activeMinutes": {
+                                  "minimum": 0,
+                                  "maximum": 9007199254740991,
+                                  "type": "integer"
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
                 "activeEditingMinutes": {
                   "minimum": 0,
                   "maximum": 9007199254740991,
