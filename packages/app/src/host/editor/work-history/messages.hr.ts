@@ -104,7 +104,7 @@ export const workHistoryHr = {
   comparePairTitle: (from: string, to: string) => `Razlika od „${from}” do „${to}”`,
   comparePairLoading: "Učitavam usporedbu…",
   comparePairFailed: "Usporedba se nije učitala.",
-  noteLabel: "Bilješka uz ovu verziju (vidiš je samo ti)",
+  noteLabel: "Bilješka uz ovu verziju (nastavnik je ne vidi; u timskom radu vide je članovi tima)",
   noteSave: "Spremi bilješku",
   noteSaved: "Bilješka je spremljena na poslužitelju.",
   noteReadFailed: "Bilješka se nije učitala.",

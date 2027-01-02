@@ -189,6 +189,7 @@ test.describe("ED-16 Povijest i usporedba, stanja i ulazi", () => {
     await dialog.getByRole("button", { name: "Usporedi s drugom verzijom" }).click();
     await dialog.getByRole("combobox").selectOption("2");
     await expect(dialog.getByRole("document", { name: /^Razlika od/u })).toBeVisible();
+    await expect(dialog.getByRole("combobox")).toBeFocused();
     await settle(page);
     await axe(page, info, "work-history-pair");
     await page.screenshot({ path: info.outputPath("work-history-pair.png") });

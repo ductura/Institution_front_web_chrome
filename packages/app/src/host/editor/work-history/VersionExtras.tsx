@@ -1,5 +1,5 @@
 // Two additions to an opened version (ED-POB-54): compare it with any other one, and the student's note on a named one.
-import { useEffect, useId, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useState, type ReactNode } from "react";
 import type { PageFormat } from "@/components/editor/pages/page-format";
 import type { TimeMachinePort } from "../../student/time-machine/model";
 import { putVersionNote, readVersionNotes, VERSION_NOTE_LIMIT, versionNoteText } from "../../../../../../src/client/version-notes";
@@ -25,6 +25,10 @@ export function VersionPair({ row, rows, documentId, version, format, children }
   const [pair, setPair] = useState<Pair | null>(null);
   // The choice appears only on request: an opened version stays a page to read, without form controls.
   const [offered, setOffered] = useState(false);
+  // The choice moves between the head of the page and the place of the loading text; the keyboard follows it unless the reader went to another field.
+  const keepFocus = useCallback((element: HTMLSelectElement | null) => {
+    if (element !== null && !/^(INPUT|TEXTAREA|SELECT)$/.test(document.activeElement?.tagName ?? "")) element.focus();
+  }, []);
   const others = rows.filter((other) => other.revision !== row.revision);
   if (others.length === 0) return children(null);
   const choose = async (revision: string) => {
@@ -52,7 +56,7 @@ export function VersionPair({ row, rows, documentId, version, format, children }
   const select = (
     <label className={`${o.field} ${styles.day}`}>
       <span>{t.compareWith(row.name)}</span>
-      <select data-version-pair="" value={pair === null ? "" : String(pair.other.revision)} onChange={(e) => void choose(e.target.value)}>
+      <select ref={keepFocus} data-version-pair="" value={pair === null ? "" : String(pair.other.revision)} onChange={(e) => void choose(e.target.value)}>
         <option value="">{t.compareNone}</option>
         {others.map((other) => <option key={other.revision} value={other.revision}>{`${other.name}, ${other.day}`}</option>)}
       </select>
@@ -101,7 +105,8 @@ export function VersionNoteField({ documentId, revision, port }: { documentId: s
     setSaving(false);
     if (result.kind !== "saved") return setAnswer(result.kind === "signedOut" ? "signedOut" : "failed");
     setLoaded({ saved: result.note ?? "" });
-    setDraft(result.note ?? "");
+    // What was typed while the request was running stays in the field.
+    setDraft((now) => (now === draft ? result.note ?? "" : now));
     setAnswer("saved");
   };
   return (
@@ -109,7 +114,7 @@ export function VersionNoteField({ documentId, revision, port }: { documentId: s
       <label className={o.field} htmlFor={id}><span>{t.noteLabel}</span></label>
       <textarea id={id} rows={2} maxLength={VERSION_NOTE_LIMIT} value={draft} onChange={(e) => { setDraft(e.target.value); setAnswer(null); }} />
       <button type="submit" className={o.soft} disabled={saving || (note ?? "") === loaded.saved}>{t.noteSave}</button>
-      {answer === null ? null : answer === "saved" ? <p role="status" className={o.empty}>{t.noteSaved}</p>
+      {answer === null || (answer === "saved" && (note ?? "") !== loaded.saved) ? null : answer === "saved" ? <p role="status" className={o.empty}>{t.noteSaved}</p>
         : <OglNote role="alert">{answer === "signedOut" ? t.signedOut : t.noteSaveFailed}</OglNote>}
     </form>
   );

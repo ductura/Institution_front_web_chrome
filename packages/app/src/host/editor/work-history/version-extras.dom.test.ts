@@ -64,3 +64,21 @@ it("saves the note, and an emptied one removes it", async () => {
   expect(view.el.textContent).toContain(t.noteSaved);
   await view.done();
 });
+
+it("keeps what was typed while the note was being saved", async () => {
+  let answer = () => {};
+  const put: VersionNotesPort["put"] = (_id, _revision, note) => new Promise((resolve) => { answer = () => resolve({ kind: "saved", note }); });
+  const port: VersionNotesPort = { read: async () => ({ kind: "ready", notes: new Map() }), put };
+  const view = await mount(createElement(VersionNoteField, { documentId: "dok-1", revision: 9, port }));
+  const area = view.el.querySelector("textarea")!;
+  const button = view.el.querySelector("button")!;
+  await act(async () => type(area, "Prvi dio.", "input"));
+  await act(async () => button.click());
+  await act(async () => type(area, "Prvi dio. Drugi dio.", "input"));
+  await act(async () => answer());
+  await settle();
+  expect(area.value).toBe("Prvi dio. Drugi dio.");
+  expect(button.disabled).toBe(false);
+  expect(view.el.textContent).not.toContain(t.noteSaved);
+  await view.done();
+});
