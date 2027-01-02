@@ -25,6 +25,12 @@ describe("drawings port", () => {
     expect(await mentorPort(api(200, { drawings: [] }, sent)).list(ASSIGNMENT, STUDENT)).toEqual({ kind: "ready", drawings: [] });
     expect(sent[1]?.url).toBe(`http://ductura.test/api/v1/teacher/assignments/${ASSIGNMENT}/students/${STUDENT}/drawings`);
   });
+  it("reads the mentor's manifest when it includes version 2 without version 1", async () => {
+    const visible = drawing({ versions: [version(2)] });
+    const port = mentorPort(api(200, { drawings: [visible] }));
+
+    expect(await port.list(ASSIGNMENT, STUDENT)).toEqual({ kind: "ready", drawings: [visible] });
+  });
   it("reads 401, 404 and anything else apart, never as an empty list", async () => {
     expect(await drawingsPort(api(401, { error: "unauthorized" })).list(ASSIGNMENT)).toEqual({ kind: "signedOut" });
     expect(await drawingsPort(api(404, { error: "not_found" })).list(ASSIGNMENT)).toEqual({ kind: "notFound" });

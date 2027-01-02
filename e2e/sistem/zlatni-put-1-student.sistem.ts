@@ -187,8 +187,8 @@ test('ZLATNI PUT student (INT-03): prijava, rad, pisanje, spremanje, predaja i p
       (async () => {
         await editor.click();
         await page.keyboard.press(process.platform === 'darwin' ? 'Meta+ArrowDown' : 'Control+End');
-        await page.keyboard.press('Enter');
-        await page.keyboard.insertText(unconfirmed);
+        // A separate Enter can autosave an empty paragraph as the first held request.
+        await page.keyboard.insertText(' ' + unconfirmed);
       })(),
     ]);
     const document = held.postDataJSON()?.document;

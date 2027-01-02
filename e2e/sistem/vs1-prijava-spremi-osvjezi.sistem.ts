@@ -10,7 +10,7 @@ import {
 } from '../../packages/editor-core/src/document/forensics/evidence-receipt-verifier';
 import { restartServer, type Restart } from './server-proces';
 import { app, repoRevisions, shippedHost, webOrigin } from './stog';
-import { assignmentOf, describePageOnFailure, journalHolds, journalReader, openDemoWork, signInDemoStudent } from './student';
+import { assignmentOf, describePageOnFailure, dismissGuide, journalHolds, journalReader, openDemoWork, signInDemoStudent } from './student';
 import { signInOtherStudent } from './svjez-zadatak';
 
 // INT-02 (VS-1, A05/A06; INT-10, DAN-887). The student enters through the
@@ -150,6 +150,7 @@ test('VS-1: kroz Preloader student piše u isporučenom packages/app, spremanje 
   });
 
   const held = await test.step('VS-1.5–VS-1.6 (A05): rečenica je prvo zapisana na uređaju', async () => {
+    await dismissGuide(page);
     await editor.click();
     await page.keyboard.press('Control+End');
     const [request] = await Promise.all([
@@ -347,6 +348,7 @@ async function verifyOfflineRecovery(
   const editor = page.getByRole('textbox', { name: 'Tekst rada', exact: true });
   const chip = page.locator('footer[aria-label="Stanje rada"]').locator('[data-tone]').first();
   await expect(editor).toBeEditable();
+  await dismissGuide(page);
   await editor.click();
   await page.keyboard.press('Control+End');
 

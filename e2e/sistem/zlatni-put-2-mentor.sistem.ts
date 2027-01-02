@@ -97,7 +97,7 @@ test('ZLATNI PUT mentor (INT-04): popis studenata, rad, komentar i prijedlog, us
   });
   const fastPath = app(`/nastavnik/brz-put?zadatak=${encodeURIComponent(assignmentId)}`);
   const workPath = app(`/nastavnik/rad/${encodeURIComponent(documentId)}`);
-  const liveApi = `/api/v1/live/${encodeURIComponent(documentId)}`;
+  const liveApi = `/api/v1/teacher/works/${encodeURIComponent(documentId)}/live`;
   const teacher = await browser.newContext({ baseURL: webOrigin });
   const other = await browser.newContext({ baseURL: webOrigin });
 

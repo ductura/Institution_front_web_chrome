@@ -109,7 +109,7 @@ test('izvoz predane verzije: potvrda, nastavnik, ZIP predaja i studentov paket n
 
     await test.step('Nastavnik otvara točno predani tekst', async () => {
       const [live] = await Promise.all([
-        teacherPage.waitForResponse((response) => response.url() === `${webOrigin}/api/v1/live/${documentId}`, { timeout: 30_000 }),
+        teacherPage.waitForResponse((response) => response.url() === `${webOrigin}/api/v1/teacher/works/${documentId}/live`, { timeout: 30_000 }),
         teacherPage.goto(app(`/nastavnik/rad/${documentId}`)),
       ]);
       expect(live.status()).toBe(200);
