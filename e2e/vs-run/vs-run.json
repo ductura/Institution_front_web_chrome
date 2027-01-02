@@ -1,30 +1,30 @@
 {
-  "generatedAt": "2027-01-02T06:59:03.438Z",
-  "runUrl": "https://github.com/ductura/Institution_front_web_chrome/actions/runs/53262695860",
+  "generatedAt": "2027-01-02T08:07:07.124Z",
+  "runUrl": "https://github.com/ductura/Institution_front_web_chrome/actions/runs/53269415141",
   "ok": true,
   "sha": {
-    "web": "f9a95cf5a1e8eb2a2d5ff52b501686fb39b9930f",
-    "server": "0544aeabc2b18651f4e76cc1c819dd4b6475fa40",
+    "web": "58533c6f724725dd0b979e2ce7dc6a0c233dcdeb",
+    "server": "a578a385beb7b306ecd72b46320fd64da1d8b9b0",
     "preloader": "eeb56e6d8d2eb68875cb0a6df42172c8bad2ccbc"
   },
   "host": "packages/app",
   "entry": "http://localhost:8000/ → http://localhost:8000/aplikacija/",
   "serverPid": {
-    "before": 5533,
-    "after": 7145,
+    "before": 5716,
+    "after": 7460,
     "changed": true
   },
   "restart": {
-    "pidBefore": 5533,
-    "pidAfter": 7145,
+    "pidBefore": 5716,
+    "pidAfter": 7460,
     "stop": "SIGTERM",
     "command": [
       "/opt/hostedtoolcache/node/24.24.0/x64/bin/node",
       "--disallow-code-generation-from-strings",
       "/home/runner/work/Institution_front_web_chrome/Institution_front_web_chrome/Institution_server/dist/server.js"
     ],
-    "stoppedAt": "2027-01-02T06:57:15.775Z",
-    "healthyAt": "2027-01-02T06:57:16.846Z"
+    "stoppedAt": "2027-01-02T08:05:25.769Z",
+    "healthyAt": "2027-01-02T08:05:27.083Z"
   },
   "freshContext": {
     "kind": "browser.newContext()",
@@ -32,16 +32,16 @@
   },
   "values": {
     "before": {
-      "documentId": "05bf457b-8cfe-43fa-9731-c171931d1de3",
+      "documentId": "b4e47e04-6e8d-4290-bcfb-53072199f376",
       "revision": 17,
-      "text": "Ogledni odlomak o kompostu 1798872951644\nOgledni odlomak bez mreže 1798872963908\nPodcrtani čaj 1798872980915\nOgledni odlomak za traku 1798872991763\nObični ogledni odlomak 1798872992117\nOgledni odlomak za poništavanje 1798873004785\nPristupačan ogledni odlomak 1798873012266\nPristupačan ogledni odlomak 1798873017876 U oglednom vrtu nastaje kompost (VS-1 8496fd16-da48-4532-8e60-4cc3a24d28e1).",
-      "hash": "09e28c7ec25b572ad1dad111a7e8248bdd7f65ca330a8e3a0e7c71a62b845d0b"
+      "text": "Ogledni odlomak o kompostu 1798877030502\nOgledni odlomak bez mreže 1798877044382\nPodcrtani čaj 1798877064156\nOgledni odlomak za traku 1798877076010\nObični ogledni odlomak 1798877076439\nOgledni odlomak za poništavanje 1798877090562\nPristupačan ogledni odlomak 1798877098672\nPristupačan ogledni odlomak 1798877104961 U oglednom vrtu nastaje kompost (VS-1 dc712c72-4824-4fdd-8cdd-cf152f036be0).",
+      "hash": "7c4c1a43592c9122ef19243c0863711f2ac8740ab2058c23611e44dc129abe38"
     },
     "after": {
-      "documentId": "05bf457b-8cfe-43fa-9731-c171931d1de3",
+      "documentId": "b4e47e04-6e8d-4290-bcfb-53072199f376",
       "revision": 17,
-      "text": "Ogledni odlomak o kompostu 1798872951644\nOgledni odlomak bez mreže 1798872963908\nPodcrtani čaj 1798872980915\nOgledni odlomak za traku 1798872991763\nObični ogledni odlomak 1798872992117\nOgledni odlomak za poništavanje 1798873004785\nPristupačan ogledni odlomak 1798873012266\nPristupačan ogledni odlomak 1798873017876 U oglednom vrtu nastaje kompost (VS-1 8496fd16-da48-4532-8e60-4cc3a24d28e1).",
-      "hash": "09e28c7ec25b572ad1dad111a7e8248bdd7f65ca330a8e3a0e7c71a62b845d0b"
+      "text": "Ogledni odlomak o kompostu 1798877030502\nOgledni odlomak bez mreže 1798877044382\nPodcrtani čaj 1798877064156\nOgledni odlomak za traku 1798877076010\nObični ogledni odlomak 1798877076439\nOgledni odlomak za poništavanje 1798877090562\nPristupačan ogledni odlomak 1798877098672\nPristupačan ogledni odlomak 1798877104961 U oglednom vrtu nastaje kompost (VS-1 dc712c72-4824-4fdd-8cdd-cf152f036be0).",
+      "hash": "7c4c1a43592c9122ef19243c0863711f2ac8740ab2058c23611e44dc129abe38"
     },
     "match": true
   },
@@ -59,7 +59,7 @@
     {
       "id": "VS-1.3",
       "status": "PROLAZ",
-      "evidence": "isporučeni host packages/app poslužuje /aplikacija/student/radni-prostor/a92b13d1-5904-4979-9702-3d2554e360a2"
+      "evidence": "isporučeni host packages/app poslužuje /aplikacija/student/radni-prostor/d2da6083-c161-4b16-9b7f-3b3219c671ce"
     },
     {
       "id": "VS-1.4",
@@ -104,12 +104,12 @@
     {
       "id": "VS-1.12",
       "status": "PROLAZ",
-      "evidence": "SHA weba f9a95cf5a1e8eb2a2d5ff52b501686fb39b9930f, servera 0544aeabc2b18651f4e76cc1c819dd4b6475fa40, Preloadera eeb56e6d8d2eb68875cb0a6df42172c8bad2ccbc; host packages/app"
+      "evidence": "SHA weba 58533c6f724725dd0b979e2ce7dc6a0c233dcdeb, servera a578a385beb7b306ecd72b46320fd64da1d8b9b0, Preloadera eeb56e6d8d2eb68875cb0a6df42172c8bad2ccbc; host packages/app"
     },
     {
       "id": "VS-1.13",
       "status": "PROLAZ",
-      "evidence": "PID 5533 → 7145 (SIGTERM); novi kontekst: iste četiri vrijednosti kroz API kao student"
+      "evidence": "PID 5716 → 7460 (SIGTERM); novi kontekst: iste četiri vrijednosti kroz API kao student"
     }
   ],
   "scenarios": [
@@ -150,8 +150,8 @@
     }
   ],
   "stats": {
-    "startTime": "2027-01-02T06:55:43.768Z",
-    "duration": 199600.537,
+    "startTime": "2027-01-02T08:03:41.023Z",
+    "duration": 206035.503,
     "expected": 16,
     "skipped": 0,
     "unexpected": 0,
