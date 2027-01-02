@@ -304,6 +304,23 @@ export async function createRevisionComment(
   return outcome === "conflict" && !options.commentState ? "unavailable" : outcome;
 }
 
+/** Opens a thread on a whole block (picture, table, formula, box, music); the server compares the quote with the block. */
+export async function createPlacedComment(
+  documentId: string, body: string, place: Extract<ThreadPlace, { type: "node" }>, revision: number,
+  current: () => boolean = () => true, options: CreationOptions = {}, onCreated?: (threadId: string) => void, kind?: CommentKind,
+): Promise<SuggestionCommentOutcome> {
+  if (!current()) return "signedOut";
+  if (!isRevision(revision) || (kind !== undefined && !KINDS.has(kind))) return "invalid";
+  const transport = creationTransport(documentId, revision, options);
+  if (!transport) return "invalid";
+  const result = await createApi(transport)("collaboration.placed-comment.post", {
+    params: {}, query: undefined,
+    body: { documentId, body: body.normalize("NFC"), place, revision, ...(kind === undefined ? {} : { kind }) },
+  });
+  const outcome = createdThread(result, onCreated);
+  return outcome === "conflict" && !options.commentState ? "unavailable" : outcome;
+}
+
 /**
  * Opens a thread on a revision with a proposed text change (ED-D-PRIJEDLOG, API 1.244.0; teacher only):
  * `suggestion` replaces the anchor's quote and is decided by the student over the suggestion routes.

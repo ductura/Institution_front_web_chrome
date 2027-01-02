@@ -1,3 +1,4 @@
+// ED-POB-57: collaboration.placed-comment.post from Institution_server b0d65158 (API 1.661.0).
 // OC-8, OC-133: request body of teacher.assessment-publication.post from Institution_server f5abb09f (API 1.652.0).
 // ED-FAK-05: student.work-source-entries.import.post from Institution_server 437d8a73 (API 1.654.0).
 // ED-FAK-05: student.work-source-entries.put from Institution_server 437d8a73 (API 1.654.0).
@@ -6767,5 +6768,12 @@ export type MigrationOperations = {
     body: undefined;
     success: { status: 200; body: { "state": "not_submitted" | "checking" | "complete" | "incomplete" | "unreadable"; "affected": { "from": string; "to": string } | null }; headers: { "cache-control"?: string } };
     errorCode: "unauthorized" | "not_found" | "unavailable" | "forbidden";
+  };
+  "collaboration.placed-comment.post": {
+    params: undefined;
+    query: undefined;
+    body: { "body": string; "documentId": string; "kind"?: "must" | "sugg" | "q" | "praise"; "place": { "type": "title"; "quote": string } | { "type": "node"; "nodeId": string; "quote": string }; "requestKey"?: string; "revision": number };
+    success: { status: 200; body: { "id": string }; headers: {  } };
+    errorCode: "content_length_invalid" | "content_length_mismatch" | "body_stream_error" | "invalid_json" | "unauthorized" | "origin_missing" | "origin_mismatch" | "cross_site" | "forbidden" | "body_timeout" | "conflict" | "body_too_large" | "unsupported_media_type" | "invalid_input" | "unavailable";
   };
 };

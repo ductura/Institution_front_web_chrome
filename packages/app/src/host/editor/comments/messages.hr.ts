@@ -26,6 +26,7 @@ export const commentsHr = {
     fresh: (n: number) => `Novo ${n}`,
     sinceSubmission: (n: number) => `Od zadnje predaje (${n})`,
     unanswered: (n: number) => `Traži odgovor ${n}`,
+    resolved: (n: number) => `Riješeno ${n}`,
     all: "Sve",
     active: "Prikaz je filtriran.",
     showAll: "Prikaži sve",
