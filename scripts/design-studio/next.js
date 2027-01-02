@@ -973,11 +973,12 @@ export function configure(d,panel,el){
   }
  });
  const tools30=studio({impact,comparison,ui,make,btn,d,pop,extra,defs,offset:sources.length,records,read:effective,change,set,scope:()=>target,model:()=>model,parse,replace:x=>model=x,info,route:{role,screen,device,key:routeKey},measure});
+ let requestedTone;
  function receiveTrial(event){
   const next=event.detail;
   if(!next||typeof next!=='object')return;
   overlay={};
-  if(next.theme)looks.theme(next.theme);
+  if(next.theme){requestedTone=next.theme;looks.theme(requestedTone)}
   for(const [id,value] of Object.entries(next)){
    if(/^\d+$/.test(id)&&valid(value,+id))overlay[id]=value;
   }
@@ -1012,9 +1013,15 @@ export function configure(d,panel,el){
  };
  let activeTone=root.dataset.theme;
  const toneObserver=new MutationObserver(()=>{
+  // WEB hydration can restore the page theme after the user changed a preview.
+  // Limit the override to a trial with an explicit choice, never the main WEB.
+  if(trialFrame){
+   if(requestedTone&&root.dataset.theme!==requestedTone)looks.theme(requestedTone);
+   return;
+  }
   if(activeTone!==root.dataset.theme){activeTone=root.dataset.theme;refresh()}
  });
- if(!trialFrame)toneObserver.observe(root,{attributes:true,attributeFilter:['data-theme']});
+ toneObserver.observe(root,{attributes:true,attributeFilter:['data-theme']});
  const disposePersonal=trialFrame?()=>{}:chooser({...options,personal});
  trigger.hidden=false;refresh();
  if(trialFrame)window.frameElement?.dispatchEvent(new Event('trial-ready'));

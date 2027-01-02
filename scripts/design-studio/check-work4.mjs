@@ -82,7 +82,14 @@ try{
  const data=JSON.parse(await readFile(await (await exported).path(),'utf8'));
  assert.deepEqual(data.decisions.map(e=>[e.scope,e.theme,e.value]),[['mobile','both','5'],['mobile','light','2'],['mobile','dark','7']]);
  await p.reload();await editor.waitFor();
+ await editor.locator('.scope37 button[aria-pressed=true]').filter({hasText:'Mobitel'}).waitFor();
+ await editor.locator('.shadow44 span').last().waitFor();
  await selectTheme(2,'dark');
+ await p.evaluate(()=>{
+  const app=document.querySelector('#decide .canvas38 iframe:not([inert])').contentDocument.querySelector('main>iframe').contentDocument;
+  app.documentElement.dataset.theme='light';
+ });
+ await p.waitForFunction(()=>document.querySelector('#decide .canvas38 iframe:not([inert])')?.contentDocument?.querySelector('main>iframe')?.contentDocument?.documentElement.dataset.theme==='dark');
  assert.equal(await editor.locator('.picks [aria-pressed=true]').getAttribute('data-value'),'7');
  await editor.locator('.inherit37').click();
  assert.equal(await editor.locator('.picks [aria-pressed=true]').getAttribute('data-value'),'5');

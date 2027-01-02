@@ -109,7 +109,12 @@ async function worker(){
     await p.evaluate(async i=>{
      const h=document.querySelector('iframe').contentWindow,q=h.qa,d=q.d;
      if([150,151,154,155,158,159,229,230,231,232,233,234].includes(i)){
-      if(!await window.prepareActions40(d,i))throw Error('Missing interaction surface '+i);
+      let ready=false;
+      for(let attempt=0;attempt<3&&!ready;attempt++){
+       if(attempt)await new Promise(r=>setTimeout(r,450));
+       ready=await window.prepareActions40(d,i);
+      }
+      if(!ready)throw Error('Missing interaction surface '+i);
      }
      if(i===31){
       d.querySelector('button[aria-label="Prikaz"][aria-expanded=false]')?.click();
